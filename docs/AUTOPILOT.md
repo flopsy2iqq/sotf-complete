@@ -167,6 +167,7 @@ Copy them next to the ini, and name one there.
 | `interface.txt` | the main menu | The mark under the title, the mod's page in the options. |
 | `interface_pause.txt` | a loaded world | The same page from the pause menu. |
 | `building.txt` | a loaded world | The four building features, each off and on. |
+| `prompt.txt` | a loaded world | The prompt with the key E, before and after the free camera. |
 | `all.txt` | the main menu | All of them, with a new creative game in between. |
 
 What a script can judge it says with `expect`; `FAILED` in the log is a test that did not pass. The rest is in the

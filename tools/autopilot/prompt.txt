@@ -1,0 +1,83 @@
+# The prompt with the key E, before and after the free camera, the switch for
+# the whole mod and a hand full of sticks. In a loaded world, creative is best;
+# about a minute and a half. In 0.1.0 the free camera left the trigger that
+# finds what E can use smaller than before, and the prompt showed only right
+# beside a thing.
+#
+# A line "FAILED" at an "expect" in sotf-complete.log is a test that did not
+# pass; the script goes on to the next one. The lines before and after the free
+# camera have to end the same way. Pictures: shots\prompt_*.png.
+
+godmode on
+enemies none
+weather clear
+time 11
+freeze_time on
+hud on
+clearing
+
+# Four sticks around the player, each a little further away.
+look 0 -72
+try within 1 expect usable nothing
+console spawnitem 392
+wait 1
+look 90 -64
+console spawnitem 392
+wait 1
+look 180 -57
+console spawnitem 392
+wait 1
+look 270 -51
+console spawnitem 392
+wait 3
+
+mark before the free camera
+look 0 -72
+try within 2 expect usable stick
+screenshot prompt_near_before
+look 90 -64
+try within 2 expect usable stick
+look 180 -57
+try within 2 expect usable stick
+screenshot prompt_far_before
+look 270 -51
+try within 2 expect usable stick
+
+cam here 60
+wait 1
+cam off
+wait 1
+cam here 60
+wait 1
+cam off
+wait 1
+
+mark after the free camera
+look 0 -72
+try within 2 expect usable stick
+screenshot prompt_near_after
+look 90 -64
+try within 2 expect usable stick
+look 180 -57
+try within 2 expect usable stick
+screenshot prompt_far_after
+look 270 -51
+try within 2 expect usable stick
+
+mark after the whole mod was off and on
+mod off
+wait 1
+mod on
+wait 1
+look 90 -64
+try within 2 expect usable stick
+
+mark after sticks were taken
+look 0 -72
+key e 0.15
+wait 3
+console spawnitem 392
+wait 2
+look 0 -72
+try within 2 expect usable stick
+mark the end

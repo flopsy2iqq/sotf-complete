@@ -1,9 +1,10 @@
 # Everything in one go, from the main menu: the menus, a new game, the pause
 # menu, the building features. Loading takes most of the time, up to four
-# minutes from a hard disk. The four files have to lie next to each other.
+# minutes from a hard disk. The five files have to lie next to each other.
 
 include interface.txt
 newgame creative
 wait_world
 include interface_pause.txt
 include building.txt
+include prompt.txt
