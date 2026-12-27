@@ -23,7 +23,7 @@ You need **Sons Of The Forest** from Steam and **Windows 10 or 11** (64-bit). No
 - It notes every file it installed with its checksum. Uninstalling goes by that list, and a file you changed stays.
 - If something fails half way, it puts everything back as it was.
 - It writes nothing into the registry, downloads nothing and does not start with Windows.
-- It asks for administrator rights only when Windows does not let you write into the game folder.
+- It asks for administrator rights only when Windows does not let you write into the game folder. The game itself runs without them, so in such a folder what you change on the mod's settings page lasts only until the game closes, and the mod writes no log. To change a setting for good, edit `sotf-complete\sotf-complete.ini` in a text editor started as administrator.
 
 ## Windows warns about the program
 

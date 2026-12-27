@@ -381,6 +381,30 @@ fn a_protected_folder_is_handed_to_a_run_with_administrator_rights() {
     assert_eq!(passed, Args { action: Action::Install, game: Some(game.clone()), quality: Some(Quality::High), yes: true });
     assert_eq!(snapshot(&game), before, "this run itself changes nothing");
     ui.heard("administrator");
+    // The game runs without those rights, so its settings page cannot write there.
+    ui.heard("write-protected");
+    ui.heard(setup::INI);
+}
+
+#[test]
+fn a_run_with_administrator_rights_warns_that_the_game_may_not_save_settings() {
+    let temp = Temp::new("as administrator");
+    let game = fake_game(&temp);
+    let mut env = env(&temp, &package_v1(&temp).exe);
+    install(&env, &game).not_heard("write-protected");
+    env.elevated = true;
+    install(&env, &game).heard("write-protected");
+}
+
+#[test]
+fn a_second_window_that_failed_promises_nothing_about_settings() {
+    let temp = Temp::new("second failed");
+    let game = fake_game(&temp);
+    let mut env = env(&temp, &package_v1(&temp).exe);
+    record_elevation(&mut env, 1);
+    let mut ui = Script::silent();
+    assert_eq!(app::run(&args(&game), &env, &mut ui), 1);
+    ui.not_heard("write-protected");
 }
 
 #[test]

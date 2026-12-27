@@ -415,11 +415,17 @@ fn install(game: &Path, quality: Option<Quality>, yes: bool, env: &Env, ui: &mut
         return done;
     }
     match install::install(&Request { game, package: &package, exe: &env.exe, quality, replace_foreign }) {
+        if done {
+            say_protected(ui, true);
+        }
         Ok(done) => {
             say_installed(game, done, ui);
             true
         }
         Err(Stop::Foreign) => {
+            if env.elevated {
+                say_protected(ui, false);
+            }
             // It appeared after the check above.
             ui.say(Tone::Bad, &tr!(lang, "Another program's hid.dll has just appeared. Run this again.", "Только что появился hid.dll другой программы. Запустите ещё раз."));
             nothing_changed(ui);
@@ -441,6 +447,26 @@ fn install(game: &Path, quality: Option<Quality>, yes: bool, env: &Env, ui: &mut
 fn say_installed(game: &Path, done: install::Done, ui: &mut dyn Ui) {
     let lang = ui.lang();
     if let Some(backup) = done.backup {
+/// The game runs without administrator rights, so in a protected folder the mod can
+/// write neither its settings nor its log. `sure` when this account was refused.
+fn say_protected(ui: &mut dyn Ui, sure: bool) {
+    let lang = ui.lang();
+    let text = if sure {
+        tr!(
+            lang,
+            "The game folder is write-protected, and the game runs without administrator rights. So what you change on the mod's settings page lasts only until you close the game, and the mod writes no log. To change a setting for good, edit {INI} in a text editor started as administrator.",
+            "Папка игры защищена от записи, а игра работает без прав администратора. Поэтому то, что вы меняете на странице настроек мода, действует только до закрытия игры, и лог мода не пишется. Чтобы изменить настройку насовсем, правьте {INI} в текстовом редакторе, запущенном от имени администратора."
+        )
+    } else {
+        tr!(
+            lang,
+            "This ran with administrator rights. If the game folder is write-protected without them, what you change on the mod's settings page lasts only until you close the game. To change a setting for good, edit {INI} in a text editor started as administrator.",
+            "Установка шла с правами администратора. Если без них папка игры защищена от записи, то, что вы меняете на странице настроек мода, действует только до закрытия игры. Чтобы изменить настройку насовсем, правьте {INI} в текстовом редакторе, запущенном от имени администратора."
+        )
+    };
+    ui.say(Tone::Warn, &text);
+}
+
         ui.say(Tone::Plain, &tr!(lang, "The other hid.dll is kept as {backup}.", "Чужой hid.dll сохранён как {backup}."));
     }
     if !done.added.is_empty() {
