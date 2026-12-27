@@ -29,8 +29,11 @@ public:
         if (!held_ || !SameValue(current, written_)) base_ = current;
         held_ = true;
         const T wanted = change(base_);
-        if (!SameValue(wanted, current)) write(wanted);
-        written_ = wanted;
+        // Too small a step is not written, and then what is there stays there. It
+        // must not look like the game's own value the next time.
+        const bool changes = !SameValue(wanted, current);
+        if (changes) write(wanted);
+        written_ = changes ? wanted : current;
     }
     // Puts the base back, unless somebody else has written since.
     template <class Write>

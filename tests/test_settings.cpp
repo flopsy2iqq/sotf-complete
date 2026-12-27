@@ -205,6 +205,24 @@ TEST(Compat_ModsAreRecognisedByTheirFileNames) {
     CHECK(compat::Mods().empty());
 }
 
+// A change that creeps is too small to be written in one step. What is there
+// then is still the mod's own value, not a new one of the game's: taking it for
+// the base made fires a little dimmer every few minutes, for good.
+TEST(Borrowed_ASlowChangeDoesNotBecomeTheBase) {
+    float light = 1000, factor = 1;
+    Borrowed<float> b;
+    const auto write = [&](float v) { light = v; };
+    int wrong = 0;
+    for (int i = 0; i < 20000; ++i) {
+        factor += i % 2000 < 1000 ? -0.00009f : 0.00009f;
+        b.Update(light, [&](float base) { return base * factor; }, write);
+        wrong += b.Base() != 1000.0f;
+    }
+    CHECK_EQ(wrong, 0);
+    b.Restore(light, write);
+    CHECK_EQ(light, 1000.0f);
+}
+
 TEST(Borrowed_FollowsWhoeverElseWrites) {
     float light = 10;
     Borrowed<float> b;
