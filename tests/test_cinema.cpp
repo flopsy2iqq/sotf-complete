@@ -101,6 +101,29 @@ TEST(CinemaKeys_NamesOfKeys) {
     CHECK(!cinema::ParseKey("Banana"));
 }
 
+// What hangs on the camera, like the trigger that finds what "E" can use, has
+// the size of the camera. The engine keeps the size in the world when the
+// camera leaves the head, so its own scale changes when the head's is not 1.
+TEST(Cinema_TheCameraComesBackInItsOwnSize) {
+    Photo p;
+    const Vec3 head{1.25f, 1.25f, 1.25f};
+    p.game.Set(p.head, "localScale", head);
+    p.game.On("UnityEngine.Transform::SetParent", [&](Call& c) {
+        Obj* before = p.game.Get<Obj*>(c.self, "parent");
+        const Vec3 own = p.game.Get<Vec3>(c.self, "localScale");
+        const float from = before == p.head ? head.x : 1, to = c.Arg<Obj*>(0) == p.head ? head.x : 1;
+        if (c.Arg<bool>(1)) p.game.Set(c.self, "localScale", own * (from / to));
+        p.game.Set(c.self, "parent", c.Arg<Obj*>(0));
+    });
+    for (int round = 0; round < 3; ++round) {
+        p.Press(kF9);
+        CHECK(p.Out());
+        p.Press(kF9);
+        CHECK(!p.Out());
+        CHECK_EQ(p.game.Get<Vec3>(p.camera(), "localScale").x, 1.0f);
+    }
+}
+
 TEST(Cinema_TheCameraLeavesTheHeadFliesAndComesBack) {
     Photo p;
     p.game.Ticks(5);

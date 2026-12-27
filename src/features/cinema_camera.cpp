@@ -90,6 +90,7 @@ bool CameraHold::Take(bool alone, std::string* why) {
     parent_.Set(unity::Parent(transform));
     localPosition_ = LocalPosition(transform);
     localRotation_ = LocalRotation(transform);
+    localScale_ = unity::LocalScale(transform);
     fieldOfView_ = unity::FieldOfView(camera);
     taken_ = true;
     placed_ = false;
@@ -140,6 +141,8 @@ void CameraHold::Release() {
     if (transform && parent) {
         unity::SetParent(transform, parent, false);
         unity::SetLocalPose(transform, localPosition_, localRotation_);
+        // Without the parent it had its size in the world as its own.
+        unity::SetLocalScale(transform, localScale_);
     }
     if (Obj* camera = unity::OrNull(camera_.Get())) {
         SetFieldOfView(camera, fieldOfView_);

@@ -45,6 +45,7 @@ private:
     ManagedRef camera_, transform_, parent_, player_, rotator_, fov_;
     Vec3 localPosition_{};
     Quat localRotation_ = kIdentity;
+    Vec3 localScale_{1, 1, 1};
     float fieldOfView_ = 60;
     bool rotatorOn_ = false, fovOn_ = false, busy_ = false;
     bool placed_ = false;
