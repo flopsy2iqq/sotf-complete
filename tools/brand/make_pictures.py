@@ -9,7 +9,7 @@ comparison a second take of the same flight without the mod, NAME_stock.
                                  moment, with the mod on one side of it and
                                  without it on the other
   docs/media/page/*.webp         both sides of every comparison for docs/index.html
-  docs/media/trailer.jpg         1920 x 1080, the picture that leads to the trailer
+  docs/media/trailer.webp        960 x 540, animated: the picture that leads to the trailer
   docs/media/card-*.jpg          960 x 540, one for each part of the mod
   docs/media/wide-*.jpg          2400 x 800
   docs/logo/social-preview.png   1280 x 640, GitHub's social preview
@@ -50,6 +50,9 @@ CARDS = {
     'handful': ('b_handful', 0.5, (0.16, 0.2, 0.72), 1.05),
     'mark': ('m_menu', 3.0, (0.18, 0.18, 0.82), 1.15),
 }
+# take, second, lift: the scenes of the moving picture that leads to the trailer
+REEL = [('k_peak', 1.0, 1), ('k_forest', 5.0, 1), ('w_gorge', 1.0, 1), ('w_inside', 3.0, 1.15), ('n_front', 1.0, 1.25),
+        ('n_stars', 2.2, 1.35), ('s_lake', 2.0, 1), ('k_gorge', 2.0, 1)]
 WIDE = {'pines': ('k_pines', 6.0, 0.18, 1), 'night': ('n_front', 3.0, 0.12, 1.25), 'gorge': ('w_gorge', 2.0, 0.1, 1)}
 
 
@@ -74,6 +77,14 @@ class Films:
         out = subprocess.run([self.ffmpeg, '-v', 'error', '-ss', str(second), '-i', self.path(take), '-frames:v', '1',
                               '-f', 'image2pipe', '-c:v', 'png', '-'], stdout=subprocess.PIPE, check=True).stdout
         return Image.open(io.BytesIO(out)).convert('RGB')
+
+    def run(self, take, second, count, rate, size):
+        """A few pictures in a row, RATE of them for each second of the film."""
+        raw = subprocess.run([self.ffmpeg, '-v', 'error', '-ss', str(second), '-i', self.path(take), '-frames:v', str(count),
+                              '-vf', f'fps={rate},scale={size[0]}:{size[1]}:flags=lanczos', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+                             stdout=subprocess.PIPE, check=True).stdout
+        shape = (-1, size[1], size[0], 3)
+        return [Image.fromarray(a) for a in np.frombuffer(raw, np.uint8).reshape(shape)]
 
 
 def lifted(image, lift):
@@ -189,19 +200,25 @@ def sides(films, name):
             print(f'media/page/{os.path.basename(path)}: {os.path.getsize(path) // 1024} KB')
 
 
-def play(image):
-    """The picture that leads to the trailer: a still with a button in the middle."""
-    w, h = image.size
-    image = shade(image, 0.35, 0.0, 1.0).convert('RGBA')
-    big, r = 4, round(h * 0.105)
-    plate = Image.new('RGBA', (2 * r * big, 2 * r * big))
-    draw = ImageDraw.Draw(plate)
-    draw.ellipse((0, 0, 2 * r * big - 1, 2 * r * big - 1), fill=(10, 17, 25, 235), outline=LAMP, width=round(r * 0.07 * big))
+def play(films):
+    """A few seconds of the trailer's scenes with a button in the middle, for the head of the README."""
+    size, rate, count = (960, 540), 12, 14
+    big, r = 4, 52
+    button = Image.new('RGBA', (2 * r * big, 2 * r * big))
+    draw = ImageDraw.Draw(button)
+    draw.ellipse((0, 0, 2 * r * big - 1, 2 * r * big - 1), fill=(10, 17, 25, 225), outline=LAMP, width=4 * big)
     c, a = r * big, r * big * 0.42
     draw.polygon([(c - a * 0.72, c - a), (c - a * 0.72, c + a), (c + a * 1.1, c)], fill=LAMP)
-    plate = plate.resize((2 * r, 2 * r), Image.LANCZOS)
-    image.alpha_composite(plate, (w // 2 - r, h // 2 - r))
-    return image.convert('RGB')
+    button = button.resize((2 * r, 2 * r), Image.LANCZOS)
+    pictures = []
+    for take, second, lift in REEL:
+        for image in films.run(take, second, count, rate, size):
+            image = lifted(image, lift).convert('RGBA')
+            image.alpha_composite(button, (size[0] // 2 - r, size[1] // 2 - r))
+            pictures.append(image.convert('RGB'))
+    path = os.path.join(ROOT, 'docs', 'media', 'trailer.webp')
+    pictures[0].save(path, save_all=True, append_images=pictures[1:], duration=1000 // rate, loop=0, quality=62, method=4)
+    print(f'media/trailer.webp: {len(pictures)} pictures, {os.path.getsize(path) // 1024} KB')
 
 
 def main():
@@ -211,8 +228,7 @@ def main():
     if wanted('hero', 'k_pines'): save(head(films, 2400, 1000, 'k_pines', 6.0, 0.02, 1.0), 'media/hero.jpg', 90)
     if wanted('social', 'k_pines'): save(head(films, 1280, 640, 'k_pines', 6.0, 0.05, 0.6), 'logo/social-preview.png')
     if wanted('nexus', 'k_pines'): save(head(films, 1300, 372, 'k_pines', 6.0, 0.2, 0.42), 'logo/nexus-header.png')
-    if wanted('trailer', 'k_gorge'):
-        save(play(films.still('k_gorge', 1.5).resize((1920, 1080), Image.LANCZOS)), 'media/trailer.jpg', 88)
+    if wanted('trailer', *[take for take, _, _ in REEL]): play(films)
     for name, (take, _) in COMPARE.items():
         if wanted('compare-' + name, take, take + '_stock'): compare(films, name)
         if wanted('page-' + name, take, take + '_stock'): sides(films, name)
