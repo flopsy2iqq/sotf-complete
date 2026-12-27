@@ -1,0 +1,99 @@
+# Checks every push to main and every pull request: tests and builds the setup
+# program (Rust) and the mod (C++), tests the release scripts, and uploads the
+# release zip with the two programs in it as a workflow artifact. release.yml
+# calls this workflow for a tag and publishes what it built.
+#
+# Nothing here needs the game. Tests that do carry the CTest label needs-game.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      version:
+        description: The project VERSION from CMakeLists.txt
+        value: ${{ jobs.build.outputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        id: meta
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $m = [regex]::Match([IO.File]::ReadAllText('CMakeLists.txt'), 'project\s*\(\s*\S+\s+VERSION\s+([0-9][0-9.]*)')
+          if (-not $m.Success) { throw 'no project VERSION in CMakeLists.txt' }
+          [IO.File]::AppendAllText($env:GITHUB_OUTPUT, "version=$($m.Groups[1].Value)`n")
+
+      # The release notes come from this section, so a version without one stops
+      # here and not on release day.
+      - name: Check that CHANGELOG.md has a section for the version
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\release-notes.ps1
+
+      # The runner brings Rust with it, and the program uses no other crates.
+      - name: Setup program, tests
+        shell: cmd
+        run: cargo test --locked --offline --manifest-path installer\Cargo.toml
+
+      - name: Setup program, release build
+        shell: cmd
+        run: cargo build --release --locked --offline --manifest-path installer\Cargo.toml
+
+      - name: Release script tests
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\test-release-tools.ps1
+
+      # The Visual Studio 2022 generator, as in the README; should the image no
+      # longer have Visual Studio 2022, CMake's default one, with a warning.
+      - name: Configure the mod
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs2022 = & $vswhere -version '[17.0,18.0)' -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $generator = @()
+          if ($vs2022) {
+              $generator = @('-G', 'Visual Studio 17 2022')
+          } else {
+              Write-Host "::warning::Visual Studio 2022 is not on this runner; configuring with CMake's default Visual Studio generator"
+          }
+          cmake -S . -B build @generator -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build the mod
+        shell: cmd
+        run: cmake --build build --config Release -- /m /v:m
+
+      - name: Test the mod
+        shell: cmd
+        run: ctest --test-dir build -C Release -LE needs-game --output-on-failure
+
+      # Also checks what hid.dll imports and exports.
+      - name: Build the release zip
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-package.ps1
+
+      - name: Upload the release zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: sotf-complete-${{ steps.meta.outputs.version }}
+          path: |
+            build/package/sotf-complete-${{ steps.meta.outputs.version }}.zip
+            build/package/sotf-complete-${{ steps.meta.outputs.version }}.zip.sha256
+            build/Release/hid.dll
+            build/installer/release/sotf-complete-setup.exe
+          if-no-files-found: error

@@ -1,0 +1,51 @@
+name: Bug report
+description: Something does not work, looks wrong or crashes. English or Russian. / Что-то не работает, выглядит не так или вылетает. На русском или английском.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please attach the log archive: close the game, start `sotf-complete-setup.exe` in `<game>\sotf-complete`, press **4**, and drag the zip from your desktop into the field below. User names, Steam IDs and network addresses are taken out of it.
+
+        Приложите архив с логами: закройте игру, запустите `sotf-complete-setup.exe` в папке `<игра>\sotf-complete`, нажмите **4** и перетащите zip с рабочего стола в поле ниже. Имена пользователя, Steam ID и сетевые адреса из него убраны.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect? / Что происходит и чего вы ждали?
+      description: Where in the game, and what you did just before. A screenshot helps. / Где в игре и что вы делали перед этим. Скриншот поможет.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log archive / Архив с логами
+      description: If the archive could not be made, write what the program said. / Если архив не получился, напишите, что ответила программа.
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: How were you playing? / Как вы играли?
+      options:
+        - Single player / Один
+        - Co-op, I was the host / Кооператив, я хост
+        - Co-op, I joined / Кооператив, я подключился
+        - Dedicated server / Выделенный сервер
+        - The game did not start / Игра не запустилась
+    validations:
+      required: true
+  - type: dropdown
+    id: without
+    attributes:
+      label: Is it still there with enabled=off in sotf-complete.ini? / Остаётся ли это при enabled=off в sotf-complete.ini?
+      options:
+        - "No, only with the mod / Нет, только с модом"
+        - "Yes, also without it / Да, и без него тоже"
+        - "I have not tried / Не пробовал(а)"
+    validations:
+      required: true
+  - type: input
+    id: mods
+    attributes:
+      label: Other mods / Другие моды
+      placeholder: sotf-dlssg, RedLoader, ...

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: DLSS Frame Generation / Генерация кадров DLSS
+    url: https://github.com/flopsy2iqq/sotf-dlssg/issues/new
+    about: The "Frame Generation" setting belongs to sotf-dlssg, a separate mod. / Настройка «Frame Generation» относится к отдельному моду sotf-dlssg.
+  - name: Security problem / Проблема с безопасностью
+    url: https://github.com/flopsy2iqq/sotf-complete/security
+    about: Please report it privately. / Сообщите о ней, пожалуйста, не публично.

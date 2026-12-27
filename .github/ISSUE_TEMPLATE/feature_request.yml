@@ -1,0 +1,27 @@
+name: Idea
+description: Something in the game that could feel more finished. English or Russian. / Что в игре можно довести до ума. На русском или английском.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please look first whether it is already in [the list of features](https://github.com/flopsy2iqq/sotf-complete/blob/main/docs/FEATURES.md).
+
+        Сначала посмотрите, нет ли этого в [списке функций](https://github.com/flopsy2iqq/sotf-complete/blob/main/docs/FEATURES.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What bothers you in the game? / Что вам мешает в игре?
+      description: The situation, not only the solution. / Опишите саму ситуацию, а не только решение.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How should it be? / Как должно быть?
+    validations:
+      required: true
+  - type: textarea
+    id: other
+    attributes:
+      label: Is there a mod or another game that does it well? / Есть ли мод или другая игра, где это сделано хорошо?

@@ -1,0 +1,67 @@
+# Publishes a release for a pushed tag v<major.minor.patch>: build.yml builds and
+# tests the tag, then this workflow checks that the tag matches the project
+# VERSION and that CHANGELOG.md has a dated section for it, attests the zip and
+# the two programs in it (GitHub build provenance), and creates the GitHub release
+# with the zip and its checksum attached.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+
+  release:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the release zip
+        uses: actions/download-artifact@v4
+        with:
+          name: sotf-complete-${{ needs.build.outputs.version }}
+          path: dist
+
+      # Fails, before anything is published, when the tag is not v<VERSION> or
+      # CHANGELOG.md has no dated section for VERSION.
+      - name: Write the release notes
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\release-notes.ps1 -Tag $env:GITHUB_REF_NAME `
+              -Zip "dist\package\sotf-complete-$env:VERSION.zip" -OutFile dist\release-notes.md
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Attest the zip and the two programs in it
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/package/sotf-complete-${{ needs.build.outputs.version }}.zip
+            dist/Release/hid.dll
+            dist/installer/release/sotf-complete-setup.exe
+
+      - name: Create the GitHub release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $zip = "dist\package\sotf-complete-$env:VERSION.zip"
+          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" --verify-tag `
+              --title "sotf-complete $env:VERSION" --notes-file dist\release-notes.md
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
