@@ -36,7 +36,7 @@ TEST(BreathCold_InFrontOfTheMouthInBreaths) {
         CHECK(sc::Distance(e.position, w.game.frame.cameraPos) < 0.2f);
         CHECK(e.position.y < w.game.frame.cameraPos.y);
         CHECK(e.velocity.z > 0.4f);  // where the camera looks
-        CHECK(e.alpha < 40);
+        CHECK(e.alpha > 55 && e.alpha < 110);  // 33 could not be seen in the game
     }
 }
 

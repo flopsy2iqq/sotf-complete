@@ -19,6 +19,7 @@ SC_METHOD(StaminaShare, Vitals, "System.Single GetStaminaFactor()", float(Obj*))
 
 constexpr float kFirst = 8, kFull = -3;  // degrees at which breath begins to show, and is at its thickest
 constexpr float kPuffsPerSecond = 9;
+constexpr float kThick = 0.36f;  // opacity of one puff; at 0.13 nobody could see it in the game
 
 const life::Recipe kBreath{.look = {.name = "sotf-complete breath",
                                     .maxParticles = 60,
@@ -101,12 +102,12 @@ private:
         const Vec3 forward = frame.cameraForward, up = Up(frame.cameraRot);
         const Vec3 wind = frame.room < Room::kCeiling ? life::Wind(frame) * 0.2f : Vec3{0, 0, 0};
         puffs_.Put({.position = frame.cameraPos + forward * 0.13f - up * 0.085f,
-                    .velocity = forward * (dice_.In(0.6f, 0.95f) + 0.4f * tired) - up * 0.14f +
+                    .velocity = forward * (dice_.In(0.5f, 0.8f) + 0.4f * tired) - up * 0.14f +
                                 dice_.Sideways() * 0.05f + walk_ * 0.8f + wind,
-                    .size = dice_.In(0.09f, 0.13f),
+                    .size = dice_.In(0.1f, 0.15f),
                     .lifetime = dice_.In(0.9f, 1.7f),
                     .rotation = dice_.In(0, 6.28f),
-                    .color = {0.93f, 0.95f, 0.98f, Clamp01(0.13f * cold * amount * dice_.In(0.7f, 1.0f))}});
+                    .color = {0.93f, 0.95f, 0.98f, Clamp01(kThick * cold * amount * dice_.In(0.7f, 1.0f))}});
     }
 
     life::Emitter puffs_;
