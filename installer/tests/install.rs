@@ -10,6 +10,7 @@ use std::path::Path;
 use setup::app::{self, Env};
 use setup::cli::{Action, Args};
 use setup::ini::{self, Quality};
+use setup::install::{Request, Stop};
 use setup::manifest::Manifest;
 use setup::ui::Lang;
 use support::*;
@@ -186,6 +187,18 @@ fn a_foreign_hid_dll_is_moved_aside_after_a_yes() {
     let ui = install(&env, &game);
     ui.not_heard("another program");
     assert_eq!(Manifest::load(&game).unwrap().unwrap().backups, backups);
+}
+
+#[test]
+fn copying_itself_refuses_a_foreign_hid_dll_that_nobody_agreed_to() {
+    let temp = Temp::new("foreign guard");
+    let (game, _) = with_foreign_hid(&temp);
+    let before = snapshot(&game);
+    let package = package_v1(&temp);
+    let files = setup::package::open(&package.dir).unwrap().unwrap();
+    let request = Request { game: &game, package: &files, exe: &package.exe, quality: None, replace_foreign: false };
+    assert!(matches!(setup::install::install(&request), Err(Stop::Foreign)));
+    assert_eq!(snapshot(&game), before);
 }
 
 #[test]

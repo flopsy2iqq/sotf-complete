@@ -278,6 +278,16 @@ fn the_folder_window_opens_and_answers() {
     }
 }
 
+/// The start with administrator rights, without the question of Windows.
+#[test]
+#[ignore = "shows a window on the desktop"]
+fn a_second_program_is_started_and_its_exit_code_comes_back() {
+    let args: Vec<OsString> = ["/d", "/c", "exit 7"].iter().map(OsString::from).collect();
+    assert_eq!(win32::run_and_wait("open", &win32::system_dir().join("cmd.exe"), &args).unwrap(), 7);
+    let missing = win32::run_and_wait("open", Path::new("C:\\no such program.exe"), &[]);
+    assert!(missing.is_err());
+}
+
 // ---- manifest
 
 fn sample() -> Manifest {

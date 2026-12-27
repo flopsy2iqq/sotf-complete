@@ -330,14 +330,22 @@ pub fn split_command_line(line: &OsStr) -> Vec<OsString> {
 /// Starts a program with administrator rights (Windows asks the user) in a window
 /// of its own, waits for it, and returns its exit code.
 pub fn run_as_administrator(exe: &Path, args: &[OsString]) -> io::Result<i32> {
+    run_and_wait("runas", exe, args)
+}
+
+/// The same with another verb of Windows' shell: "open" asks for nothing.
+pub fn run_and_wait(verb: &str, exe: &Path, args: &[OsString]) -> io::Result<i32> {
     const KEEP_PROCESS: u32 = 0x40;
+    // An error comes back as a value and not as a message box. The question for
+    // administrator rights is not an error.
+    const NO_MESSAGE_BOX: u32 = 0x400;
     const SHOW_NORMAL: i32 = 1;
     const FOREVER: u32 = u32::MAX;
-    let (verb, file, parameters) = (wide("runas"), wide(exe), wide(command_line(args)));
+    let (verb, file, parameters) = (wide(verb), wide(exe), wide(command_line(args)));
     unsafe {
         let mut info: ShellExecuteInfo = std::mem::zeroed();
         info.size = size_of::<ShellExecuteInfo>() as u32;
-        info.mask = KEEP_PROCESS;
+        info.mask = KEEP_PROCESS | NO_MESSAGE_BOX;
         info.window = GetConsoleWindow();
         info.verb = verb.as_ptr();
         info.file = file.as_ptr();
