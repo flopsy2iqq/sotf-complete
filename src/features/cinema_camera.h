@@ -30,8 +30,9 @@ bool CameraReady(std::string* error);  // for FeatureInfo::needs
 class CameraHold {
 public:
     // false with the reason when it is not the moment: no world, the inventory
-    // is open, a cutscene runs.
-    bool Take(std::string* why);
+    // is open, a cutscene runs. alone: nobody else is in this game; the body is
+    // then also marked as busy, which the game would tell other players.
+    bool Take(bool alone, std::string* why);
     // The camera is out, and both it and the player are still there.
     bool Held() const;
     void Place(const Pose& pose, bool cut);
@@ -45,7 +46,7 @@ private:
     Vec3 localPosition_{};
     Quat localRotation_ = kIdentity;
     float fieldOfView_ = 60;
-    bool rotatorOn_ = false, fovOn_ = false;
+    bool rotatorOn_ = false, fovOn_ = false, busy_ = false;
     bool placed_ = false;
     Vec3 last_{};
 };

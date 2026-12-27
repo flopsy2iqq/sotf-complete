@@ -759,7 +759,7 @@ private:
 
     bool TakeCamera() {
         std::string why;
-        if (camera_.Take(&why)) return true;
+        if (camera_.Take(true, &why)) return true;
         note_ = why;
         return false;
     }

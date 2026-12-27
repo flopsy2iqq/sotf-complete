@@ -104,4 +104,4 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 
 | Feature | What it does | In co-op | Cost | Status |
 |---|---|---|---|---|
-| `cinema` | A free camera with smooth flights between saved points, without the display and the hands, and a switch that shows the same place with and without the mod. Your character stays where it is. | you | not measured | planned |
+| `cinema` | A free camera with smooth flights between saved points, without the display and the hands, and a switch that shows the same place with and without the mod. Your character stays where it is. | you | not measured | written |

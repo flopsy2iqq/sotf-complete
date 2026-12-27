@@ -74,7 +74,7 @@ void ForgetHistory(Obj* camera) {
     if (Obj* hd = HDCameraOf(camera, 0)) ResetHistory(hd);
 }
 
-bool CameraHold::Take(std::string* why) {
+bool CameraHold::Take(bool alone, std::string* why) {
     if (Held()) return true;
     Release();
     if (g_holder && g_holder != this && g_holder->Held()) return *why = "the camera is in use", false;
@@ -95,7 +95,8 @@ bool CameraHold::Take(std::string* why) {
     placed_ = false;
     g_holder = this;
 
-    SetIsInMidAction(player, true);
+    busy_ = alone;
+    if (busy_) SetIsInMidAction(player, true);
     LockView(player, true, false, true);
     Obj* rotator = unity::OrNull(CamRotator());
     rotator_.Set(rotator);
@@ -148,7 +149,7 @@ void CameraHold::Release() {
     if (Obj* rotator = unity::OrNull(rotator_.Get()); rotator && rotatorOn_) unity::SetEnabled(rotator, true);
     if (Obj* player = unity::OrNull(player_.Get())) {
         UnLockView(player);
-        SetIsInMidAction(player, false);
+        if (busy_) SetIsInMidAction(player, false);
     }
     for (ManagedRef* r : {&camera_, &transform_, &parent_, &player_, &rotator_, &fov_}) r->Reset();
 }
