@@ -49,15 +49,15 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 
 | Feature | What it does | In co-op | Cost | Status |
 |---|---|---|---|---|
-| `roof_drips` | Water drips from the edge of a roof. | you | not measured | planned |
-| `rain_splash` | Drops splash where rain hits the ground. | you | not measured | planned |
-| `fire_embers` | Embers rise from a fire. | you | not measured | planned |
-| `breath_cold` | Breath is visible in the cold. | you | not measured | planned |
-| `dust_motes` | Dust floats in rays of light. | you | not measured | planned |
-| `leaf_fall` | Leaves fall from the trees. | you | not measured | planned |
-| `fireflies` | Fireflies on warm nights. | you | not measured | planned |
-| `hit_dust` | Dust and chips where a tool hits. | you | not measured | planned |
-| `log_weight` | A falling log or tree raises dust and is felt. | you | not measured | planned |
+| `roof_drips` | Water drips from the edges of roofs in the rain and for a while after it. | you | not measured | written |
+| `rain_splash` | Drops splash where rain hits the ground, logs and roofs. | you | not measured | written |
+| `fire_embers` | Embers rise from a fire and drift with the wind. | you | not measured | written |
+| `breath_cold` | Breath is visible in cold air, thicker the colder it is. | you | not measured | written |
+| `dust_motes` | Dust floats in the light inside your buildings. | you | not measured | written |
+| `leaf_fall` | Leaves fall from the trees. The game does it already: nearly every tree near the player drops leaves, in the colours of the season. | you | none | dropped |
+| `fireflies` | Fireflies on warm nights. The game has them already, with light of their own, in 186 places. | you | none | dropped |
+| `hit_dust` | A log, plank or stone set into a building raises a little dust. Tool hits already raise dust in the game. | you | not measured | written |
+| `log_weight` | A falling log raises dust and chips, and a log or tree that lands near you is felt. | you | not measured | written |
 
 ## World
 
