@@ -304,7 +304,7 @@ struct Found {
 };
 std::vector<Found> Nearest(const std::string& cls, Vec3 from, size_t most) {
     std::vector<std::pair<float, Obj*>> list;
-    const unity::ObjArray all = unity::FindAll(FindClass(cls));
+    const unity::ObjArray all = unity::SlowFindAll(FindClass(cls));
     for (Obj* o : all)
         if (Obj* t = unity::Alive(o) ? unity::TransformOf(o) : nullptr)
             list.emplace_back(Distance(unity::Position(t), from), o);
@@ -315,6 +315,12 @@ std::vector<Found> Nearest(const std::string& cls, Vec3 from, size_t most) {
                        unity::Name(unity::GameObjectOf(list[i].second))});
     LOGI("autopilot:   %zu of %s", list.size(), cls.c_str());
     return out;
+}
+
+// Slow for a script, some 50 ms: only for what is done once by a command.
+Obj* AnyOf(const ClassRef& cls) {
+    const unity::ObjArray all = unity::SlowFindAll(cls);
+    return all.size() ? unity::OrNull(*all.begin()) : nullptr;
 }
 
 class Autopilot final : public Feature {
@@ -731,7 +737,9 @@ private:
         ++step_;
         retryAt_ = f.now + 1.5;
         GotoPosition(target_ + Vec3{0, 0.3f, 0});
-        SetLookRotation({0, yaw_}, true, false);
+        // The second argument blocks the mouse for a moment, and for that the
+        // game takes over the rotation the player has now: the new one is lost.
+        SetLookRotation({0, yaw_}, false, false);
         return false;
     }
     bool Goto(const Args& a, const Frame& f) {
@@ -884,7 +892,7 @@ private:
     }
 
     bool Build(const Args& a, const Frame& f) {
-        Obj* system = unity::FindAny(Structures);
+        Obj* system = AnyOf(Structures);
         Obj* prefabs = unity::OrNull(PrefabsInstance.Get());
         std::vector<Named> recipes;
         std::vector<Obj*> objects;
@@ -910,7 +918,7 @@ private:
             Obj* made = nullptr;
             if (!prefabs || !CreatePrefab(prefabs, Str(a[1]), at, &made)) Fail("there is no prefab " + a[1]);
         } else if (Same(a[0], "fire") || Same(a[0], "tarp")) {
-            Obj* builder = unity::FindAny(Builder);
+            Obj* builder = AnyOf(Builder);
             if (!builder) Fail("the game's builder is not there");
             if (!(Same(a[0], "fire") ? BuildFire : BuildTarp)(builder, at, facing)) Fail("the game built nothing");
         } else {

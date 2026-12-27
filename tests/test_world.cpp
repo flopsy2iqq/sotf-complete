@@ -129,6 +129,7 @@ TEST(World_ATentIsARoomOfItsOwn) {
     game.EnterWorld();
     Obj* probe = game.Component(game.NewGameObject("probe", {"Construction.ConstructionWarmthProbe"}),
                                 "Construction.ConstructionWarmthProbe");
+    unity::SetParent(unity::TransformOf(probe), unity::TransformOf(game.StaticField<Obj*>(kPlayer, "_instance")));
     game.Field<bool>(probe, "_isInRoom") = true;
     CHECK(Read().room == Room::kTent);
 }
@@ -268,4 +269,39 @@ TEST(Quality_TheSettingWinsOverTheMeasurement) {
     CHECK(quality::Update(game.frame) == Tier::kHigh);
     settings::Get().quality.Set("low");
     CHECK(quality::Update(game.frame) == Tier::kLow);
+}
+
+TEST(World_OnlyTheFirstTwoSecondsOfAWorldAreUnseen) {
+    FakeGame game;
+    REQUIRE(world::Ready(nullptr));
+    const Frame menu = Read();
+    CHECK(!menu.unseen);
+    game.EnterWorld();
+    game.SetStatic<int32_t>(kPlayer, "CurrentView", 0);
+    const Frame loading = Read();
+    CHECK(loading.unseen && loading.world != menu.world);
+    game.SetStatic<int32_t>(kPlayer, "CurrentView", 2);
+    const Frame first = Read();
+    CHECK(first.InWorld() && first.unseen && first.world == loading.world);
+    Sleep(2050);
+    CHECK(!Read().unseen);
+    // A cutscene takes the camera away: the same world, and everybody is watching.
+    Obj* cam = game.GetStatic<Obj*>(kPlayer, "MainCam");
+    game.SetStatic<Obj*>(kPlayer, "MainCam", nullptr);
+    const Frame scene = Read();
+    CHECK(scene.place == Place::kLoading && !scene.unseen && scene.world == first.world);
+    game.SetStatic<Obj*>(kPlayer, "MainCam", cam);
+    CHECK(!Read().unseen);
+    game.LeaveWorld();
+    game.EnterWorld();
+    const Frame next = Read();
+    CHECK(next.unseen && next.world != first.world);
+}
+
+TEST(World_TheRoomIsReadWithoutASearch) {
+    FakeGame game;
+    REQUIRE(world::Ready(nullptr));
+    game.EnterWorld();
+    for (int i = 0; i < 5; ++i) Read();
+    CHECK_EQ(game.Calls("UnityEngine.Object::FindObjectsByType"), 0);
 }

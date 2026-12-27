@@ -52,5 +52,6 @@ constexpr double kWindow = 5;          // seconds over which the average is take
 constexpr double kRestSeconds = 5;     // after a C# exception
 constexpr int kStrikes = 3;            // exceptions until a feature stays off
 constexpr double kStatsEvery = 60;
+constexpr double kSlowTickMs = 2;      // a tick above this is counted in the log, and ends the first ticks of a frame
 
 }  // namespace sc::runner

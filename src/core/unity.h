@@ -8,6 +8,7 @@
 // return arrays or strings allocate managed memory; do them when something
 // starts, never every frame. Such calls are marked "allocates".
 #include <initializer_list>
+#include <memory>
 #include <span>
 #include <string>
 #include <vector>
@@ -69,19 +70,43 @@ std::span<T> ListItems(Obj* list) {
     const auto raw = RawList(list, sizeof(T));
     return {reinterpret_cast<T*>(raw.data()), raw.size() / sizeof(T)};
 }
+// The places of a HashSet<T> of objects, in the same way. Those nobody uses
+// have no item.
+struct SetSlot {
+    int32_t hash, next;
+    Obj* item;
+};
+std::span<const SetSlot> SetSlots(Obj* set);
 
 // ---- Finding objects
+//
+// The engine keeps a list per class of its own (Light, ParticleSystem,
+// Rigidbody), but none per script: whoever asks for a script class makes it
+// walk every script of the world. Measured in the loaded world, i7:
+//     Light 21 found, ParticleSystem 57, Rigidbody 875     0 to 4 ms
+//     BoxCollider 12858                                    12 ms
+//     any script class (MonoBehaviour), even one object    40 to 100 ms
+// The last one is a hitch everybody sees. So a script is found, in this order,
+//  - through what the game keeps itself: a manager, a static list, a field of
+//    LocalPlayer (tools/dump_query.py --uses Class);
+//  - through an engine class on the same object: Scan over the lights, then
+//    GetComponent on each; or an Overlap around the player;
+//  - with a ScriptSearch, when it was there before the player came.
 
-// Every loaded, active object of the class or derived from it. Allocates and
-// walks all of them: some 0.1 ms for a common class. Use Scan for anything
-// that has to be kept up to date.
+// Every loaded, active object of an ENGINE class or derived from it. Allocates.
+// Throws for a script class. Use Scan for what has to be kept up to date.
 ObjArray FindAll(const ClassRef& cls, bool inactiveToo = false);
-Obj* FindAny(const ClassRef& cls, bool inactiveToo = false);
+// The same for any class, whatever it costs and whoever is watching: for tools
+// of developers and for tests, never for a feature.
+ObjArray SlowFindAll(const ClassRef& cls, bool inactiveToo = false);
 
-// Goes through all objects of a class again and again, a few per tick:
-//     Scan fires{Fire, 5.0f};
-//     fires.Step(frame.now, 20, [&](Obj* fire) { ... });
+// Goes through all objects of an engine class again and again, a few per tick:
+//     Scan lights{Light, 5.0f};
+//     lights.Step(frame.now, 20, [&](Obj* light) {
+//         if (Obj* fire = unity::GetComponent(light, Fire)) ... });
 // A new list is fetched at most every `seconds`, after the last one is done.
+// Scans of one class share their lists: one that somebody else has just fetched
+// is taken over, so nothing is seen later than after one and a half `seconds`.
 class Scan {
 public:
     Scan(const ClassRef& cls, float seconds, bool inactiveToo = false)
@@ -95,7 +120,6 @@ public:
         return End();
     }
     void Restart();  // forget the list; the next Step fetches a new one
-    size_t Count() const { return list_.size(); }
 
 private:
     bool Begin(double now);
@@ -103,11 +127,36 @@ private:
     const ClassRef& cls_;
     float seconds_;
     bool inactive_;
-    ObjArray list_;
+    std::shared_ptr<const ObjArray> shared_;
+    std::span<Obj* const> list_;  // of shared_
     size_t next_ = 0;
     double fetched_ = -1e9;
     bool running_ = false;
 };
+
+// The scripts of a class that are there when a world (or the menu) begins: one
+// search for each of them, in a moment in which nobody sees it, and never two
+// in one frame. What the game makes later is not in it.
+//     ScriptSearch monitor_{Monitor};
+//     if (Obj* monitor = monitor_.First()) ...
+class ScriptSearch {
+public:
+    explicit ScriptSearch(const ClassRef& cls, bool inactiveToo = false) : cls_(cls), inactive_(inactiveToo) {}
+    // Empty while no search was possible. The objects may have died since.
+    const ObjArray& List();
+    Obj* First();  // the first one alive
+
+private:
+    const ClassRef& cls_;
+    bool inactive_;
+    uint32_t world_ = 0;  // the one the list is of
+    ObjArray list_;
+};
+
+// The runner says once per tick which world this is (frame.h) and whether a
+// search for scripts would go unnoticed now.
+void SearchMoment(uint32_t world, bool unnoticed);
+void ForgetSearchesForTest();
 
 // ---- GameObjects and components. `of` may be the GameObject or any of its
 // components.
@@ -189,7 +238,8 @@ private:
 int32_t PropertyId(const char* name);  // "_BaseColor"; keep the result
 Obj* FindShader(const char* name);     // nullptr when the game does not ship it
 // The first loaded asset of the class with this name, also one that is not in
-// a scene. Allocates and is slow: once, when the feature starts.
+// a scene. Allocates and reads the name of every one: several ms for a common
+// class. Once, when the feature starts; not again and again when it fails.
 Obj* FindAsset(const ClassRef& cls, const char* name);
 Obj* NewMaterial(Obj* shaderOrMaterial);  // Keep is done; Destroy it in Reset
 bool HasProperty(Obj* material, int32_t id);

@@ -92,6 +92,9 @@ public:
                    .bindings = &sc_bindings}) {}
 
     void Tick(const Frame& frame) override {
+        // One object of the settings, there from the start; no manager leads to
+        // it, so it is looked for while the world comes up.
+        Obj* monitor = search_.First();
         speed::VideoMemory card;
         if (!speed::ReadVideoMemory(&card)) {
             LOG_LIMITED(Warn, 1, "low_vram: Windows does not say how full the graphics card is");
@@ -118,10 +121,11 @@ public:
         }
         if (!held_) {
             base_ = Budget();
-            Obj* monitor = unity::FindAny(Monitor);
-            monitor_.Set(monitor);
-            if (monitor) unity::SetEnabled(monitor, false);
             held_ = true;
+        }
+        if (monitor && monitor != monitor_.Get()) {
+            monitor_.Set(monitor);
+            unity::SetEnabled(monitor, false);
         }
         SetBudget(limit);
         written_ = limit;
@@ -148,7 +152,8 @@ private:
     }
 
     speed::TextureBudget rule_;
-    ManagedRef monitor_;
+    unity::ScriptSearch search_{Monitor};
+    ManagedRef monitor_;  // the one that is stopped
     float base_ = 0, written_ = 0;
     bool held_ = false, told_ = false;
 };

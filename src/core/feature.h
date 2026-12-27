@@ -23,7 +23,9 @@
 //    it made. It is called when the feature is switched off, when the player
 //    leaves the world, and after a fault; it must work from any state, also
 //    when the game's objects are already gone, and more than once.
-//  - No allocation of managed memory per tick, no search of the scene per tick.
+//  - No allocation of managed memory per tick, no search of the scene per tick,
+//    and never a search for scripts while somebody looks (unity.h, "Finding
+//    objects"): it takes 40 ms or more.
 //  - The whole mod has 0.30 ms per frame. A feature that takes more than
 //    0.15 ms on average is run less often.
 //  - A C# exception ends the stage, resets the feature and tries again after a

@@ -9,7 +9,8 @@
 //  - the usual Unity calls work: GameObjects, components, transforms (without a
 //    hierarchy of positions), Destroy, Find..., materials, volumes, Shader ids;
 //  - everything else returns zero, and On gives it a meaning.
-// Every call is counted.
+// Every call is counted. A feature that searches for scripts while the player is
+// looking (unity.h, "Finding objects") fails its test.
 //
 //     TEST(MyFeature_DimsTheLamp) {
 //         FakeGame game;
@@ -79,6 +80,7 @@ public:
     int Living(const std::string& cls) const;  // living objects of a class or derived
     Obj* String(const char* text);
     Obj* List(const std::vector<Obj*>& items);
+    Obj* HashSet(const std::vector<Obj*>& items);  // nullptr: a place that was used once
 
     // ---- Properties (get_X, set_X) and fields
     template <class T>
@@ -117,6 +119,11 @@ public:
     void On(const std::string& name, Handler handler) { handlers_[name] = std::move(handler); }
     int Calls(const std::string& name) const;
     void ForgetCalls() { calls_.clear(); }
+    // Searches for a script class that features made during Ticks.
+    int scriptSearches = 0;
+    bool mayAlwaysSearch = false;  // for a tool of developers
+    // Two minutes of play for the feature that was chosen with Only.
+    void CheckPlaysWithoutSearching();
     void Throw(const char* text);  // from a handler: a C# exception
     void SetParent(const std::string& cls, const std::string& parent);
 
@@ -131,6 +138,7 @@ public:
     // Switches this feature on and every other one off.
     sc::Feature& Only(const char* id);
     // Runs the features of the program on `frame`, count times, each dt later.
+    // The first two seconds of a world are unseen, as in the game.
     void Ticks(int count, float dt = 0.016f);
 
 private:
@@ -139,6 +147,7 @@ private:
     void Build(const std::vector<std::string>& omit);
     void AddUnity();
     bool IsA(Obj* object, FakeClass* cls) const;
+    void NoteSearch(FakeClass* cls);
     Obj* AddComponent(Obj* gameObject, FakeClass* cls);
     Obj* ClassKey(const std::string& cls);
     void* FieldAddress(Obj* object, const char* field, size_t size);
@@ -156,6 +165,9 @@ private:
     std::map<Obj*, std::vector<Obj*>> components_;  // GameObject -> components
     std::map<Obj*, Obj*> owner_;                   // component -> GameObject
     sc::ManagedRef player_;
+    const char* chosen_ = nullptr;
+    double enteredAt_ = -1e9;
+    bool ticking_ = false;
 };
 
 }  // namespace sc_test

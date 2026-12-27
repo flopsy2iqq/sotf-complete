@@ -38,6 +38,7 @@ struct Pilot {
         autopilot::SetFolderForTest(dir.Str());
         game.On("Sons.Save.SaveGameManager::Save", [this](Call&) { ++saves; });
         feature = &game.Only("autopilot");
+        game.mayAlwaysSearch = true;
     }
     ~Pilot() {
         settings::SetMode(*feature, Mode::kOff);  // the next test starts anew
@@ -349,7 +350,13 @@ TEST(Autopilot_TeleportLandsOnTheGround) {
         to.push_back(c.Arg<Vec3>(0));
         p.game.frame.playerPos = to.size() == 1 ? Vec3{100, -40, 300} : to.back();  // falls through once
     });
+    // While it blocks the mouse the game takes over the rotation there is.
+    float look = 0;
+    p.game.On(kPlayer + "::SetLookRotation", [&](Call& c) {
+        if (!c.Arg<bool>(1)) look = c.Arg<Vec2>(0).y;
+    });
     CHECK(p.Play("teleport 100 15 300 90"));
+    CHECK_EQ(look, 90.0f);
     REQUIRE(to.size() == 2);
     CHECK_EQ(to[0].y, 12.3f);
     CHECK_EQ(to[1].x, 100.0f);

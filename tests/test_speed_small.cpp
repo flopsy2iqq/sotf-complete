@@ -144,6 +144,7 @@ TEST(LightCulling_LampsEndInTheDistanceAndTheSunDoesNot) {
     w.game.Set<float>(lamp, "fadeDistance", 50);  // the game changes it
     w.game.Ticks(120, 0.1f);
     CHECK_EQ(w.Of(lamp, "fadeDistance"), 50.0f);
+    w.game.CheckPlaysWithoutSearching();
 }
 
 TEST(LightCulling_LeavesNoTrace) {
@@ -297,4 +298,20 @@ TEST(GcSmooth_StaysOffWithoutStepwiseCleanUp) {
     game.Ticks(5, 1);
     CHECK(StateOf(feature) == sc::runner::State::kUnavailable);
     feature.Reset();
+}
+
+TEST(LowVram_LooksForTheMonitorOnceWhileTheWorldComesUp) {
+    const Card card;
+    g_card = {3300, 3370};
+    FakeGame game;
+    game.EnterWorld();
+    game.Only("low_vram");
+    game.NewGameObject("textures", {"Sons.Settings.TextureMemoryMonitor"});
+    game.CheckPlaysWithoutSearching();
+    CHECK_EQ(game.scriptSearches, 1);
+    game.LeaveWorld();
+    game.Ticks(1);
+    game.EnterWorld();
+    game.CheckPlaysWithoutSearching();
+    CHECK_EQ(game.scriptSearches, 2);
 }

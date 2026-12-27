@@ -29,6 +29,10 @@ struct SunWorld {
         game.Field<Obj*>(updater, "_updateOffset") = offsets;
         game.Field<Obj*>(updater, "_hdAdditionalLightData") = data;
         GameChooses(cascades);
+        const std::string post = "Sons.PostProcessing.PostProcessingManager";
+        Obj* p = game.Component(game.NewGameObject("PostProcessing", {post}), post);
+        game.Field<Obj*>(p, "_sunUpdateShadowCascades") = updater;
+        game.StaticField<Obj*>(post, "_instance") = p;
 
         bush = Layer(9, 60);
         tree = Layer(7, 1200);
@@ -147,4 +151,9 @@ TEST(ShadowCache_LivesWithoutTheSun) {
     const sc::Feature& f = older.Only("shadow_cache");
     older.Ticks(3);
     CHECK(StateOf(f) == sc::runner::State::kUnavailable);
+}
+
+TEST(ShadowCache_NeverSearchesForScriptsDuringPlay) {
+    SunWorld w(3);
+    w.game.CheckPlaysWithoutSearching();
 }

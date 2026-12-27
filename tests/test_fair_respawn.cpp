@@ -25,6 +25,7 @@ struct Island {
         here = NewMarker({0, 0, 0}, 3);
         there = NewMarker({200, 0, 0}, 3);
         game.Field<Obj*>(group, "_markers") = game.List({here, there});
+        Register({nullptr, group});
         game.On("Sons.Ai.Vail.VailTypes::GetActorClass", [](Call& call) {
             const int type = call.Arg<int32_t>(0);
             call.Return<int32_t>(type == 12 ? 1 : type == 18 ? 2 : 3);
@@ -33,6 +34,10 @@ struct Island {
             call.Return(std::find(dead.begin(), dead.end(), call.self) == dead.end());
         });
         Put({});
+    }
+    // The game's own set of the groups that are loaded.
+    void Register(const std::vector<Obj*>& groups) {
+        game.StaticField<Obj*>("Sons.Cutscenes.PlayerDeathCutsceneBase", "_registeredMarkerGroups") = game.HashSet(groups);
     }
     Obj* NewMarker(Vec3 at, int32_t kind) {
         Obj* object = game.NewGameObject("marker", {kMarker});
@@ -150,4 +155,24 @@ TEST(FairRespawn_ACaveGoesAway) {
         missing.Pass();
         CHECK(sc::runner::StatusOf(*sc::Feature::Find("fair_respawn")).state != sc::runner::State::kRunning);
     }
+}
+
+TEST(FairRespawn_ACaveThatIsLoadedLaterCounts) {
+    Island w;
+    w.Pass();
+    Obj* cave = w.game.Component(w.game.NewGameObject("cave", {kGroup}), kGroup);
+    Obj *entrance = w.NewMarker({500, 0, 0}, 3), *deep = w.NewMarker({700, 0, 0}, 3);
+    w.game.Field<Obj*>(cave, "_markers") = w.game.List({entrance, deep});
+    w.Register({w.group, cave});
+    w.Put({{12, {505, 0, 0}}, {12, {500, 0, 9}}});
+    w.game.Ticks(100, 0.1f);
+    CHECK(w.Taken(entrance));
+    CHECK(!w.Taken(deep));
+}
+
+TEST(FairRespawn_NeverSearchesForScriptsDuringPlay) {
+    Island w;
+    w.Put({{12, {5, 0, 0}}, {18, {0, 0, 9}}});
+    w.game.CheckPlaysWithoutSearching();
+    CHECK(w.Taken(w.here));
 }

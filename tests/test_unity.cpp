@@ -1,4 +1,7 @@
 // unity.h, hdrp.h and particles.h against the fake game.
+#include <cstring>
+#include <stdexcept>
+
 #include "fake_game.h"
 #include "hdrp.h"
 #include "particles.h"
@@ -15,6 +18,7 @@ SC_CLASS(Fog, "UnityEngine.Rendering.HighDefinition", "Fog");
 SC_FIELD(FogDistance, Fog, "UnityEngine.Rendering.MinFloatParameter meanFreePath", Obj*);
 SC_FIELD(FogOn, Fog, "UnityEngine.Rendering.BoolParameter enabled", Obj*);
 SC_FIELD(FogTint, Fog, "UnityEngine.Rendering.ColorParameter tint", Obj*);
+SC_CLASS(Script, "Sons.Lighting", "LightFlicker");
 
 }  // namespace
 
@@ -153,7 +157,7 @@ TEST(Hdrp_AVolumeOverridesWhatIsAskedAndGoesAway) {
     CHECK_EQ(hdrp::Value<Color>(FogTint.Get(fog)).g, 0.5f);
     volume.SetWeight(3);
     Obj* made = nullptr;
-    for (Obj* v : unity::FindAll(Fog)) made = v;
+    for (Obj* v : unity::SlowFindAll(Fog)) made = v;
     CHECK(made == fog);
     CHECK_EQ(game.Calls("UnityEngine.GameObject::set_layer"), 1);
     volume.Destroy();
@@ -215,4 +219,82 @@ TEST(Particles_ASystemIsMadeWithItsLookAndGoesAway) {
     dust.Destroy();
     CHECK(!dust && dust.System() == nullptr);
     CHECK_EQ(game.Living("UnityEngine.Object"), before + 1);  // the material is the game's
+}
+
+TEST(Unity_ScansOfOneClassShareTheirLists) {
+    FakeGame game;
+    REQUIRE(sc_bindings.Resolve(nullptr));
+    for (int i = 0; i < 3; ++i) game.NewGameObject("lamp", {"UnityEngine.Light"});
+    unity::Scan often{Light, 3}, rarely{Light, 10};
+    int seen = 0;
+    const auto visit = [&](Obj*) { ++seen; };
+    const auto searches = [&] { return game.Calls("UnityEngine.Object::FindObjectsByType"); };
+    CHECK(often.Step(100, 9, visit));
+    CHECK(rarely.Step(101, 9, visit));
+    CHECK_EQ(seen, 6);
+    CHECK_EQ(searches(), 1);
+    game.NewGameObject("lamp", {"UnityEngine.Light"});
+    CHECK(often.Step(103, 9, visit));  // too old for this one
+    CHECK_EQ(seen, 10);
+    CHECK_EQ(searches(), 2);
+    often.Restart();
+    CHECK(often.Step(103.1, 9, visit));  // wants to see what is there now
+    CHECK_EQ(searches(), 3);
+    often.Restart(), rarely.Restart();
+}
+
+TEST(Unity_ScriptsAreFoundOnlyWhileNobodyLooksAndOneSearchPerFrame) {
+    FakeGame game;
+    REQUIRE(sc_bindings.Resolve(nullptr));
+    Obj* script = game.Component(game.NewGameObject("fire", {"Sons.Lighting.LightFlicker"}), "Sons.Lighting.LightFlicker");
+    bool refused = false;
+    try {
+        unity::FindAll(Script);
+    } catch (const std::logic_error&) {
+        refused = true;
+    }
+    CHECK(refused);
+    CHECK_EQ(unity::SlowFindAll(Script).size(), size_t{1});
+    game.ForgetCalls();
+    const auto searches = [&] { return game.Calls("UnityEngine.Object::FindObjectsByType"); };
+    unity::ScriptSearch a{Script}, b{Script};
+    unity::SearchMoment(7, false);
+    CHECK(a.First() == nullptr);
+    CHECK_EQ(searches(), 0);
+    unity::SearchMoment(7, true);
+    CHECK(a.First() == script);
+    CHECK(b.First() == nullptr);  // its turn is in the next frame
+    unity::SearchMoment(7, true);
+    CHECK(a.First() == script && b.First() == script);
+    CHECK_EQ(searches(), 2);
+    unity::SearchMoment(8, false);  // another world: the old objects are gone with theirs
+    CHECK(a.First() == nullptr);
+    unity::SearchMoment(8, true);
+    CHECK(a.First() == script);
+    CHECK_EQ(searches(), 3);
+}
+
+TEST(Unity_ASetIsReadInPlace) {
+    FakeGame game;
+    Obj *a = game.NewGameObject("a"), *b = game.NewGameObject("b");
+    std::vector<Obj*> found;
+    for (const unity::SetSlot& slot : unity::SetSlots(game.HashSet({a, nullptr, b})))
+        if (slot.item) found.push_back(slot.item);
+    CHECK((found == std::vector<Obj*>{a, b}));
+    CHECK(unity::SetSlots(nullptr).empty());
+}
+
+// Every feature there is, in an empty world; each has its own test with the
+// things it looks for.
+TEST(Unity_NoFeatureSearchesForScriptsDuringPlay) {
+    for (const Feature* f : Feature::All()) {
+        if (!std::strcmp(f->Id(), "autopilot")) continue;  // a tool of developers
+        FakeGame game;
+        game.EnterWorld();
+        game.Only(f->Id());
+        game.Ticks(40, 0.1f);
+        const int before = game.scriptSearches;
+        game.Ticks(400, 0.2f);
+        CHECK_EQ(game.scriptSearches, before);
+    }
 }

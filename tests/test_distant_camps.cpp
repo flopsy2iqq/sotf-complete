@@ -24,6 +24,12 @@ struct Night {
         game.SetParent(kSwitch, "Sons.Utils.DistanceActivationBase");
         game.Only("distant_camps");
         village = game.Component(game.NewGameObject("village", {kVillage}), kVillage);
+        // The simulation knows every zone of the world, not only the villages.
+        const std::string zone = "Sons.Ai.Vail.VailZoneBase", simulation = "Sons.Ai.Vail.VailWorldSimulation";
+        Obj* lake = game.Component(game.NewGameObject("lake", {zone}), zone);
+        Obj* world = game.Component(game.NewGameObject("simulation", {simulation}), simulation);
+        game.Field<Obj*>(world, "_vailZoneBases") = game.List({lake, village});
+        game.StaticField<Obj*>(simulation, "_instance") = world;
         fireObject = game.NewGameObject("fire", {kFire, kSwitch});
         fire = game.Component(fireObject, kFire);
         flameSwitch = game.Component(fireObject, kSwitch);
@@ -176,4 +182,10 @@ TEST(DistantCamps_DeadObjectsAndMissingNames) {
         CHECK(!old.Flames());
         CHECK(sc::runner::StatusOf(*sc::Feature::Find("distant_camps")).state != sc::runner::State::kRunning);
     }
+}
+
+TEST(DistantCamps_NeverSearchesForScriptsDuringPlay) {
+    Night w;
+    w.game.CheckPlaysWithoutSearching();
+    CHECK(w.Flames());
 }

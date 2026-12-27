@@ -119,8 +119,10 @@ struct LightWorld {
         game.Field<Obj*>(component, name) = p;
     }
 
-    Obj* NewLight(const char* name, float intensity, float range = 10) {
-        Obj* go = game.NewGameObject(name, {"UnityEngine.Light", kHd + "HDAdditionalLightData"});
+    Obj* NewLight(const char* name, float intensity, float range = 10, const std::vector<std::string>& more = {}) {
+        std::vector<std::string> components{"UnityEngine.Light", kHd + "HDAdditionalLightData"};
+        components.insert(components.end(), more.begin(), more.end());
+        Obj* go = game.NewGameObject(name, components);
         Obj* light = game.Component(go, "UnityEngine.Light");
         Obj* data = game.Component(go, kHd + "HDAdditionalLightData");
         game.Set(light, "intensity", intensity);
@@ -140,7 +142,7 @@ struct LightWorld {
 
     // ---- What the mod made
     Obj* OwnVolume(const char* name) {
-        for (Obj* v : sc::unity::FindAll(light_test::Volume))
+        for (Obj* v : sc::unity::SlowFindAll(light_test::Volume))
             if (sc::unity::Name(sc::unity::GameObjectOf(v)) == name) return v;
         return nullptr;
     }
@@ -152,7 +154,7 @@ struct LightWorld {
     // The newest component of the class that is not the game's.
     Obj* Own(const std::string& cls) {
         Obj* found = nullptr;
-        for (Obj* c : sc::unity::FindAll(light_test::Component)) {
+        for (Obj* c : sc::unity::SlowFindAll(light_test::Component)) {
             const auto& api = sc::Il2CppApi::Get();
             if (api.ClassName(api.ClassOf(c)) != cls) continue;
             if (std::find(gamesOwn.begin(), gamesOwn.end(), c) == gamesOwn.end()) found = c;
@@ -174,7 +176,7 @@ struct LightWorld {
         return curve ? game.Get<float>(curve, "level") : -100;
     }
     Obj* EyeLight() {
-        for (Obj* l : sc::unity::FindAll(light_test::LightClass))
+        for (Obj* l : sc::unity::SlowFindAll(light_test::LightClass))
             if (sc::unity::Name(sc::unity::GameObjectOf(l)) == "sotf-complete eye light") return l;
         return nullptr;
     }

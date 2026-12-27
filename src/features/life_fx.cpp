@@ -132,11 +132,8 @@ constexpr double kAskAgain = 5;
 constexpr int32_t kTransparent = 3000;
 constexpr int kTexture = 64;
 
-// The game's own material: from the prefabs of its impact effects, or, should
-// a version move it elsewhere, from everything that is loaded.
-Obj* BaseMaterial(const char* name) {
-    Obj* impacts = ImpactsInstance.Get();
-    if (!unity::Alive(impacts)) return nullptr;
+// The game's own material, from the prefabs of its impact effects.
+Obj* BaseMaterial(Obj* impacts, const char* name) {
     for (Obj* kind : unity::ArrayItems(ImpactKinds.Get(impacts)))
         for (Obj* prefab : unity::ArrayItems(ImpactPrefabs.Get(kind))) {
             if (!unity::Alive(prefab)) continue;
@@ -145,7 +142,7 @@ Obj* BaseMaterial(const char* name) {
                 if (unity::Name(material) == name) return material;
             }
         }
-    return unity::FindAsset(Material, name);
+    return nullptr;
 }
 
 Obj* NewTexture(Shape shape, ManagedRef* keep) {
@@ -261,7 +258,13 @@ bool Emitter::Make(const Recipe& recipe, double now) {
     if (now < nextTry_) return false;
     nextTry_ = now + kAskAgain;
     const char* name = recipe.glows ? kGlowing : kLit;
-    Obj* base = BaseMaterial(name);
+    Obj* impacts = unity::OrNull(ImpactsInstance.Get());
+    Obj* base = impacts ? BaseMaterial(impacts, name) : nullptr;
+    if (impacts && !base && !searched_) {
+        // Should a version move it elsewhere: everything that is loaded, slow, so only once.
+        searched_ = true;
+        base = unity::FindAsset(Material, name);
+    }
     if (!base) {
         if (!told_) LOGW("%s: the game has no material %s loaded; asking again every %.0f s", recipe.look.name, name,
                          kAskAgain);
@@ -331,7 +334,7 @@ void Emitter::Destroy() {
     material_.Reset();
     texture_.Reset();
     nextTry_ = -1e9;
-    told_ = false;
+    told_ = searched_ = false;
 }
 
 Vec3 Wind(const Frame& frame) {

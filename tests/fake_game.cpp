@@ -9,6 +9,7 @@
 #include "compat.h"
 #include "quality.h"
 #include "runner.h"
+#include "test_framework.h"
 #include "world.h"
 
 // What compiled C# throws (guard.cpp).
@@ -101,6 +102,8 @@ char g_native;
 
 const FakeFunctions* Fake() { return g_fake; }
 
+static uint32_t g_worlds = 0;  // never the same number again, for features outlive a test
+
 // ---------------------------------------------------------------- building
 
 FakeGame::FakeGame(std::vector<std::string> omit) {
@@ -110,6 +113,7 @@ FakeGame::FakeGame(std::vector<std::string> omit) {
     g_game = this;
     g_fake->reset(true);
     BindTable::ForgetAll();
+    unity::ForgetSearchesForTest();
     std::string why;
     // Not at the start of a process: the real game binds once and never unbinds,
     // and a child test sees exactly that.
@@ -125,6 +129,9 @@ FakeGame::FakeGame(std::vector<std::string> omit) {
     if (!unity::Ready(&why) && omit.empty()) std::printf("  fake game: %s\n", why.c_str());
     frame.now = 100;
     frame.dt = frame.gameDt = 0.016f;
+    frame.world = ++g_worlds;
+    // What a tick costs on this computer must not decide what a test sees.
+    runner::SetClockForTest([] { return g_game->frame.now; });
 }
 
 FakeGame::~FakeGame() {
@@ -133,6 +140,7 @@ FakeGame::~FakeGame() {
     runner::SetClockForTest([] { return 0.0; });
     world::ForgetForTest();
     quality::ForgetForTest();
+    unity::ForgetSearchesForTest();
     player_.Reset();
     BindTable::ForgetAll();
     sc::detail::g_testCall = nullptr;
@@ -239,6 +247,9 @@ void FakeGame::Build(const std::vector<std::string>& omit) {
     FakeClass* list = g_fake->defineClass("System.Collections.Generic", "List<UnityEngine.Object>", "System.Object", -1);
     g_fake->defineField(list, "_items", "UnityEngine.Object[]", false, 0x10, 8);
     g_fake->defineField(list, "_size", "System.Int32", false, 0x18, 4);
+    FakeClass* set = g_fake->defineClass("System.Collections.Generic", "HashSet<UnityEngine.Object>", "System.Object", -1);
+    g_fake->defineField(set, "_slots", "UnityEngine.Object[]", false, 0x18, 8);
+    g_fake->defineField(set, "_lastIndex", "System.Int32", false, 0x24, 4);
 }
 
 // ---------------------------------------------------------------- calls
@@ -384,6 +395,31 @@ Obj* FakeGame::List(const std::vector<Obj*>& items) {
     return list;
 }
 
+Obj* FakeGame::HashSet(const std::vector<Obj*>& items) {
+    const Il2CppApi& api = Il2CppApi::Get();
+    // An array of objects with twice the length has the room of the slots.
+    Obj* array = api.NewArray(reinterpret_cast<Il2CppClass*>(ClassNamed("UnityEngine.Object")), items.size() * 2);
+    auto* slots = reinterpret_cast<unity::SetSlot*>(api.ArrayData(array));
+    for (size_t i = 0; i < items.size(); ++i) slots[i] = {items[i] ? 1 : -1, -1, items[i]};
+    Obj* set = Make(g_fake->findClass("System.Collections.Generic.HashSet<UnityEngine.Object>"));
+    auto* raw = reinterpret_cast<uint8_t*>(set);
+    *reinterpret_cast<Obj**>(raw + 0x18) = array;
+    *reinterpret_cast<int32_t*>(raw + 0x24) = static_cast<int32_t>(items.size());
+    return set;
+}
+
+void FakeGame::NoteSearch(FakeClass* cls) {
+    if (!ticking_) return;
+    const Il2CppApi& api = Il2CppApi::Get();
+    for (auto* c = reinterpret_cast<Il2CppClass*>(cls); c; c = api.ParentClass(c)) {
+        if (api.ClassName(c) != "MonoBehaviour") continue;
+        ++scriptSearches;
+        if (mayAlwaysSearch || frame.unseen || frame.paused || !frame.InWorld()) return;
+        Fail(__FILE__, __LINE__, std::string("a search for the script ") + g_fake->className(cls) + " during play");
+        return;
+    }
+}
+
 Obj* FakeGame::ClassKey(const std::string& cls) { return reinterpret_cast<Obj*>(ClassNamed(cls)); }
 
 void* FakeGame::FieldAddress(Obj* object, const char* field, size_t) {
@@ -427,12 +463,11 @@ void FakeGame::AddUnity() {
         const int32_t id = c.Arg<int32_t>(0);
         c.Return(id > 0 && id <= static_cast<int32_t>(objects_.size()) ? objects_[static_cast<size_t>(id) - 1] : nullptr);
     });
-    On("UnityEngine.Object::FindObjectsByType", [array, all](Call& c) { c.Return(array(all(c))); });
-    On("UnityEngine.Resources::FindObjectsOfTypeAll", [array, all](Call& c) { c.Return(array(all(c))); });
-    On("UnityEngine.Object::FindAnyObjectByType", [all](Call& c) {
-        const auto found = all(c);
-        c.Return(found.empty() ? nullptr : found.front());
+    On("UnityEngine.Object::FindObjectsByType", [this, array, all, type](Call& c) {
+        NoteSearch(type(c, 0));
+        c.Return(array(all(c)));
     });
+    On("UnityEngine.Resources::FindObjectsOfTypeAll", [array, all](Call& c) { c.Return(array(all(c))); });
     On("UnityEngine.Object::Instantiate", [this](Call& c) {
         // A copy with the same components and the same properties.
         Obj* from = c.Arg<Obj*>(0);
@@ -536,7 +571,7 @@ void FakeGame::AddUnity() {
 
     On("UnityEngine.LayerMask::NameToLayer", [text](Call& c) {
         static const std::map<std::string, int32_t> kLayers = {
-            {"Default", 0}, {"Ignore Raycast", 2}, {"Water", 4}, {"UI", 5}, {"TreeWS", 7}, {"CullingMedium", 10},
+            {"Default", 0}, {"Ignore Raycast", 2}, {"BasicTrigger", 3}, {"Water", 4}, {"UI", 5}, {"TreeWS", 7}, {"CullingMedium", 10},
             {"CullingFar", 12}, {"ImpactDetect", 14}, {"Player", 18}, {"Character", 19}, {"Prop", 21},
             {"BasicCollider", 22}, {"Inventory", 23}, {"Blocker", 25}, {"Terrain", 26}, {"Camera", 27}, {"PickUp", 28}, {"Grab", 29},
             {"SmallDynamic", 30}, {"noCollide", 31}};
@@ -639,6 +674,9 @@ void FakeGame::EnterWorld(Vec3 at) {
     SetStatic("UnityEngine.Time", "timeScale", 1.0f);
     SetStatic("UnityEngine.Time", "deltaTime", frame.dt);
 
+    enteredAt_ = frame.now;
+    frame.world = ++g_worlds;
+    frame.unseen = true;
     frame.place = Place::kWorld;
     frame.player = body;
     frame.camera = cam;
@@ -659,6 +697,7 @@ void FakeGame::LeaveWorld() {
     frame = Frame();
     frame.now = now;
     frame.number = number;
+    frame.world = ++g_worlds;
 }
 
 Feature& FakeGame::Only(const char* id) {
@@ -666,7 +705,17 @@ Feature& FakeGame::Only(const char* id) {
     if (!chosen) throw std::runtime_error(std::string("no feature ") + id);
     for (Feature* f : Feature::All()) settings::SetMode(*f, f == chosen ? Mode::kOn : Mode::kOff);
     runner::SettingsChanged();
+    chosen_ = id;
     return *chosen;
+}
+
+void FakeGame::CheckPlaysWithoutSearching() {
+    const Feature& feature = *Feature::Find(chosen_);
+    Ticks(20, 0.1f);  // the world comes up
+    const int before = scriptSearches;
+    Ticks(1200, 0.1f);
+    CHECK_EQ(scriptSearches, before);
+    CHECK(runner::StatusOf(feature).state == runner::State::kRunning);
 }
 
 void FakeGame::Ticks(int count, float dt) {
@@ -674,7 +723,10 @@ void FakeGame::Ticks(int count, float dt) {
         frame.now += dt;
         frame.dt = frame.gameDt = dt;
         ++frame.number;
+        frame.unseen = frame.InWorld() && frame.now - enteredAt_ < 2;
+        ticking_ = true;
         runner::Tick(frame);
+        ticking_ = false;
     }
 }
 

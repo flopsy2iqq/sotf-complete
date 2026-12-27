@@ -39,11 +39,28 @@ struct Cabin {
         });
         game.On("PlayerStats::OnExitedTemperatureVolume",
                 [this](Call& call) { game.Field<bool>(call.self, "_insideTemperatureModifierVolume") = false; });
-        fire = game.NewGameObject("fire", {kVolume});
+        fire = NewFire(60);
         volume = game.Component(fire, kVolume);
-        game.Field<float>(volume, "_temperature") = 60;
-        game.Set(volume, "enabled", true);
+        // The collider of a volume is on while the volume is.
+        game.On("UnityEngine.Physics::OverlapSphereNonAlloc", [this](Call& c) {
+            const auto out = sc::unity::ArrayItems(c.Arg<Obj*>(2));
+            CHECK_EQ(c.Arg<int32_t>(3), 1 << 3);
+            int32_t n = 0;
+            for (Obj* f : fires)
+                if (game.Alive(f) && game.Get<bool>(game.Component(f, kVolume), "enabled") &&
+                    sc::Distance(sc::unity::Position(f), c.Arg<Vec3>(0)) < c.Arg<float>(1))
+                    out[static_cast<size_t>(n++)] = game.Component(f, "UnityEngine.SphereCollider");
+            c.Return(n);
+        });
         game.frame.room = sc::Room::kSealed;
+    }
+    std::vector<Obj*> fires;
+    Obj* NewFire(float degrees) {
+        Obj* made = game.NewGameObject("fire", {kVolume, "UnityEngine.SphereCollider"});
+        game.Field<float>(game.Component(made, kVolume), "_temperature") = degrees;
+        game.Set(game.Component(made, kVolume), "enabled", true);
+        fires.push_back(made);
+        return made;
     }
     Obj* NewBody() {
         Obj* body = game.New("PlayerStats");
@@ -138,4 +155,26 @@ TEST(WarmHome_StaysOffWithoutItsNames) {
     w.game.Ticks(10, 0.25f);
     CHECK(sc::runner::StatusOf(*sc::Feature::Find("warm_home")).state != sc::runner::State::kRunning);
     CHECK(!w.Inside());
+}
+
+TEST(WarmHome_AFireBuiltDuringPlayIsFoundWithinSeconds) {
+    Cabin w;
+    w.game.Kill(w.fire);
+    w.game.Ticks(100, 0.25f);
+    CHECK(!w.Inside());
+    w.NewFire(60);
+    w.game.Ticks(12, 0.25f);
+    CHECK_EQ(w.Air(), 20.0f);
+}
+
+TEST(WarmHome_OutsideNothingIsLookedFor) {
+    Cabin w;
+    w.game.frame.room = sc::Room::kNone;
+    w.game.Ticks(100, 0.25f);
+    CHECK_EQ(w.game.Calls("UnityEngine.Physics::OverlapSphereNonAlloc"), 0);
+}
+
+TEST(WarmHome_NeverSearchesForScriptsDuringPlay) {
+    Cabin w;
+    w.game.CheckPlaysWithoutSearching();
 }

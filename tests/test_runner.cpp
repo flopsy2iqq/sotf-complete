@@ -1,8 +1,12 @@
 // runner.h: which features run, how often, and what happens when one fails.
 #include "runner.h"
 
+#include <fstream>
+#include <iterator>
+
 #include "fake_game.h"
 #include "probe_feature.h"
+#include "temp_dir.h"
 #include "test_framework.h"
 
 namespace sc_test {
@@ -193,8 +197,8 @@ TEST(Runner_ADearFeatureRunsLessOften) {
             s.game.Ticks(1, 0.01f);
         }
     };
-    seconds(6);
-    CHECK(g_probe.ticks > 500);
+    seconds(8);  // two of them while the world comes up, which nobody sees and nobody counts
+    CHECK(g_probe.ticks > 700);
     CHECK(runner::StatusOf(g_probe).averageMs > 0.4f);
     seconds(10);
     CHECK(g_probe.ticks < 300);
@@ -228,4 +232,38 @@ TEST(Runner_WhatGoesOnAlwaysIsNeverSlowedDown) {
     }
     CHECK_EQ(g_menuProbe.ticks, 1000);
     CHECK(runner::StatusOf(g_menuProbe).averageMs > runner::kThrottleMs);
+}
+
+TEST(Runner_DearFirstTicksTakeTurns) {
+    Setup s("test_probe");
+    settings::SetMode(g_hostProbe, Mode::kOn);
+    settings::SetMode(g_menuProbe, Mode::kOn);
+    const auto dear = [](const Frame&) { g_clock += 0.005; };
+    g_probe.onTick = g_hostProbe.onTick = g_menuProbe.onTick = dear;
+    s.game.EnterWorld();
+    s.game.Ticks(1);
+    CHECK_EQ(g_probe.ticks + g_hostProbe.ticks, 1);
+    CHECK_EQ(g_menuProbe.ticks, 1);  // the one that always runs waits for nobody
+    s.game.Ticks(1);
+    CHECK_EQ(g_probe.ticks + g_hostProbe.ticks, 3);
+}
+
+TEST(Runner_TheLogCountsTheSlowTicksOfAMinute) {
+    TempDir dir(L"runner");
+    LogOpen(dir.Str() + L"\\log.txt", LogLevel::Info);
+    {
+        Setup s("test_probe");
+        s.game.EnterWorld();
+        g_probe.onTick = [](const Frame&) { g_clock += g_probe.ticks % 100 == 5 ? 0.0031 : 0.00001; };
+        for (int i = 0; i < 700; ++i) {
+            g_clock += 0.1;
+            s.game.Ticks(1, 0.1f);
+        }
+    }
+    LogClose();
+    std::ifstream file(dir.Path() / L"log.txt");
+    const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    // The fifth tick was behind the black screen.
+    CHECK(text.find("ticks above 2 ms: test_probe 5 (worst 3.1); behind the black screen: test_probe 1 (worst 3.1)") !=
+          std::string::npos);
 }

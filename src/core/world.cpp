@@ -113,7 +113,13 @@ struct Group {
                 return;
             }
         }
+        LARGE_INTEGER before, after, perSecond;
+        QueryPerformanceCounter(&before);
         const GuardResult r = Guarded(read);
+        QueryPerformanceCounter(&after);
+        QueryPerformanceFrequency(&perSecond);
+        const double ms = static_cast<double>(after.QuadPart - before.QuadPart) * 1000 / static_cast<double>(perSecond.QuadPart);
+        if (ms > 20) LOG_LIMITED(Info, 10, "world: %s took %.0f ms to read", name, ms);
         if (r) return;
         LOGW("world: %s: %s", name, r.what.c_str());
         next = now + 5;
@@ -124,6 +130,7 @@ struct Group {
     }
 };
 
+constexpr double kBlackScreen = 2;  // seconds after a world is entered in which nothing is seen yet
 constexpr int kRays = 48;
 constexpr int kRaysPerTick = 2;
 constexpr float kRayLength = 14;
@@ -131,6 +138,10 @@ constexpr float kRayLength = 14;
 struct State {
     LARGE_INTEGER start{}, last{};
     uint64_t number = 0;
+    // The world: its LocalPlayer, and when it was entered (-1: still loading).
+    uint32_t world = 1;
+    ManagedRef local;
+    double enteredAt = -1;
     Group rooms{"the room", &room::sc_bindings, 0.25};
     Group rays{"openness", &sc_bindings, 0};
     Group weather{"the weather", &weather::sc_bindings, 0.25};
@@ -176,8 +187,8 @@ Room FindRoom(Vec3 body, double now) {
     Obj* probe = s.probe.Get();
     if (!unity::Alive(probe) && now >= s.probeAt) {
         s.probeAt = now + 10;
+        // It hangs under LocalPlayer in the player's prefab.
         probe = unity::GetComponentInChildren(PlayerInstance.Get(), room::WarmthProbe, true);
-        if (!probe) probe = unity::FindAny(room::WarmthProbe);
         s.probe.Set(probe);
     }
     return unity::Alive(probe) && room::ProbeInRoom.Get(probe) ? Room::kTent : Room::kNone;
@@ -280,15 +291,26 @@ void Fill(Frame* f) {
     f->role = s.role;
 
     f->place = Place::kMenu;
-    if (!unity::Alive(PlayerInstance.Get())) return;
+    Obj* local = unity::OrNull(PlayerInstance.Get());
+    if (local != s.local.Get()) {
+        s.local.Set(local);
+        s.enteredAt = -1;
+        ++s.world;
+    }
+    f->world = s.world;
+    if (!local) return;
+    f->unseen = s.enteredAt < 0;
     const int32_t view = CurrentView();
     if (view == kViewPlaneCrash || view == kViewLoading) {
         f->place = Place::kLoading;
+        f->unseen = true;
         return;
     }
     f->place = Place::kWorld;
     FillPlayer(f);
     if (!f->InWorld()) return;
+    if (s.enteredAt < 0) s.enteredAt = f->now;
+    f->unseen = f->now - s.enteredAt < kBlackScreen;
 
     s.rooms.Run(f->now, [&] { s.room = FindRoom(Lerp(f->playerPos, f->cameraPos, 0.6f), f->now); });
     f->room = f->inCave ? Room::kNone : s.room;
