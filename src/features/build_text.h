@@ -18,9 +18,13 @@ public:
     void Destroy();  // for Reset
 
 private:
+    // One copy of the words: the lettering, and its shadows behind it.
+    struct Copy {
+        unity::OwnObject object;
+        ManagedRef label;
+    };
     bool Create();
-    unity::OwnObject object_;
-    ManagedRef label_;
+    Copy copies_[3];
     std::string shown_;
     float alpha_ = -1;
     double next_ = 0;

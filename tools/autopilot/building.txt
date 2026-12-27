@@ -19,7 +19,7 @@ feature build_help off
 # ---- exact_dismantle
 mark exact_dismantle: the log in the crosshair comes off
 clearing
-build beam here 1.2
+build beam here 1.7
 look at built 1
 wait 0.5
 key c 1
@@ -31,7 +31,7 @@ key g 0.1                    # out of the hands again
 # from the upper one. The lower one cannot come off, the upper one was not meant.
 mark exact_dismantle on: nothing comes off
 clearing
-build wall here 1.2 0 1
+build wall here 1.7 0 1
 look at built 2 0.12
 wait 0.5
 screenshot build_exact_before
@@ -52,7 +52,7 @@ key g 0.1
 # ---- dismantle_outline
 mark dismantle_outline off
 clearing
-build wall here 1.5 0 3
+build wall here 1.8 0 3
 look at built 1
 wait 1
 screenshot build_outline_off

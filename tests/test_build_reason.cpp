@@ -89,6 +89,14 @@ struct World : BuildWorld {
         sc::Obj* go = Label();
         return go ? sc::Il2CppApi::Get().StringText(game.Get<sc::Obj*>(game.Component(go, "TMPro.TextMeshProUGUI"), "text")) : "";
     }
+    // The dark copies behind the words that can be seen now.
+    std::vector<sc::Obj*> Shadows() {
+        std::vector<sc::Obj*> all;
+        for (sc::Obj* go : sc::unity::FindAll(GameObject, true))
+            if (sc::unity::Name(go) == "sotf-complete reason shadow" && sc::unity::IsActive(go))
+                all.push_back(game.Component(go, "TMPro.TextMeshProUGUI"));
+        return all;
+    }
     size_t Lines() {
         size_t n = 0;
         for (sc::Obj* go : sc::unity::FindAll(GameObject, true))
@@ -129,6 +137,23 @@ TEST(BuildReason_NamesAndMarksTheThingInTheWay) {
     w.game.Ticks(20);
     CHECK_EQ(w.Says(), "");
     CHECK_EQ(w.Lines(), 0u);
+}
+
+// The words stand on grass, leaves and snow.
+TEST(BuildReason_TheWordsHaveADarkShadow) {
+    World w;
+    sc::Obj* rock = w.Solid("rock", nullptr, {}, "Default");
+    w.RedPlan();
+    w.Meets(rock, 55);
+    CHECK_EQ(w.Shadows().size(), 2u);
+    for (sc::Obj* shadow : w.Shadows()) {
+        CHECK_EQ(sc::Il2CppApi::Get().StringText(w.game.Get<sc::Obj*>(shadow, "text")), w.Says());
+        const auto c = w.game.Get<sc::Color>(shadow, "color");
+        CHECK(c.r == 0 && c.g == 0 && c.b == 0 && c.a > 0.5f);
+    }
+    w.game.Field<bool>(w.operation, "<HasValidPlacementTarget>k__BackingField") = true;
+    w.game.Ticks(20);
+    CHECK_EQ(w.Shadows().size(), 0u);
 }
 
 TEST(BuildReason_AtOnceWhenTheKeyIsPressed) {
