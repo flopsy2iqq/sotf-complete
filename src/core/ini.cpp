@@ -223,7 +223,8 @@ std::string SetIniKeys(const std::string& text, const std::string& section, cons
 }
 
 bool WriteIniKeys(const std::wstring& path, const std::string& section, const IniKeyValues& keys,
-                  std::string* error) {
+                  std::string* error, bool* folderRefuses) {
+    if (folderRefuses) *folderRefuses = false;
     const auto fail = [error](std::string why) {
         if (error) *error = std::move(why);
         return false;
@@ -258,7 +259,11 @@ bool WriteIniKeys(const std::wstring& path, const std::string& section, const In
     CreateParentDirs(path);
     const std::wstring tmp = path + L".new";
     const HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (f == INVALID_HANDLE_VALUE) return fail(Win32Failure("creating", tmp, GetLastError()));
+    if (f == INVALID_HANDLE_VALUE) {
+        const DWORD code = GetLastError();
+        if (folderRefuses) *folderRefuses = code == ERROR_ACCESS_DENIED || code == ERROR_WRITE_PROTECT;
+        return fail(Win32Failure("creating", tmp, code));
+    }
     DWORD written = 0;
     bool ok = out.empty() || (WriteFile(f, out.data(), static_cast<DWORD>(out.size()), &written, nullptr) &&
                               written == out.size());

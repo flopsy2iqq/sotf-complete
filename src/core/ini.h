@@ -52,7 +52,9 @@ std::string SetIniKeys(const std::string& text, const std::string& section, cons
 // MoveFileExW(REPLACE_EXISTING | WRITE_THROUGH). A file that is not UTF-8
 // text (a UTF-16 BOM, or any NUL byte) is refused. On any failure the file is
 // left as it was, <path>.new is removed and *error says what failed.
+// *folderRefuses says whether that was the folder, which takes no new file
+// from this account.
 bool WriteIniKeys(const std::wstring& path, const std::string& section, const IniKeyValues& keys,
-                  std::string* error);
+                  std::string* error, bool* folderRefuses = nullptr);
 
 }  // namespace sc

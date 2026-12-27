@@ -21,6 +21,7 @@ struct State {
     std::map<const Feature*, Mode> modes;
     std::map<std::string, IniKeyValues> waiting;  // section -> values to write
     double writeAt = -1;
+    Saving saving = Saving::kFine;
     std::set<std::string> warned;
     std::string gameLanguage;
 };
@@ -118,11 +119,6 @@ void Comment(std::string* out, const std::string& text) {
     }
 }
 
-std::string Sentence(std::string s) {
-    if (!s.empty() && s.back() != '.') s += '.';
-    return s;
-}
-
 void WriteOptions(std::string* out, const OptionOwner& owner) {
     for (const OptionBase* o : owner.Options()) {
         Comment(out, Sentence(o->Title().en) + " " + o->Range() + ", default " + o->Default());
@@ -164,7 +160,12 @@ bool ParseMode(std::string_view text, Mode* mode) {
     return true;
 }
 
-std::string YieldNames(const Feature& feature) {
+std::string Sentence(std::string text) {
+    if (!text.empty() && text.back() != '.') text += '.';
+    return text;
+}
+
+std::string YieldNames(const Feature& feature, const char* lastWord) {
     const auto name = [](const char* id) -> std::string {
         if (!std::strcmp(id, compat::kSoundPhysics)) return "Sound Physics SOTF";
         if (!std::strcmp(id, compat::kMoreThanLittleThings)) return "More Than Little things";
@@ -177,14 +178,17 @@ std::string YieldNames(const Feature& feature) {
     };
     std::string out;
     const auto& list = feature.Info().yields;
-    for (size_t i = 0; i < list.size(); ++i)
-        out += (i == 0 ? "" : i + 1 == list.size() ? " or " : ", ") + name(list[i]);
+    for (size_t i = 0; i < list.size(); ++i) {
+        if (i > 0) out += i + 1 == list.size() ? std::string(" ") + lastWord + " " : ", ";
+        out += name(list[i]);
+    }
     return out;
 }
 
 bool Open(const std::wstring& path) {
     S().path = path;
     S().waiting.clear();
+    S().saving = Saving::kFine;
     if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
         const size_t sep = path.find_last_of(L"\\/");
         if (sep != std::wstring::npos) CreateDirectoryW(path.substr(0, sep).c_str(), nullptr);
@@ -194,6 +198,9 @@ bool Open(const std::wstring& path) {
             DWORD written = 0;
             WriteFile(f, text.data(), static_cast<DWORD>(text.size()), &written, nullptr);
             CloseHandle(f);
+        } else {
+            const DWORD code = GetLastError();
+            S().saving = code == ERROR_ACCESS_DENIED || code == ERROR_WRITE_PROTECT ? Saving::kProtected : Saving::kFailed;
         }
     }
     const auto ini = IniFile::Load(path);
@@ -257,15 +264,21 @@ void ResetToDefaults(Feature& feature) {
 
 void Flush() {
     State& s = S();
+    if (!s.waiting.empty()) s.saving = Saving::kFine;
     for (const auto& [section, values] : s.waiting) {
         std::string error;
-        if (!s.path.empty() && !WriteIniKeys(s.path, section, values, &error))
+        bool folderRefuses = false;
+        if (!s.path.empty() && !WriteIniKeys(s.path, section, values, &error, &folderRefuses)) {
+            s.saving = folderRefuses ? Saving::kProtected : Saving::kFailed;
             WarnOnce("the file could not be written: " + error);
+        }
     }
     s.waiting.clear();
     s.writeAt = -1;
     Stamp(s.path, &s.stamp);  // our own change is not news
 }
+
+Saving LastSaving() { return S().saving; }
 
 std::string DefaultIni() {
     std::string out;

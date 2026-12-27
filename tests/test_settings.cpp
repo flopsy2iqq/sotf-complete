@@ -123,6 +123,41 @@ TEST(Settings_AChangeInTheGameIsWrittenAfterAMomentAndIsNotNews) {
     settings::ForgetForTest();
 }
 
+TEST(Settings_AChangeThatCannotBeWrittenIsNotKeptSecret) {
+    settings::ForgetForTest();
+    TempDir dir(L"settings_protected");
+    const auto path = dir.Write(L"a.ini", "[test]\r\n").wstring();
+    REQUIRE(settings::Open(path));
+    const auto change = [](double value) {
+        settings::SetOption(g_probe.amount, value);
+        settings::Flush();
+        return settings::LastSaving();
+    };
+    CHECK(settings::LastSaving() == settings::Saving::kFine);
+    CHECK(change(0.3) == settings::Saving::kFine);
+    REQUIRE(CreateDirectoryW((path + L".new").c_str(), nullptr));  // as if the folder were protected
+    CHECK(change(0.4) == settings::Saving::kProtected);
+    CHECK(g_probe.amount == 0.4f);  // for now
+    settings::Flush();              // nothing to write: no news
+    CHECK(settings::LastSaving() == settings::Saving::kProtected);
+    RemoveDirectoryW((path + L".new").c_str());
+    CHECK(change(0.5) == settings::Saving::kFine);
+    SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_READONLY);
+    CHECK(change(0.6) == settings::Saving::kFailed);
+    SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL);
+
+    // Not even the first file can be made: a file stands where its folder should be.
+    CHECK(!settings::Open(path + L"\\sotf-complete.ini"));
+    CHECK(settings::LastSaving() == settings::Saving::kFailed);
+    settings::ForgetForTest();
+}
+
+TEST(Settings_TheModsAFeatureYieldsToAreNamedInTheReadersLanguage) {
+    const Feature& fog = *Feature::Find("ground_fog");
+    CHECK(settings::YieldNames(fog) == "RealFog or RealWeather");
+    CHECK(settings::YieldNames(fog, "или") == "RealFog или RealWeather");
+}
+
 TEST(Settings_WhatCannotBeReadLeavesTheDefault) {
     settings::ForgetForTest();
     TempDir dir(L"settings_bad");

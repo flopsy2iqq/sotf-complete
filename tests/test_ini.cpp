@@ -220,6 +220,25 @@ TEST(IniEdit_WriteIniKeysReportsAnUnwritableTarget) {
     CHECK(GetFileAttributesW((path + L".new").c_str()) == INVALID_FILE_ATTRIBUTES);
 }
 
+// What a game folder does that only an administrator may write to.
+TEST(IniEdit_WriteIniKeysTellsAProtectedFolderFromOtherTrouble) {
+    TempDir dir(L"ini_write_protected");
+    const std::wstring path = dir.Write(L"a.ini", "[light]\r\nfireflies=0\r\n").wstring();
+    std::string err;
+    bool folderRefuses = true;
+    SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_READONLY);
+    CHECK(!WriteIniKeys(path, "light", {{"fireflies", "1"}}, &err, &folderRefuses));
+    CHECK(!folderRefuses);  // only this file
+    SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL);
+    // Creating a file where a folder stands is denied like in a protected one.
+    REQUIRE(CreateDirectoryW((path + L".new").c_str(), nullptr));
+    CHECK(!WriteIniKeys(path, "light", {{"fireflies", "1"}}, &err, &folderRefuses));
+    CHECK(folderRefuses);
+    RemoveDirectoryW((path + L".new").c_str());
+    CHECK(WriteIniKeys(path, "light", {{"fireflies", "1"}}, &err, &folderRefuses));
+    CHECK(!folderRefuses);
+}
+
 // A key that is there twice, also in a second section of the same name: every
 // occurrence gets the value, so whichever the reader takes is right.
 TEST(IniEdit_WriteIniKeysSetsEveryRepeat) {
