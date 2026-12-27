@@ -23,15 +23,8 @@ TEST(SpeedRules_PlantsAreOnlyEverCut) {
     CHECK_EQ(PlantRange(kBush, 2, 20, PlantLevel::kGame), 20.0f);
 }
 
-TEST(SpeedRules_OnlyLowThinsPlantsByItself) {
-    CHECK(PlantLevelFor(0, Tier::kHigh) == PlantLevel::kGame);
-    CHECK(PlantLevelFor(0, Tier::kMedium) == PlantLevel::kGame);
-    CHECK(PlantLevelFor(0, Tier::kLow) == PlantLevel::kLow);
-    CHECK(PlantLevelFor(4, Tier::kHigh) == PlantLevel::kMinimum);
-}
-
 TEST(SpeedRules_TheNearestShadowIsAlwaysDrawnAndFarOnesTakeTurns) {
-    for (const Tier tier : {Tier::kLow, Tier::kMedium, Tier::kHigh}) {
+    for (const Tier tier : {Tier::kLow, Tier::kMedium, Tier::kHigh, Tier::kUltra}) {
         for (int32_t cascades = 2; cascades <= 4; ++cascades) {
             const ShadowRates r = ShadowRatesFor(tier, cascades);
             CHECK_EQ(r.rate[0], 0);

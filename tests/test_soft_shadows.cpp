@@ -14,7 +14,6 @@ struct ShadowWorld : LightWorld {
         Obj* m = game.StaticField<Obj*>("Sons.PostProcessing.PostProcessingManager", "_instance");
         game.Field<Obj*>(m, "_shadowTwilightVolume") = twilight;
         game.Field<Obj*>(m, "_shadowNightVolume") = night;
-        game.frame.tier = sc::Tier::kHigh;
     }
     Obj* Settings(float distance, int32_t cascades, float split0, float split1) {
         Obj* c = NewComponent("HDShadowSettings");
@@ -50,12 +49,20 @@ TEST(SoftShadows_TakeTheSettingsOfTheHour) {
     CHECK(About(w.Value("HDShadowSettings", "maxShadowDistance"), 270));
 }
 
-TEST(SoftShadows_NothingOnASlowerComputer) {
+TEST(SoftShadows_BelongToHighAndReachTwiceAsFarOnUltra) {
     ShadowWorld w;
-    w.game.frame.tier = sc::Tier::kMedium;
-    w.game.Ticks(10, 0.1f);
-    CHECK(w.Runs());
-    CHECK_EQ(w.Weight("sotf-complete shadows"), -1.0f);
+    const auto reach = [&](sc::Tier preset) {
+        sc::settings::UsePreset(preset);
+        sc::runner::SettingsChanged();
+        w.game.Ticks(10, 0.1f);
+        return w.Runs() ? w.Value("HDShadowSettings", "maxShadowDistance") : 0;
+    };
+    sc::settings::SetMode(w.feature, sc::Mode::kPreset);
+    CHECK_EQ(reach(sc::Tier::kLow), 0.0f);
+    CHECK_EQ(reach(sc::Tier::kMedium), 0.0f);
+    CHECK(About(reach(sc::Tier::kHigh), 225));
+    CHECK(About(reach(sc::Tier::kUltra), 300));
+    CHECK_EQ(reach(sc::Tier::kMedium), 0.0f);
 }
 
 TEST(SoftShadows_NeverBeyondTheGamesFarthest) {
@@ -63,7 +70,6 @@ TEST(SoftShadows_NeverBeyondTheGamesFarthest) {
     Obj* c = w.NewComponent("HDShadowSettings");
     w.Param(c, "maxShadowDistance", kRp + "NoInterpMinFloatParameter", 400.0f);
     w.Look({c});
-    w.game.frame.tier = sc::Tier::kHigh;
     w.game.Ticks(10, 0.1f);
     CHECK(w.Runs());
     CHECK_EQ(w.Weight("sotf-complete shadows"), -1.0f);

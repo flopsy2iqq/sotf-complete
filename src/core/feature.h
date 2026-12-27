@@ -49,13 +49,21 @@ enum class Kind {
     kSelf,   // changes this player's own body, which the game already syncs
 };
 
-enum class Mode { kOff, kOn, kAuto };  // auto: on, unless a mod in `yields` is there
+enum class Mode {
+    kOff,
+    kOn,      // but it gives way to a mod in `yields`
+    kAlways,  // it does not; only the ini knows this one
+    kPreset,  // on with the quality presets between `from` and `upTo`
+};
 
 struct FeatureInfo {
     const char* id = "";        // lower_case; the ini key and the name in the log
     const char* section = "";   // sound, light, particles, world, building, interface, speed, cinema
     Kind kind = Kind::kLocal;
-    Mode mode = Mode::kAuto;    // the default
+    Mode mode = Mode::kOn;      // the default
+    // Something that only suits some of the quality presets says here which. The
+    // player's own on or off wins, whatever the preset.
+    Tier from = Tier::kLow, upTo = Tier::kUltra;
     Text title{};               // a few words, for the settings page
     Text help{};                // one or two sentences: what changes in the game
     float interval = 0;         // seconds between ticks; 0 = every frame
@@ -73,6 +81,8 @@ struct FeatureInfo {
     BindTable* bindings = nullptr;                    // &sc_bindings of the file
     std::vector<bool (*)(std::string* error)> needs;  // hdrp::Ready, fmod::Ready, ...
     std::vector<const char*> yields;                  // compat.h: mods that do the same
+
+    bool GoesByPreset() const { return from != Tier::kLow || upTo != Tier::kUltra; }
 };
 
 class Feature : public OptionOwner {
@@ -88,7 +98,7 @@ public:
     }
     virtual void Tick(const Frame& frame) = 0;
     virtual void Reset() = 0;
-    // The ini gives this feature something else than on, off or auto. True when
+    // The ini gives this feature something else than on or off. True when
     // the feature takes it; it is on then. For a developer's switch whose value
     // is a file name.
     virtual bool SetFromText(std::string_view text) {

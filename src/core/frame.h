@@ -14,7 +14,13 @@ enum class Place { kMenu, kLoading, kWorld };
 enum class Role { kSingle, kServer, kClient };
 enum class Rain { kNone, kLight, kMedium, kHeavy };
 enum class Season { kSpring, kSummer, kAutumn, kWinter };
-enum class Tier { kLow, kMedium, kHigh };
+// The quality presets, from the cheapest to the best looking.
+enum class Tier { kLow, kMedium, kHigh, kUltra };
+// One value for each of them.
+template <class T>
+constexpr T ByTier(Tier tier, T low, T medium, T high, T ultra) {
+    return tier == Tier::kLow ? low : tier == Tier::kMedium ? medium : tier == Tier::kHigh ? high : ultra;
+}
 // The room under the player, from least to most enclosed.
 enum class Room {
     kNone,      // in the open
@@ -79,7 +85,7 @@ struct Frame {
     float hour = 12;                 // 0..24
     bool night = false;
 
-    Tier tier = Tier::kMedium;       // how much the computer can afford
+    Tier tier = Tier::kMedium;       // the quality preset, or what suits the computer
 };
 
 }  // namespace sc

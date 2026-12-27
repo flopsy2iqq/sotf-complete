@@ -21,31 +21,31 @@ struct TextureWorld : LightWorld {
 
 }  // namespace
 
-TEST(TextureDetail_FourOnAMediumComputerEightOnAFastOne) {
+TEST(TextureDetail_FourEightAndSixteenWithThePresetsAndTheGamesSettingOnLow) {
     TextureWorld w;
     w.game.Ticks(3, 1);
     CHECK_EQ(w.filtering, 2);
     CHECK_EQ(w.lowest, 4);
     CHECK_EQ(w.highest, 16);
     CHECK_EQ(w.Limits(), 1);  // the engine walks through all textures: only when it changes
-    w.game.frame.tier = sc::Tier::kHigh;
-    w.game.Ticks(3, 1);
-    CHECK_EQ(w.lowest, 8);
-}
-
-TEST(TextureDetail_ASlowComputerKeepsTheGamesSetting) {
-    TextureWorld w;
-    w.game.frame.tier = sc::Tier::kLow;
-    w.game.Ticks(3, 1);
-    CHECK(w.Runs());
-    CHECK_EQ(w.Limits(), 0);
-    CHECK_EQ(w.filtering, 0);
+    const auto lowest = [&](sc::Tier preset) {
+        sc::settings::UsePreset(preset);
+        sc::runner::SettingsChanged();
+        w.game.Ticks(3, 1);
+        return w.lowest;
+    };
+    CHECK_EQ(lowest(sc::Tier::kHigh), 8);
+    CHECK_EQ(lowest(sc::Tier::kUltra), 16);
+    CHECK_EQ(lowest(sc::Tier::kLow), -1);
+    CHECK(!w.Runs());
 }
 
 TEST(TextureDetail_TheOptionDecides) {
     TextureWorld w;
     w.Option("level", "16");
-    w.game.frame.tier = sc::Tier::kLow;
+    w.game.Ticks(3, 1);
+    CHECK_EQ(w.lowest, 16);
+    sc::settings::UsePreset(sc::Tier::kHigh);
     w.game.Ticks(3, 1);
     CHECK_EQ(w.lowest, 16);
 }

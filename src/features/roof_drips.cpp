@@ -141,7 +141,7 @@ private:
         return frame.wetness > 0.15f ? 0.5f * frame.wetness : 0;
     }
     static size_t Most(const Frame& frame) {
-        return frame.tier == Tier::kLow ? 5 : frame.tier == Tier::kMedium ? 18 : 36;
+        return ByTier<size_t>(frame.tier, 5, 18, 36, 50);
     }
 
     void Drip(Edge& edge, float flow, const Frame& frame) {

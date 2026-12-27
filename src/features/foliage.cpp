@@ -121,19 +121,17 @@ public:
         : Feature({.id = "foliage",
                    .section = "speed",
                    .kind = Kind::kLocal,
+                   .upTo = Tier::kLow,
                    .title = {"Fewer plants", "Меньше растений"},
-                   .help = {"Trees become flat pictures closer to you, bushes and grass reach less far. "
-                            "Auto does this only when the quality is low; the other levels do it always",
-                            "Деревья ближе становятся плоскими картинками, кусты и трава видны не так далеко. "
-                            "Авто включает это только при низком качестве, остальные уровни действуют всегда"},
+                   .help = {"Trees become flat pictures closer to you, bushes and grass reach less far",
+                            "Деревья ближе становятся плоскими картинками, кусты и трава видны не так далеко"},
                    .interval = 0.5f,
                    .bindings = &sc_bindings}) {}
 
-    Choice level{this, "level", 0, {"auto", "game", "less", "low", "minimum"}, {"Level", "Уровень"}};
+    Choice level{this, "level", 1, {"less", "low", "minimum"}, {"How many are left", "Сколько остаётся"}};
 
     void Tick(const Frame& frame) override {
-        PlantLevel wanted = speed::PlantLevelFor(level, frame.tier);
-        if (wanted != PlantLevel::kGame && LeftToOther(frame.now)) wanted = PlantLevel::kGame;
+        const PlantLevel wanted = LeftToOther(frame.now) ? PlantLevel::kGame : static_cast<PlantLevel>(level + 1);
         // Nothing was ever changed: nothing to look after.
         if (wanted == PlantLevel::kGame) {
             if (applied_ != PlantLevel::kGame) Restore();

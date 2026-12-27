@@ -10,7 +10,7 @@ namespace sc::runner {
 
 enum class State {
     kOff,        // switched off
-    kYields,     // auto, and a mod that does the same is installed
+    kYields,     // on, but a mod that does the same is installed
     kNotHost,    // a host feature in somebody else's game
     kUnavailable,// a name it needs is not in this version of the game
     kWaiting,    // on, but there is no world

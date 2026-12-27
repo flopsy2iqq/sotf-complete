@@ -89,7 +89,7 @@ private:
 
     // The nearest fires, and whether there is a roof over them.
     void Look(const Frame& frame) {
-        const size_t most = frame.tier == Tier::kLow ? 1 : frame.tier == Tier::kMedium ? 3 : 6;
+        const size_t most = ByTier<size_t>(frame.tier, 1, 3, 6, 8);
         for (Fire& fire : fires_) fire.here = false;
         if (!frame.inInventory && !frame.underwater) {
             for (Obj* burning : unity::ListItems(Fires.Get())) {

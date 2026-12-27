@@ -43,7 +43,7 @@ public:
     void Tick(const Frame& frame) override {
         motes_.WarmUp(kMotes, frame);
         const bool room = frame.room >= Room::kCeiling && !frame.inCave && !frame.underwater;
-        const float count = frame.tier == Tier::kLow ? 12.0f : frame.tier == Tier::kMedium ? 60.0f : 130.0f;
+        const float count = ByTier(frame.tier, 12.0f, 60.0f, 130.0f, 200.0f);
         const float damp = frame.rain != Rain::kNone && !frame.snowing ? 0.4f : 1.0f;
         const float rate = room ? count * damp * amount / kLife : 0;
         if (rate <= 0 && !motes_) return;

@@ -119,11 +119,13 @@ IniFile IniFile::Parse(const std::string& text) {
 static int g_loads = 0;
 int IniFile::LoadsForTest() { return g_loads; }
 
-std::optional<IniFile> IniFile::Load(const std::wstring& path) {
-    ++g_loads;
-    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (f == INVALID_HANDLE_VALUE) return std::nullopt;
+std::optional<std::string> ReadText(const std::wstring& path, unsigned long* code) {
+    const HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                 nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) {
+        if (code) *code = GetLastError();
+        return std::nullopt;
+    }
     std::string text;
     LARGE_INTEGER size{};
     bool ok = GetFileSizeEx(f, &size) && size.QuadPart >= 0 && size.QuadPart < (64ll << 20);
@@ -133,9 +135,15 @@ std::optional<IniFile> IniFile::Load(const std::wstring& path) {
         ok = text.empty() || ReadFile(f, text.data(), static_cast<DWORD>(text.size()), &read, nullptr);
         text.resize(read);
     }
+    if (code) *code = GetLastError();
     CloseHandle(f);
-    if (!ok) return std::nullopt;
-    return Parse(text);
+    return ok ? std::optional(std::move(text)) : std::nullopt;
+}
+
+std::optional<IniFile> IniFile::Load(const std::wstring& path) {
+    ++g_loads;
+    const auto text = ReadText(path);
+    return text ? std::optional(Parse(*text)) : std::nullopt;
 }
 
 std::optional<std::string> IniFile::Get(const std::string& section, const std::string& key) const {
@@ -226,40 +234,12 @@ std::string SetIniKeys(const std::string& text, const std::string& section, cons
     return out;
 }
 
-bool WriteIniKeys(const std::wstring& path, const std::string& section, const IniKeyValues& keys,
-                  std::string* error, bool* folderRefuses) {
+bool WriteText(const std::wstring& path, const std::string& text, std::string* error, bool* folderRefuses) {
     if (folderRefuses) *folderRefuses = false;
     const auto fail = [error](std::string why) {
         if (error) *error = std::move(why);
         return false;
     };
-    std::string text;
-    const HANDLE in = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                                  nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (in == INVALID_HANDLE_VALUE) {
-        const DWORD code = GetLastError();
-        if (code != ERROR_FILE_NOT_FOUND && code != ERROR_PATH_NOT_FOUND)
-            return fail(Win32Failure("reading", path, code));
-    } else {
-        LARGE_INTEGER size{};
-        bool ok = GetFileSizeEx(in, &size) && size.QuadPart >= 0 && size.QuadPart < (64ll << 20);
-        if (ok) {
-            text.resize(static_cast<size_t>(size.QuadPart));
-            DWORD read = 0;
-            ok = text.empty() || ReadFile(in, text.data(), static_cast<DWORD>(text.size()), &read, nullptr);
-            text.resize(read);
-        }
-        const DWORD code = GetLastError();
-        CloseHandle(in);
-        if (!ok) return fail(Win32Failure("reading", path, code));
-    }
-    // UTF-16 (with or without a BOM) has NUL bytes; UTF-8 lines appended to
-    // it would leave a file of two encodings.
-    if (text.find('\0') != std::string::npos || text.compare(0, 2, "\xFF\xFE") == 0 ||
-        text.compare(0, 2, "\xFE\xFF") == 0)
-        return fail(Narrow(path) + " is not UTF-8 text (saved as UTF-16?); it was not changed");
-
-    const std::string out = SetIniKeys(text, section, keys);
     CreateParentDirs(path);
     const std::wstring tmp = path + L".new";
     const HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -269,8 +249,8 @@ bool WriteIniKeys(const std::wstring& path, const std::string& section, const In
         return fail(Win32Failure("creating", tmp, code));
     }
     DWORD written = 0;
-    bool ok = out.empty() || (WriteFile(f, out.data(), static_cast<DWORD>(out.size()), &written, nullptr) &&
-                              written == out.size());
+    bool ok = text.empty() || (WriteFile(f, text.data(), static_cast<DWORD>(text.size()), &written, nullptr) &&
+                               written == text.size());
     ok = ok && FlushFileBuffers(f);
     const DWORD code = GetLastError();
     CloseHandle(f);
@@ -284,6 +264,25 @@ bool WriteIniKeys(const std::wstring& path, const std::string& section, const In
         return fail(Win32Failure("replacing", path, moveCode));
     }
     return true;
+}
+
+bool WriteIniKeys(const std::wstring& path, const std::string& section, const IniKeyValues& keys,
+                  std::string* error, bool* folderRefuses) {
+    if (folderRefuses) *folderRefuses = false;
+    const auto fail = [error](std::string why) {
+        if (error) *error = std::move(why);
+        return false;
+    };
+    DWORD code = 0;
+    const auto text = ReadText(path, &code);
+    if (!text && code != ERROR_FILE_NOT_FOUND && code != ERROR_PATH_NOT_FOUND)
+        return fail(Win32Failure("reading", path, code));
+    // UTF-16 (with or without a BOM) has NUL bytes; UTF-8 lines appended to
+    // it would leave a file of two encodings.
+    if (text && (text->find('\0') != std::string::npos || text->compare(0, 2, "\xFF\xFE") == 0 ||
+                 text->compare(0, 2, "\xFE\xFF") == 0))
+        return fail(Narrow(path) + " is not UTF-8 text (saved as UTF-16?); it was not changed");
+    return WriteText(path, SetIniKeys(text.value_or(""), section, keys), error, folderRefuses);
 }
 
 }  // namespace sc

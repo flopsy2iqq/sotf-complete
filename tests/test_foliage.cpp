@@ -25,7 +25,6 @@ struct PlantWorld {
     PlantWorld() {
         game.EnterWorld();
         feature = &game.Only("foliage");
-        SetOption(*feature, "level", "auto");
         std::vector<Obj*> kinds;
         for (const int32_t type : {kTreesType, kBushType, kRocksType}) {
             Obj* ranges = game.New("Sons.Lodding.LodRange");
@@ -104,12 +103,28 @@ struct Dlssg {
 
 }  // namespace
 
-TEST(Foliage_LowQualityCutsPlantsAndOthersDoNot) {
+TEST(Foliage_BelongsToTheLowPreset) {
     PlantWorld w;
-    w.game.Ticks(10, 0.5f);  // medium
-    w.CheckUntouched();
+    const auto runs = [&](sc::Tier preset) {
+        sc::settings::UsePreset(preset);
+        sc::runner::SettingsChanged();
+        w.game.Ticks(3, 0.5f);
+        return StateOf(*w.feature) == sc::runner::State::kRunning;
+    };
+    sc::settings::SetMode(*w.feature, sc::Mode::kPreset);
+    for (const sc::Tier preset : {sc::Tier::kMedium, sc::Tier::kHigh, sc::Tier::kUltra}) {
+        CHECK(!runs(preset));
+        w.CheckUntouched();
+    }
     CHECK_EQ(w.game.Calls("AdvancedTerrainGrass.GrassManager::RefreshGrassRenderingSettings"), 0);
-    w.game.frame.tier = sc::Tier::kLow;
+    CHECK(runs(sc::Tier::kLow));
+    CHECK_EQ(w.Distance(), 30.0f);
+    CHECK(!runs(sc::Tier::kHigh));
+    w.CheckUntouched();
+}
+
+TEST(Foliage_CutsPlantsOnceAndNotAgainAndAgain) {
+    PlantWorld w;
     w.game.Ticks(3, 0.5f);
     CHECK_EQ(w.Base(kTreesType, 0), 15.0f);
     CHECK_EQ(w.Base(kTreesType, 1), 30.0f);
@@ -121,9 +136,6 @@ TEST(Foliage_LowQualityCutsPlantsAndOthersDoNot) {
     w.game.Ticks(20, 0.5f);  // not cut again and again
     CHECK_EQ(w.Base(kBushType, 2), 47.5f);
     CHECK_EQ(w.Distance(), 30.0f);
-    w.game.frame.tier = sc::Tier::kHigh;
-    w.game.Ticks(3, 0.5f);
-    w.CheckUntouched();
 }
 
 TEST(Foliage_MinimumDrawsNoGrassAndOffPutsAllBack) {
@@ -198,10 +210,7 @@ TEST(Foliage_LeavesThePlantsToSotfDlssg) {
 TEST(Foliage_ReadsTheOtherModsSettingsOnlyWhenItHasTo) {
     const Dlssg other;
     PlantWorld w;
-    int before = sc::IniFile::LoadsForTest();
-    w.game.Ticks(300, 0.5f);  // medium: all plants stay, whatever stands there
-    CHECK_EQ(sc::IniFile::LoadsForTest(), before);
-    SetOption(*w.feature, "level", "low");
+    const int before = sc::IniFile::LoadsForTest();
     w.game.Ticks(300, 0.5f);
     CHECK_EQ(sc::IniFile::LoadsForTest(), before + 1);
     std::filesystem::last_write_time(other.Ini(), other.stamp + std::chrono::seconds(5));

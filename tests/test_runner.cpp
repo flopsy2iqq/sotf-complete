@@ -22,6 +22,11 @@ Probe g_hostProbe({.id = "test_host", .section = "test", .kind = sc::Kind::kHost
 Probe g_menuProbe({.id = "test_menu", .section = "test", .mode = sc::Mode::kOff, .interval = 1, .inMenu = true,
                    .always = true, .hidden = true});
 Probe g_keyProbe({.id = "test_keys", .section = "test", .mode = sc::Mode::kOff, .everyFrame = true, .hidden = true});
+PresetProbe g_presetProbe({.id = "test_preset",
+                           .section = "test",
+                           .from = sc::Tier::kHigh,
+                           .title = {"A probe of the presets", "Проба пресетов"},
+                           .help = {"For the tests", "Для тестов"}});
 Probe g_toolProbe({.id = "test_tool", .section = "test", .mode = sc::Mode::kOff, .always = true, .hidden = true,
                    .tool = true});
 }  // namespace sc_test
@@ -103,15 +108,15 @@ TEST(Runner_SwitchingOffResetsAndSwitchingOnGoesOn) {
     CHECK_EQ(g_probe.resets, 2);
 }
 
-TEST(Runner_AutoGivesWayToAModThatDoesTheSameAndOnDoesNot) {
+TEST(Runner_OnGivesWayToAModThatDoesTheSameAndAlwaysDoesNot) {
     Setup s("test_probe");
     compat::SetModsForTest({"RealFog.dll"});
     s.game.EnterWorld();
-    settings::SetMode(g_probe, Mode::kAuto);
+    settings::SetMode(g_probe, Mode::kOn);
     s.game.Ticks(1);
     CHECK(StateOf(g_probe) == runner::State::kYields);
     CHECK(runner::StatusOf(g_probe).reason == "to RealFog");
-    settings::SetMode(g_probe, Mode::kOn);
+    settings::SetMode(g_probe, Mode::kAlways);
     runner::SettingsChanged();
     s.game.Ticks(1);
     CHECK(StateOf(g_probe) == runner::State::kRunning);

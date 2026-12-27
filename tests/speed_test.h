@@ -17,9 +17,9 @@ inline void SetOption(sc::Feature& feature, const char* key, const char* value) 
     throw std::runtime_error(std::string("no option ") + key);
 }
 
-// As the settings page does it: off, or back to its default.
+// As the settings page does it.
 inline void Switch(FakeGame& game, sc::Feature& feature, bool on) {
-    sc::settings::SetMode(feature, on ? sc::Mode::kAuto : sc::Mode::kOff);
+    sc::settings::SetMode(feature, on ? sc::Mode::kOn : sc::Mode::kOff);
     sc::runner::SettingsChanged();
     if (!on) game.Ticks(1);
 }

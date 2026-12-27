@@ -48,13 +48,19 @@ using IniKeyValues = std::vector<std::pair<std::string, std::string>>;
 // last line without one gets one before anything is added after it.
 std::string SetIniKeys(const std::string& text, const std::string& section, const IniKeyValues& keys);
 
-// SetIniKeys on the file at path (a missing file counts as empty, its folder
-// is created), written as <path>.new, flushed, then renamed over path with
-// MoveFileExW(REPLACE_EXISTING | WRITE_THROUGH). A file that is not UTF-8
-// text (a UTF-16 BOM, or any NUL byte) is refused. On any failure the file is
-// left as it was, <path>.new is removed and *error says what failed.
-// *folderRefuses says whether that was the folder, which takes no new file
-// from this account.
+// The whole file; nullopt when it cannot be read, with the reason of Windows.
+std::optional<std::string> ReadText(const std::wstring& path, unsigned long* code = nullptr);
+
+// Writes the whole file, its folder included: as <path>.new, flushed, then
+// renamed over path with MoveFileExW(REPLACE_EXISTING | WRITE_THROUGH). On any
+// failure the file is left as it was, <path>.new is removed and *error says
+// what failed. *folderRefuses says whether that was the folder, which takes no
+// new file from this account.
+bool WriteText(const std::wstring& path, const std::string& text, std::string* error, bool* folderRefuses = nullptr);
+
+// SetIniKeys on the file at path, written like that; a missing file counts as
+// empty. A file that is not UTF-8 text (a UTF-16 BOM, or any NUL byte) is
+// refused.
 bool WriteIniKeys(const std::wstring& path, const std::string& section, const IniKeyValues& keys,
                   std::string* error, bool* folderRefuses = nullptr);
 

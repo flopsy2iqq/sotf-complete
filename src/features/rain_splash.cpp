@@ -63,7 +63,7 @@ public:
 private:
     static float PerSecond(const Frame& frame) {
         if (frame.snowing || frame.inCave || !frame.inOutsideWorld || frame.underwater || frame.inInventory) return 0;
-        const float share = frame.tier == Tier::kLow ? 0.15f : frame.tier == Tier::kMedium ? 0.65f : 1.0f;
+        const float share = ByTier(frame.tier, 0.15f, 0.65f, 1.0f, 1.35f);
         switch (frame.rain) {
             case Rain::kNone: return 0;
             case Rain::kLight: return 45 * share;

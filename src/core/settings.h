@@ -14,9 +14,9 @@ namespace sc::settings {
 struct General final : OptionOwner {
     General() : OptionOwner("general", "") {}
     Option<bool> enabled{this, "enabled", true, {"The whole mod", "Весь мод"}};
-    Choice quality{this, "quality", 0, {"auto", "low", "medium", "high"},
-                   {"How much the mod may cost; auto watches the frame rate",
-                    "Сколько мод может тратить; auto следит за частотой кадров"}};
+    Choice quality{this, "quality", 0, {"auto", "low", "medium", "high", "ultra"},
+                   {"Quality preset; auto picks the one that suits the computer",
+                    "Пресет качества; auto подбирает его по компьютеру"}};
     Choice language{this, "language", 0, {"auto", "en", "ru"},
                     {"Language of the settings page", "Язык страницы настроек"}};
     Option<bool> debugLog{this, "debug_log", false, {"Write more into the log", "Писать в журнал подробнее"}};
@@ -29,8 +29,12 @@ bool Open(const std::wstring& path);
 // in the game. True when values changed since the last call, from either side.
 bool Poll(double now);
 
+// Off, on or always: what the player says, or else the default or the preset.
 Mode ModeOf(const Feature& feature);
-// Changes made in the game: valid at once, in the file a moment later.
+// The same as the ini has it: also kPreset.
+Mode StoredMode(const Feature& feature);
+// Changes made in the game: valid at once, in the file a moment later. What the
+// preset says anyway goes by the preset again.
 void SetMode(Feature& feature, Mode mode);
 // The same for now only: not written, and gone when the file is read again.
 void TryMode(Feature& feature, Mode mode);
@@ -38,6 +42,23 @@ bool SetOption(OptionBase& option, std::string_view value);
 void SetOption(OptionBase& option, double value);
 void ResetToDefaults(Feature& feature);
 void Flush();  // write what is waiting now
+
+// ---- The quality presets
+//
+// A preset decides about the features and options that say so (FeatureInfo::from
+// and upTo, Default<T> with four values); the others never change with it.
+
+// The preset that is in use from now on; with [general] quality at auto that is
+// the one quality.h found. True when it is another one than before.
+bool UsePreset(Tier tier);
+Tier Preset();
+// The player picks one, as an index of [general] quality. Everything goes by it
+// again, also what they had set by hand.
+void ChoosePreset(int quality);
+// Whether something the preset decides about has another value than it says.
+bool OwnValues();
+bool OwnValue(const Feature& feature);  // the feature or one of its options
+
 // How the last change went into the file. A change that did not is valid until
 // the game closes.
 enum class Saving {
@@ -54,7 +75,7 @@ const char* Say(const Text& text);
 void SetGameLanguage(std::string_view code);
 
 const char* ModeText(Mode mode);
-bool ParseMode(std::string_view text, Mode* mode);
+bool ParseMode(std::string_view text, Mode* mode);  // on, off, always, preset
 
 // The whole default file, with a comment for every value. sc_write_ini writes
 // it at build time, so that the shipped file always matches the code.

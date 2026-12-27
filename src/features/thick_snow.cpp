@@ -38,6 +38,7 @@ public:
     ThickSnow()
         : Feature({.id = "thick_snow",
                    .section = "particles",
+                   .from = Tier::kMedium,
                    .title = {"Thick snowfall", "Густой снегопад"},
                    .help = {"Many more snowflakes, driven by the wind; a snowstorm hides the forest",
                             "Снежинок намного больше, их несёт ветер; в метель не видно леса"},
@@ -67,7 +68,7 @@ public:
 private:
     static float PerSecond(const Frame& frame) {
         if (!frame.snowing || frame.inCave || !frame.inOutsideWorld || frame.underwater || frame.inInventory) return 0;
-        const float share = frame.tier == Tier::kLow ? 0 : frame.tier == Tier::kMedium ? 0.55f : 1.0f;
+        const float share = ByTier(frame.tier, 0.3f, 0.55f, 1.0f, 1.3f);
         switch (frame.rain) {
             case Rain::kNone: return 0;
             case Rain::kLight: return 180 * share;

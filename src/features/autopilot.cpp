@@ -1238,7 +1238,7 @@ const std::vector<Autopilot::Entry>& Autopilot::Table() {
         {"feature", 2, 2, 10, false, &A::SetFeature, "feature ID|all on|off|auto"},
         {"option", 3, 3, 10, false, &A::SetOption, "option FEATURE NAME VALUE"},
         {"mod", 1, 1, 10, false, &A::Mod, "mod on|off"},
-        {"quality", 1, 1, 10, false, &A::Quality, "quality auto|low|medium|high"},
+        {"quality", 1, 1, 10, false, &A::Quality, "quality auto|low|medium|high|ultra"},
         {"state", 0, 0, 10, false, &A::State, "state"},
         {"mark", 1, 40, 10, false, &A::Mark, "mark TEXT"},
         {"fps", 1, 20, 0, false, &A::Fps, "fps SECONDS [LABEL]"},

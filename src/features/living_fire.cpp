@@ -53,10 +53,10 @@ public:
         : Feature({.id = "living_fire",
                    .section = "light",
                    .title = {"Living fire", "Живой огонь"},
-                   .help = {"Fires duck and sway in the wind, and campfires light more of the ground around them. On a "
-                            "fast computer the nearest fire casts shadows at night.",
-                            "Огонь пригибается и колышется на ветру, а костёр освещает больше земли вокруг. На быстром "
-                            "компьютере ближний костёр ночью отбрасывает тени."},
+                   .help = {"Fires duck and sway in the wind, and campfires light more of the ground around them. The "
+                            "nearest fire can cast shadows at night.",
+                            "Огонь пригибается и колышется на ветру, а костёр освещает больше земли вокруг. Ближний "
+                            "костёр ночью может отбрасывать тени."},
                    .bindings = &sc_bindings,
                    .needs = {hdrp::Ready}}) {}
 
@@ -66,8 +66,8 @@ public:
                           "Поднять свет костра, в метрах: круг на земле шире"}, 0.1f};
     Option<float> strength{this, "strength", 0, -2, 3,
                            {"Brighter fires, in exposure steps", "Насколько ярче огонь, ступеней"}, 0.1f};
-    Choice shadows{this, "shadows", 1, {"off", "auto", "on"},
-                   {"Shadows from the nearest fire", "Тени от ближнего огня"}};
+    Option<bool> shadows{this, "shadows", {false, false, true, true},
+                         {"Shadows from the nearest fire at night", "Тени от ближнего огня ночью"}};
 
     void Tick(const Frame& frame) override {
         // The flicker sits on the object of its light.
@@ -145,7 +145,7 @@ private:
     // Which fires are near, and which one casts shadows.
     void Sort(const Frame& frame) {
         const bool dark = frame.night || frame.inCave || frame.openness < 0.4f;
-        const bool shadowsOn = shadows == 2 || (shadows == 1 && frame.tier == Tier::kHigh && dark);
+        const bool shadowsOn = shadows && dark;
         size_t best = fires_.size();
         float bestDistance = kShadowReach;
         for (size_t i = 0; i < fires_.size();) {

@@ -45,7 +45,30 @@ OptionBase::OptionBase(OptionOwner* owner, const char* key, OptionType type, Tex
     owner->options_.push_back(this);
 }
 
-bool Option<bool>::Set(std::string_view text) {
+bool OptionBase::Set(std::string_view text) {
+    if (Varies() && Lower(text) == kByPreset) {
+        Reset();
+        return true;
+    }
+    if (!Read(text)) return false;
+    own_ = true;
+    return true;
+}
+void OptionBase::SetNumber(double value) {
+    Take(value);
+    own_ = Get() != Default();
+}
+void OptionBase::Reset() {
+    Read(Default());
+    own_ = false;
+}
+void OptionBase::UsePreset(Tier tier, const std::vector<OptionBase*>& options) {
+    preset_ = tier;
+    for (OptionBase* o : options)
+        if (o->GoesByPreset()) o->Reset();
+}
+
+bool Option<bool>::Read(std::string_view text) {
     const std::string s = Lower(text);
     if (s == "on" || s == "1" || s == "true" || s == "yes") {
         value_ = true;
@@ -57,28 +80,28 @@ bool Option<bool>::Set(std::string_view text) {
     return true;
 }
 
-bool Option<int>::Set(std::string_view text) {
+bool Option<int>::Read(std::string_view text) {
     double v = 0;
     if (!ToNumber(text, &v)) return false;
-    SetNumber(v);
+    Take(v);
     return true;
 }
-void Option<int>::SetNumber(double v) {
+void Option<int>::Take(double v) {
     value_ = static_cast<int>(std::lround(std::clamp(v, static_cast<double>(min_), static_cast<double>(max_))));
 }
 
 std::string Option<float>::Get() const { return FloatText(value_); }
-std::string Option<float>::Default() const { return FloatText(def_); }
+std::string Option<float>::DefaultFor(Tier tier) const { return FloatText(def_.For(tier)); }
 std::string Option<float>::Range() const { return FloatText(min_) + " .. " + FloatText(max_); }
-bool Option<float>::Set(std::string_view text) {
+bool Option<float>::Read(std::string_view text) {
     double v = 0;
     if (!ToNumber(text, &v)) return false;
-    SetNumber(v);
+    Take(v);
     return true;
 }
-void Option<float>::SetNumber(double v) { value_ = std::clamp(static_cast<float>(v), min_, max_); }
+void Option<float>::Take(double v) { value_ = std::clamp(static_cast<float>(v), min_, max_); }
 
-bool Choice::Set(std::string_view text) {
+bool Choice::Read(std::string_view text) {
     const std::string s = Lower(text);
     for (size_t i = 0; i < names_.size(); ++i) {
         if (s == names_[i]) {
@@ -93,11 +116,11 @@ std::string Choice::Range() const {
     for (const char* n : names_) out += (out.empty() ? "" : " | ") + std::string(n);
     return out;
 }
-void Choice::SetNumber(double v) {
+void Choice::Take(double v) {
     value_ = static_cast<int>(std::lround(std::clamp(v, 0.0, Max())));
 }
 
-bool TextOption::Set(std::string_view text) {
+bool TextOption::Read(std::string_view text) {
     if (text.find_first_of(";\r\n") != std::string_view::npos) return false;
     value_ = text;
     return true;

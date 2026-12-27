@@ -202,7 +202,7 @@ TEST(GroundFog_FollowsTheGameWhenItSetsItsValues) {
 TEST(GroundFog_GivesWayToRealFog) {
     FogWorld w;
     sc::compat::SetModsForTest({"RealFog.dll"});
-    sc::settings::SetMode(w.feature, sc::Mode::kAuto);
+    sc::settings::SetMode(w.feature, sc::Mode::kOn);
     sc::runner::SettingsChanged();
     w.game.frame.hour = 6.5f;
     w.game.Ticks(5, 0.1f);

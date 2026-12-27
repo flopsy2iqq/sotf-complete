@@ -40,26 +40,22 @@ public:
     SoftShadows()
         : Feature({.id = "soft_shadows",
                    .section = "light",
+                   .from = Tier::kHigh,
                    .title = {"Shadows reach further", "Тени видны дальше"},
-                   .help = {"On a fast computer trees further away cast shadows too. Close shadows stay as sharp.",
-                            "На быстром компьютере тени отбрасывают и далёкие деревья. Ближние тени остаются такими "
-                            "же чёткими."},
+                   .help = {"Trees further away cast shadows too. Close shadows stay as sharp.",
+                            "Тени отбрасывают и далёкие деревья. Ближние тени остаются такими же чёткими."},
                    .interval = 0.25f,
                    .bindings = &sc_bindings,
                    .needs = {light::LookReady}}) {}
 
-    Option<float> distance{this, "distance", 1.5f, 1, 2.5f,
+    Option<float> distance{this, "distance", {1.5f, 1.5f, 1.5f, 2}, 1, 2.5f,
                            {"How much further than the game's setting", "Во сколько раз дальше, чем в настройках игры"}, 0.1f};
 
     void Tick(const Frame& frame) override {
-        Obj* game = frame.tier == Tier::kHigh && frame.inOutsideWorld ? GameSettings() : nullptr;
+        Obj* game = frame.inOutsideWorld ? GameSettings() : nullptr;
         const float reach = game ? hdrp::Value<float>(MaxDistance.Get(game)) : 0;
         const float factor = reach > 1 ? std::min(static_cast<float>(distance), kFarthest / reach) : 1;
         if (factor <= 1.01f) {
-            if (frame.tier != Tier::kHigh && !toldIdle_) {
-                toldIdle_ = true;
-                LOGI("soft_shadows: only for a fast computer, nothing changes on this one");
-            }
             volume_.SetWeight(0);
             return;
         }
@@ -108,7 +104,7 @@ private:
 
     hdrp::OwnVolume volume_;
     ManagedRef own_;
-    bool told_ = false, toldIdle_ = false;
+    bool told_ = false;
 };
 SC_FEATURE(SoftShadows);
 

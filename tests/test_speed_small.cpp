@@ -28,7 +28,6 @@ TEST(SkyUpdate_HasAVolumeOfItsOwnAndTakesItAway) {
     Obj* camera = game.Component(game.frame.camera, "UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData");
     game.Field<int32_t>(camera, "volumeLayerMask") = 1;
     sc::Feature& feature = game.Only("sky_update");
-    SetOption(feature, "seconds", "0.2");
     const int handles = Fake()->handles();
     const auto parameter = [&](const char* name) { return game.Field<Obj*>(sky, name); };
     game.Ticks(20, 0.25f);
@@ -36,7 +35,7 @@ TEST(SkyUpdate_HasAVolumeOfItsOwnAndTakesItAway) {
     REQUIRE(sky != nullptr);
     CHECK_EQ(game.Field<int32_t>(parameter("updateMode"), "m_Value"), 2);  // realtime
     CHECK_EQ(game.Field<float>(parameter("updatePeriod"), "m_Value"), 0.2f);
-    game.frame.tier = sc::Tier::kLow;
+    sc::settings::UsePreset(sc::Tier::kLow);
     game.Ticks(3, 0.25f);
     CHECK_EQ(game.Field<float>(parameter("updatePeriod"), "m_Value"), 0.5f);
     for (int round = 0; round < 10; ++round) {

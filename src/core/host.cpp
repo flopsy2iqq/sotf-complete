@@ -92,6 +92,7 @@ void Frame_() {
     }
     if (frame.place != Place::kLoading) s.wasInWorld = frame.InWorld();
     frame.tier = quality::Update(frame);
+    if (settings::UsePreset(frame.tier)) runner::SettingsChanged();
     QueryPerformanceCounter(&after);
     runner::NoteCoreCost(static_cast<double>(after.QuadPart - before.QuadPart) * 1000 /
                          static_cast<double>(perSecond.QuadPart));

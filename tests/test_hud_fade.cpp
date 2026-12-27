@@ -141,7 +141,7 @@ TEST(HudFade_IsOffWithHideHudAndCalmWithoutThePicture) {
         r.Seconds(20);
         CHECK(runner::StatusOf(*r.feature).state == runner::State::kRunning);
     }
-    CHECK(Feature::Find("hud_fade")->Info().mode == Mode::kAuto);
+    CHECK(Feature::Find("hud_fade")->Info().mode == Mode::kOn);
     CHECK(std::string(Feature::Find("hud_fade")->Info().yields.at(0)) == compat::kHideHud);
 }
 

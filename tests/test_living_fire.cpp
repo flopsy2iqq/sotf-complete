@@ -13,7 +13,7 @@ struct FireWorld : LightWorld {
                                              game.Get<sc::Vec3>(c.self, "localPosition"));
             game.Set(c.self, "localPosition", to);
         });
-        game.frame.tier = sc::Tier::kHigh;
+        Option("shadows", "on");
     }
     // Returns the flicker.
     Obj* NewFire(sc::Vec3 at, float speed = 1, float min = 14, float max = 16) {
@@ -138,16 +138,20 @@ TEST(LivingFire_TheNearestFireCastsShadowsAtNight) {
     CHECK(About(w.game.Get<float>(w.DataOf(w.LightOf(close)), "shadowNearPlane"), 0.1f));
 }
 
-TEST(LivingFire_NoShadowsOnASlowComputerOrInTheHand) {
+TEST(LivingFire_NoShadowsInTheHandOrBelowTheHighPreset) {
     FireWorld w;
     Obj* fire = w.NewFire({5, 0, 0});
     Obj* torch = w.NewFire({0.4f, 1.5f, 0.5f});
     w.game.frame.night = true;
     w.game.Ticks(30, 0.1f);
     CHECK(!w.Shadow(torch));
-    w.game.frame.tier = sc::Tier::kMedium;
+    CHECK(w.Shadow(fire));
+    w.Option("shadows", "preset");
     w.game.Ticks(30, 0.1f);
     CHECK(!w.Shadow(fire));
+    sc::settings::UsePreset(sc::Tier::kHigh);
+    w.game.Ticks(30, 0.1f);
+    CHECK(w.Shadow(fire));
 }
 
 TEST(LivingFire_KeepsTheGamesOwnShadows) {

@@ -43,9 +43,22 @@ public:
     std::function<void()> onReset;
 };
 
+// Half of it goes by the quality preset.
+class PresetProbe : public sc::Feature {
+public:
+    explicit PresetProbe(sc::FeatureInfo info) : Feature(std::move(info)) {}
+    sc::Option<float> reach{this, "reach", {1, 1, 2, 3}, 0, 4, {"How far", "Как далеко"}, 0.5f};
+    sc::Choice style{this, "style", {0, 1, 1, 2}, {"soft", "normal", "strong"}, {"Style", "Стиль"}};
+    sc::Option<int> count{this, "count", 4, 1, 16, {"How many", "Сколько штук"}};
+    void Tick(const sc::Frame&) override { ++ticks; }
+    void Reset() override {}
+    int ticks = 0;
+};
+
 extern Probe g_probe;      // "test_probe": every frame, local, yields to RealFog
 extern Probe g_hostProbe;  // "test_host": kHost
 extern Probe g_menuProbe;  // "test_menu": inMenu, always, hidden, every second
 extern Probe g_keyProbe;   // "test_keys": hidden, everyFrame
+extern PresetProbe g_presetProbe;  // "test_preset": in high and ultra
 
 }  // namespace sc_test

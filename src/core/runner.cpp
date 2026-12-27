@@ -122,7 +122,7 @@ bool Allowed(Feature& f, Slot& s, const Frame& frame) {
         s.strikes = 0;  // off and on again is a new chance
         return false;
     }
-    if (mode == Mode::kAuto) {
+    if (mode == Mode::kOn) {
         for (const char* mod : f.Info().yields) {
             if (!compat::Loaded(mod)) continue;
             SetState(f, s, State::kYields, "to " + settings::YieldNames(f));

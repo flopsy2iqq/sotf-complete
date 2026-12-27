@@ -21,6 +21,8 @@
 #include "events.h"
 #include "feature.h"
 #include "guard.h"
+#include "hardware.h"
+#include "quality.h"
 #include "runner.h"
 #include "settings.h"
 #include "ui_kit.h"
@@ -81,7 +83,11 @@ SC_FIELD(ArrowSpeed, SliderArrows, "System.Single _globalMultiplier", float);
 
 // ---- Words
 
-constexpr Text kOff{"Off", "Выкл."}, kOn{"On", "Вкл."}, kAuto{"Auto", "Авто"};
+constexpr Text kOff{"Off", "Выкл."}, kOn{"On", "Вкл."};
+
+// The quality presets by themselves, and in brackets behind another word.
+constexpr Text kPresets[] = {{"Low", "Низкий"}, {"Medium", "Средний"}, {"High", "Высокий"}, {"Ultra", "Ультра"}};
+constexpr Text kPresetsSmall[] = {{"low", "низкий"}, {"medium", "средний"}, {"high", "высокий"}, {"ultra", "ультра"}};
 
 // The names of a choice as the ini spells them, for the player.
 std::string ValueText(const char* name) {
@@ -90,7 +96,8 @@ std::string ValueText(const char* name) {
         Text text;
     };
     static constexpr Word kWords[] = {
-        {"off", kOff}, {"on", kOn}, {"auto", kAuto},
+        {"off", kOff}, {"on", kOn},
+        {"auto", {"As in the game", "Как в игре"}},  // the language
         {"none", {"None", "Нет"}},
         {"low", {"Low", "Низко"}}, {"medium", {"Medium", "Средне"}}, {"high", {"High", "Высоко"}},
         {"soft", {"Soft", "Мягко"}}, {"normal", {"Normal", "Обычно"}}, {"strong", {"Strong", "Сильно"}},
@@ -247,6 +254,7 @@ private:
         float raw = 0;            // where the slider was on the last tick
         bool moving = false;
         std::string labelText, readoutText;
+        std::vector<std::string> choices;
         const char* language = nullptr;  // of the choices
     };
 
@@ -574,7 +582,8 @@ private:
             if (Obj* arrows = unity::GetComponent(widget, SliderArrows)) ArrowSpeed.Set(arrows, static_cast<float>(steps));
         } else {
             row.shown = ValueNow(row.entry);
-            ui::SetChoices(widget, ChoicesOf(row.entry), row.shown);
+            row.choices = ChoicesOf(row.entry);
+            ui::SetChoices(widget, row.choices, row.shown);
             if (Obj* arrows = unity::GetComponent(widget, DropdownArrows))
                 ArrowsWrap.Set(arrows, row.entry.kind == Entry::kSection);
         }
@@ -591,7 +600,8 @@ private:
 
     std::vector<std::string> ChoicesOf(const Entry& entry) const {
         std::vector<std::string> out;
-        if (entry.kind == Entry::kMode) return {settings::Say(kOff), settings::Say(kOn), settings::Say(kAuto)};
+        if (entry.kind == Entry::kMode) return {settings::Say(kOff), settings::Say(kOn)};
+        if (IsPreset(entry)) return PresetChoices();
         if (entry.kind == Entry::kSection) {
             for (const char* s : sections_) out.push_back(SectionText(s));
             return out;
@@ -610,15 +620,26 @@ private:
         const double step = o.Step() > 0 ? o.Step() : 1;
         return std::max(1, static_cast<int>(std::lround((o.Max() - o.Min()) / step)));
     }
-    static constexpr Mode kModes[] = {Mode::kOff, Mode::kOn, Mode::kAuto};
+
+    static bool IsPreset(const Entry& entry) { return entry.option == &settings::Get().quality; }
+    // "Auto (high)", the four presets, and "Your own (high)" for as long as
+    // something differs from the preset.
+    static std::vector<std::string> PresetChoices() {
+        const auto with = [](Text word, Tier tier) {
+            return std::string(settings::Say(word)) + " (" + settings::Say(kPresetsSmall[static_cast<int>(tier)]) + ")";
+        };
+        std::vector<std::string> out{with({"Auto", "Авто"}, quality::Automatic())};
+        for (const Text& t : kPresets) out.push_back(settings::Say(t));
+        if (settings::OwnValues()) out.push_back(with({"Your own", "Свой"}, settings::Preset()));
+        return out;
+    }
+    static constexpr int kOwnPreset = 5;
 
     // The position a row should show.
     int ValueNow(const Entry& entry) const {
         if (entry.kind == Entry::kSection) return static_cast<int>(section_);
-        if (entry.kind == Entry::kMode) {
-            const Mode mode = settings::ModeOf(*entry.feature);
-            return mode == Mode::kOff ? 0 : mode == Mode::kOn ? 1 : 2;
-        }
+        if (entry.kind == Entry::kMode) return settings::ModeOf(*entry.feature) == Mode::kOff ? 0 : 1;
+        if (IsPreset(entry) && settings::OwnValues()) return kOwnPreset;
         const OptionBase& o = *entry.option;
         if (entry.Slides())
             return static_cast<int>(std::lround((o.Number() - o.Min()) / (o.Step() > 0 ? o.Step() : 1)));
@@ -665,7 +686,11 @@ private:
             return;
         }
         if (entry.kind == Entry::kMode) {
-            settings::SetMode(*entry.feature, kModes[std::clamp(value, 0, 2)]);
+            settings::SetMode(*entry.feature, value > 0 ? Mode::kOn : Mode::kOff);
+            return;
+        }
+        if (IsPreset(entry)) {
+            if (value < kOwnPreset) settings::ChoosePreset(value);
             return;
         }
         OptionBase& o = *entry.option;
@@ -702,7 +727,7 @@ private:
         } else if (e.kind == Entry::kGeneral) {
             const settings::General& g = settings::Get();
             text = settings::Say(e.option == &g.enabled   ? Text{"The whole mod", "Весь мод"}
-                                 : e.option == &g.quality ? Text{"How much the mod may cost", "Сколько мод может тратить"}
+                                 : e.option == &g.quality ? Text{"Quality preset", "Пресет качества"}
                                                           : Text{"Language of this page", "Язык этой страницы"});
         } else if (e.kind == Entry::kMode) {
             text = settings::Say(e.feature->Info().title);
@@ -723,7 +748,7 @@ private:
         const char* language = settings::Say(kOn);
         for (Row& row : rows_) {
             if (!row.used) continue;
-            if (row.language != language) Dress(row);
+            if (row.language != language || (IsPreset(row.entry) && row.choices != PresetChoices())) Dress(row);
             const int now = ValueNow(row.entry);
             if (now != row.shown) {  // changed in the file, by a reset or by the game
                 row.shown = now;
@@ -783,10 +808,8 @@ private:
             if (e.option == &g.enabled)
                 return settings::Say({"Off: the game as it is without the mod, at once and without a restart",
                                       "Выкл.: игра как без мода, сразу и без перезапуска"});
-            if (e.option == &g.quality)
-                return settings::Say({"Auto watches the frame rate and spends less on a slower computer",
-                                      "Авто следит за частотой кадров и тратит меньше на слабом компьютере"});
-            return settings::Say({"Auto: the language of the game", "Авто: язык игры"});
+            if (e.option == &g.quality) return PresetHelp();
+            return settings::Say({"The language of this page and of the hints", "Язык этой страницы и подсказок"});
         }
         if (e.kind == Entry::kOption) {
             const OptionBase& o = *e.option;
@@ -795,7 +818,8 @@ private:
                 return text + settings::Say({"Changed in sotf-complete.ini", "Меняется в файле sotf-complete.ini"});
             const std::string usual = e.Slides() ? NumberText(std::atof(o.Default().c_str()), o.Step())
                                                  : ValueText(o.Default().c_str());
-            return text + settings::Say({"Usually: ", "Обычно: "}) + usual;
+            return text + settings::Say(o.Varies() ? Text{"With this preset: ", "С этим пресетом: "}
+                                                   : Text{"Usually: ", "Обычно: "}) + usual;
         }
         const FeatureInfo& info = e.feature->Info();
         std::string text = settings::Sentence(settings::Say(info.help));
@@ -803,8 +827,10 @@ private:
         char cost[48] = "";
         switch (status.state) {
             case runner::State::kYields:
-                text += std::string(" ") + settings::Say({"Auto leaves this to ", "Авто оставляет это моду "}) +
-                        settings::YieldNames(*e.feature, settings::Say({"or", "или"})) + ".";
+                text += std::string(" ") + settings::Say({"Left to ", "Оставлено моду "}) +
+                        settings::YieldNames(*e.feature, settings::Say({"or", "или"})) +
+                        settings::Say({". Write always in sotf-complete.ini to have it from this mod",
+                                       ". Чтобы это делал наш мод, впишите always в sotf-complete.ini"}) + ".";
                 break;
             case runner::State::kUnavailable:
             case runner::State::kResting:
@@ -819,9 +845,32 @@ private:
             default:
                 break;
         }
+        if (info.GoesByPreset()) {
+            text += std::string(" ") + settings::Say({"In the presets: ", "В пресетах: "});
+            for (int i = static_cast<int>(info.from); i <= static_cast<int>(info.upTo); ++i)
+                text += std::string(i > static_cast<int>(info.from) ? ", " : "") + settings::Say(kPresetsSmall[i]);
+            text += ".";
+        }
         if (info.kind == Kind::kHost)
             text += std::string(" ") + settings::Say({"In co-op it is up to the host.", "В кооперативе решает хост."});
         return text;
+    }
+
+    // What the computer is made of, and what that means for the preset.
+    static std::string PresetHelp() {
+        if (settings::OwnValues())
+            return settings::Say({"Something below differs from the preset. Choosing a preset puts it back",
+                                  "Ниже есть отличия от пресета. Выбор пресета их уберёт"});
+        const hardware::Computer& computer = quality::Machine();
+        if (computer.card.empty())
+            return settings::Say({"Auto picks the preset by the frame rate", "Авто подбирает пресет по частоте кадров"});
+        char text[256];
+        std::snprintf(text, sizeof(text),
+                      settings::Say({"Auto picks the preset for this computer: %s with %d GB, %s, %d GB of memory",
+                                     "Авто подбирает пресет под этот компьютер: %s %d ГБ, %s, память %d ГБ"}),
+                      hardware::ShortName(computer.card).c_str(), hardware::Gigabytes(computer.cardMemory),
+                      hardware::ShortName(computer.processor).c_str(), hardware::Gigabytes(computer.memory));
+        return Plain(text);
     }
 
     static std::string Summary() {

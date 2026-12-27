@@ -75,9 +75,10 @@ TEST(Settings_TheDefaultIniGivesTheDefaults) {
     settings::ForgetForTest();
     REQUIRE(settings::Open(path.wstring()));
     for (const Feature* f : Feature::All()) {
-        CHECK(settings::ModeOf(*f) == f->Info().mode);
-        for (const OptionBase* o : f->Options()) CHECK(o->Get() == o->Default());
+        CHECK(settings::StoredMode(*f) == (f->Info().GoesByPreset() ? Mode::kPreset : f->Info().mode));
+        for (const OptionBase* o : f->Options()) CHECK(o->Get() == o->Default() && o->GoesByPreset() == o->Varies());
     }
+    CHECK(!settings::OwnValues());
     settings::ForgetForTest();
 }
 

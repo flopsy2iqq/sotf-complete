@@ -28,13 +28,13 @@ SC_CLASS(Timings, "UnityEngine", "FrameTimingManager");
 SC_METHOD(Capture, Timings, "static System.Void CaptureFrameTimings()", void());
 SC_METHOD(Latest, Timings, "static System.UInt32 GetLatestTimings(System.UInt32, UnityEngine.FrameTiming[])",
           uint32_t(uint32_t, Obj*));
-SC_CLASS(SystemInfo, "UnityEngine", "SystemInfo");
-SC_METHOD(VideoMemory, SystemInfo, "static System.Int32 get_graphicsMemorySize()", int32_t());
 
 constexpr int kEveryFrames = 8;  // a sample is enough
 
 struct State {
     bool started = false, works = false;
+    hardware::Computer machine;
+    uint32_t world = 0;  // for which the machine was looked at
     Governor governor;
     ManagedRef timings;
     float gpuMs = 0, cpuMs = 0;
@@ -45,23 +45,40 @@ State& S() {
     return *s;
 }
 
-const char* TierText(Tier t) { return t == Tier::kLow ? "low" : t == Tier::kMedium ? "medium" : "high"; }
+const char* TierText(Tier t) { return ByTier(t, "low", "medium", "high", "ultra"); }
+
+// Again in every world: the picture may have another size by then.
+void LookAtMachine(uint32_t world) {
+    State& s = S();
+    s.world = world;
+    const GuardResult r = Guarded([&] {
+        std::string why;
+        if (!hardware::Ready(&why)) throw std::runtime_error(why);
+        s.machine = hardware::Look();
+    });
+    if (!r) LOG_LIMITED(Warn, 1, "quality: nobody says what the computer is made of: %s", r.what.c_str());
+    const Tier suits = hardware::Suits(s.machine);
+    if (s.started && suits == s.governor.Start()) return;
+    s.governor = Governor(suits, hardware::Limit(s.machine));
+    const hardware::Computer& m = s.machine;
+    LOGI("quality: %s with %d MB, %s with %d threads, %d MB of memory, a picture of %d x %d: %s suits", m.card.c_str(),
+         m.cardMemory, m.processor.c_str(), m.threads, m.memory, m.width, m.height, TierText(suits));
+}
 
 void Start() {
     State& s = S();
-    s.started = true;
-    int mb = 0;
     const GuardResult r = Guarded([&] {
         std::string why;
         if (!sc_bindings.Resolve(&why)) throw std::runtime_error(why);
-        mb = VideoMemory();
         s.timings.Set(Il2CppApi::Get().NewArray(Timing.Get(), 1));
         s.works = true;
     });
     if (!r) LOGW("quality: the graphics card's time is not measured: %s", r.what.c_str());
-    s.governor = Governor(mb);
-    s.reported = s.governor.Current();
-    LOGI("quality: %d MB of video memory, starting at %s", mb, TierText(s.reported));
+    LookAtMachine(0);
+    s.started = true;
+    const int chosen = settings::Get().quality;
+    s.reported = chosen == 0 ? s.governor.Current() : static_cast<Tier>(chosen - 1);
+    LOGI("quality: %s, %s", TierText(s.reported), chosen == 0 ? "as it suits the computer" : "as the player wants it");
 }
 
 void Measure() {
@@ -85,10 +102,10 @@ void Measure() {
 
 }  // namespace
 
-Governor::Governor(int mb) {
-    most_ = mb <= 0 || mb >= 5000 ? Tier::kHigh : mb >= 3500 ? Tier::kMedium : Tier::kLow;
-    tier_ = std::min(most_, Tier::kMedium);
-}
+Governor::Governor(Tier start, Tier limit)
+    : start_(std::min(start, limit)),
+      most_(std::min(limit, start_ == Tier::kUltra ? start_ : static_cast<Tier>(static_cast<int>(start_) + 1))),
+      tier_(start_) {}
 
 Tier Governor::Update(double now, float gpuMs, float cpuMs) {
     if (last_ < 0) {
@@ -122,6 +139,7 @@ Tier Governor::Update(double now, float gpuMs, float cpuMs) {
 Tier Update(const Frame& frame) {
     State& s = S();
     if (!s.started) Start();
+    if (frame.InWorld() && frame.world != s.world) LookAtMachine(frame.world);
     // Only time spent playing says anything; a tick after a hitch does not.
     if (frame.InWorld() && !frame.paused && frame.dt > 0 && frame.dt < 0.1f) {
         if (s.works && frame.number % kEveryFrames == 0) Measure();
@@ -141,6 +159,8 @@ Tier Update(const Frame& frame) {
 
 float GpuMs() { return S().gpuMs; }
 float CpuMs() { return S().cpuMs; }
+const hardware::Computer& Machine() { return S().machine; }
+Tier Automatic() { return S().governor.Current(); }
 
 void ForgetForTest() { S() = State(); }
 

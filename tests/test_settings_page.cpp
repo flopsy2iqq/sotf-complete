@@ -2,6 +2,7 @@
 #include "compat.h"
 #include "ini.h"
 #include "probe_feature.h"
+#include "quality.h"
 #include "runner.h"
 #include "temp_dir.h"
 #include "test_framework.h"
@@ -265,7 +266,7 @@ TEST(SettingsPage_ListsTheRegistryBySection) {
     CHECK(std::vector<std::string>(at, at + 6) ==
           (std::vector<std::string>{"test_probe", "test_probe.amount", "test_probe.loud", "test_probe.count",
                                     "test_probe.style", "test_probe.file"}));
-    CHECK(o.ui.choices[o.Box("test_probe")] == (std::vector<std::string>{"Off", "On", "Auto"}));
+    CHECK(o.ui.choices[o.Box("test_probe")] == (std::vector<std::string>{"Off", "On"}));
     CHECK(o.ui.choices[o.Box("test_probe.style")] == (std::vector<std::string>{"Soft", "Normal", "Strong"}));
     CHECK_EQ(o.game.Field<int32_t>(o.Box("test_probe.style"), "m_Value"), 1);
     CHECK_EQ(o.game.Field<float>(o.Bar("test_probe.amount"), "m_Value"), 50.0f);  // steps
@@ -293,14 +294,14 @@ TEST(SettingsPage_ChangesApplyAtOnceAndReachTheFile) {
     o.game.Ticks(20);
     CHECK(o.Row("test_probe.style") == nullptr);  // the options of what is off are put away
     CHECK(o.Row("test_probe") != nullptr);
-    o.Pick("test_probe", 2);
-    CHECK(settings::ModeOf(g_probe) == Mode::kAuto);
+    o.Pick("test_probe", 1);
+    CHECK(settings::ModeOf(g_probe) == Mode::kOn);
     o.game.Ticks(20);
     CHECK(o.Row("test_probe.style") != nullptr);
     settings::Flush();
     const std::string text = ReadAll(dir.Path() / L"a.ini");
     CHECK(text.find("; mine") != text.npos);
-    CHECK(text.find("test_probe=auto") != text.npos);
+    CHECK(text.find("test_probe=on") != text.npos);
     CHECK(text.find("test_probe.amount=0.25") != text.npos);
 }
 
@@ -375,7 +376,7 @@ TEST(SettingsPage_SaysWhatAFeatureDoes) {
 // Every row of every section, as the player reads it.
 TEST(SettingsPage_ItsTextsAreCleanInBothLanguages) {
     Options o;
-    for (Feature* f : Feature::All()) settings::SetMode(*f, Mode::kAuto);  // what is off hides its options
+    for (Feature* f : Feature::All()) settings::SetMode(*f, Mode::kOn);  // what is off hides its options
     for (const char* language : {"en", "ru"}) {
         settings::Get().language.Set(language);
         const bool russian = std::string(language) == "ru";
@@ -407,7 +408,7 @@ TEST(SettingsPage_NamesTheModsAFeatureIsLeftToInTheReadersLanguage) {
     o.game.frame.paused = true;
     o.ui.SetActive(o.panel, true);  // the player has opened the options
     compat::SetModsForTest({"RealFog.dll"});
-    settings::SetMode(*Feature::Find("ground_fog"), Mode::kAuto);
+    settings::SetMode(*Feature::Find("ground_fog"), Mode::kOn);
     settings::Get().language.Set("ru");
     runner::SettingsChanged();
     o.OpenPage();
@@ -421,6 +422,60 @@ TEST(SettingsPage_NamesTheModsAFeatureIsLeftToInTheReadersLanguage) {
     CheckText(help.find("RealFog") != help.npos && help.find("RealWeather") != help.npos, help);
     CheckText(help.find(" or ") == help.npos, help);
     compat::SetModsForTest({});
+}
+
+TEST(SettingsPage_ThePresetRowSaysWhatItMeans) {
+    Options o;
+    settings::ChoosePreset(0);  // the fixture has switched things off
+    o.OpenPage();
+    const auto choices = [&] { return o.ui.choices[o.Box("quality")]; };
+    const auto shown = [&] { return o.game.Field<int32_t>(o.Box("quality"), "m_Value"); };
+    using Words = std::vector<std::string>;
+    CHECK(choices() == (Words{"Auto (medium)", "Low", "Medium", "High", "Ultra"}));
+    CHECK_EQ(shown(), 0);
+    o.Section(SectionOf(g_presetProbe).c_str());
+    CHECK_EQ(o.game.Field<int32_t>(o.Box("test_preset"), "m_Value"), 0);  // not in medium
+    CHECK(o.Row("test_preset.reach") == nullptr);
+    CHECK(o.HelpOf(o.Row("test_preset")).find("In the presets: high, ultra.") != std::string::npos);
+    // Another preset takes the rows below with it.
+    const auto pick = [&](int quality, Tier tier) {
+        o.Pick("quality", quality);
+        settings::UsePreset(tier);  // as the host does on the next frame
+        runner::SettingsChanged();
+        o.game.Ticks(20, 0.05f);
+    };
+    pick(3, Tier::kHigh);
+    CHECK_EQ(shown(), 3);
+    CHECK_EQ(o.game.Field<int32_t>(o.Box("test_preset"), "m_Value"), 1);
+    REQUIRE(o.Row("test_preset.reach") != nullptr);
+    CHECK(o.HelpOf(o.Row("test_preset.reach")).find("With this preset: 2.0") != std::string::npos);
+    // A value of the player's own: the row says so for as long as there is one.
+    o.Pick("test_preset", 0);
+    o.game.Ticks(20, 0.05f);
+    CHECK(choices() == (Words{"Auto (medium)", "Low", "Medium", "High", "Ultra", "Your own (high)"}));
+    CHECK_EQ(shown(), 5);
+    CHECK(o.HelpOf(o.Row("quality")).find("differs from the preset") != std::string::npos);
+    pick(4, Tier::kUltra);
+    CHECK_EQ(choices().size(), 5u);
+    CHECK_EQ(shown(), 4);
+    CHECK_EQ(o.game.Field<int32_t>(o.Box("test_preset"), "m_Value"), 1);
+    CHECK_EQ(static_cast<float>(g_presetProbe.reach), 3.0f);
+}
+
+TEST(SettingsPage_NamesTheComputerThePresetIsPickedFor) {
+    Options o;
+    const std::string info = "UnityEngine.SystemInfo";
+    o.game.SetStatic<Obj*>(info, "graphicsDeviceName", o.game.String("NVIDIA GeForce RTX 3080"));
+    o.game.SetStatic<int32_t>(info, "graphicsMemorySize", 10053);
+    o.game.SetStatic<Obj*>(info, "processorType", o.game.String("Intel(R) CC150 CPU @ 3.50GHz"));
+    o.game.SetStatic<int32_t>(info, "processorCount", 16);
+    o.game.SetStatic<int32_t>(info, "systemMemorySize", 16334);
+    settings::ChoosePreset(0);
+    settings::UsePreset(quality::Update(o.game.frame));
+    o.OpenPage();
+    CHECK(o.ui.choices[o.Box("quality")][0] == "Auto (ultra)");
+    const std::string help = o.HelpOf(o.Row("quality"));
+    CheckText(help.find("GeForce RTX 3080 with 10 GB, Intel CC150, 16 GB of memory") != help.npos, help);
 }
 
 TEST(SettingsPage_SaysWhenTheSettingsCannotBeSaved) {

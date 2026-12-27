@@ -34,8 +34,6 @@ SC_METHOD(LightingSky, HDCamera, "UnityEngine.Rendering.HighDefinition.SkyUpdate
 SC_CLASS(SkyContext, "UnityEngine.Rendering.HighDefinition", "SkyUpdateContext");
 SC_FIELD(ContextSettings, SkyContext, "UnityEngine.Rendering.HighDefinition.SkySettings m_SkySettings", Obj*);
 
-constexpr float kLowSeconds = 0.5f;
-
 class SkyUpdate final : public Feature {
 public:
     SkyUpdate()
@@ -51,7 +49,7 @@ public:
                    .bindings = &sc_bindings,
                    .needs = {hdrp::Ready}}) {}
 
-    Option<float> seconds{this, "seconds", 0.2f, 0.05f, 2,
+    Option<float> seconds{this, "seconds", {0.5f, 0.2f, 0.2f, 0.2f}, 0.05f, 2,
                           {"Seconds between two updates", "Секунд между обновлениями"}, 0.05f};
 
     void Tick(const Frame& frame) override {
@@ -65,10 +63,9 @@ public:
             period_ = 0;
             checkAt_ = frame.now + 2;
         }
-        const float wanted = frame.tier == Tier::kLow ? std::max<float>(seconds, kLowSeconds) : static_cast<float>(seconds);
-        if (wanted != period_) {
-            period_ = wanted;
-            hdrp::Override(UpdatePeriod.Get(settings_.Get()), wanted);
+        if (seconds != period_) {
+            period_ = seconds;
+            hdrp::Override(UpdatePeriod.Get(settings_.Get()), period_);
         }
         if (told_ || frame.now < checkAt_) return;
         // What the player's camera really computes its light from. Not

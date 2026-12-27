@@ -30,6 +30,7 @@ public:
     TextureDetail()
         : Feature({.id = "texture_detail",
                    .section = "light",
+                   .from = Tier::kMedium,
                    .title = {"Sharper ground and walls", "Чётче земля и стены"},
                    .help = {"Textures stay sharp at a flat angle and further away.",
                             "Текстуры остаются чёткими под острым углом и вдалеке."},
@@ -37,18 +38,10 @@ public:
                    .inMenu = true,
                    .bindings = &sc_bindings}) {}
 
-    Choice level{this, "level", 0, {"auto", "2", "4", "8", "16"},
-                 {"Level; auto is 4, or 8 on a fast computer", "Уровень; авто: 4, на быстром компьютере 8"}};
+    Choice level{this, "level", {1, 1, 2, 3}, {"2", "4", "8", "16"}, {"Level", "Уровень"}};
 
-    void Tick(const Frame& frame) override {
-        const int32_t wanted = level > 0             ? 1 << level
-                               : frame.tier == Tier::kLow  ? 0
-                               : frame.tier == Tier::kHigh ? 8
-                                                           : 4;
-        if (wanted == 0) {
-            Reset();
-            return;
-        }
+    void Tick(const Frame&) override {
+        const int32_t wanted = 2 << level;
         if (wanted != applied_) {
             // The engine goes through all textures when one of these changes.
             SetLimits(wanted, 16);

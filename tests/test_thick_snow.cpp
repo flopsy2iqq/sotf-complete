@@ -64,10 +64,10 @@ TEST(ThickSnow_NotInRainCavesWaterOrOnAWeakComputer) {
     w.game.frame.underwater = true;
     CHECK_EQ(w.InASecond(), size_t{0});
     w.game.frame.underwater = false;
-    w.game.frame.tier = sc::Tier::kLow;
-    CHECK_EQ(w.InASecond(), size_t{0});
-    w.game.frame.tier = sc::Tier::kHigh;
     CHECK(w.InASecond() > 0);
+    sc::settings::UsePreset(sc::Tier::kLow);
+    sc::runner::SettingsChanged();
+    CHECK_EQ(w.InASecond(), size_t{0});
 }
 
 TEST(ThickSnow_AHitchIsNotCaughtUp) {

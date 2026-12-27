@@ -1,9 +1,9 @@
 #pragma once
 // The numbers behind the speed features, without the game, for the tests.
 //
-// The rule for the three tiers: low must be faster than the game without the
-// mod, also at the cost of looks; medium must not lose anything a player sees;
-// high takes only what cannot be seen.
+// The rule for the quality presets: low must be faster than the game without
+// the mod, also at the cost of looks; medium must not lose anything a player
+// sees; high and ultra take only what cannot be seen.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -27,12 +27,6 @@ inline bool IsPlant(int32_t type) {
 inline const char* PlantLevelName(PlantLevel level) {
     constexpr const char* kNames[] = {"game", "less", "low", "minimum"};
     return kNames[static_cast<int>(level)];
-}
-
-// choice: 0 auto, then the levels in their order.
-inline PlantLevel PlantLevelFor(int choice, Tier tier) {
-    if (choice > 0) return static_cast<PlantLevel>(choice - 1);
-    return tier == Tier::kLow ? PlantLevel::kLow : PlantLevel::kGame;
 }
 
 struct PlantFactors {

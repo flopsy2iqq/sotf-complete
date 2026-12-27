@@ -145,7 +145,7 @@ public:
         if (!terrain) return;
         const float base = TerrainPosition(terrain).y;
         const Vec3 at = frame.playerPos;
-        const float reach = frame.tier == Tier::kHigh ? 38.0f : frame.tier == Tier::kMedium ? 30.0f : 20.0f;
+        const float reach = ByTier(frame.tier, 20.0f, 30.0f, 38.0f, 46.0f);
         for (int i = 0; i < 2; ++i) Visit(terrain, base, at, reach, frame);
 
         for (size_t i = laid_.size(); i-- > 0;) {
@@ -233,7 +233,7 @@ private:
             return;
         }
         if (!good || std::hypot(p.at.x - player.x, p.at.z - player.z) > reach) return;
-        const size_t most = frame.tier == Tier::kHigh ? 48 : frame.tier == Tier::kMedium ? 26 : 10;
+        const size_t most = ByTier<size_t>(frame.tier, 10, 26, 48, 70);
         if (laid_.size() >= most) return;
         Obj* object = p.object.Create("sotf-complete puddle");
         Obj* projector = unity::AddComponent(object, Projector);

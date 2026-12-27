@@ -235,7 +235,7 @@ TEST(World_AGuestIsNotTheHost) {
 // ---- Quality
 
 TEST(Quality_StepsDownWhenSlowAndDoesNotSwing) {
-    quality::Governor g(10000);
+    quality::Governor g(Tier::kMedium);
     CHECK(g.Current() == Tier::kMedium);
     double now = 0;
     const auto run = [&](double seconds, float ms) {
@@ -252,7 +252,7 @@ TEST(Quality_StepsDownWhenSlowAndDoesNotSwing) {
 
 TEST(Quality_TheCardAndTheProcessorCountEachByItsOwnLimit) {
     const auto after = [](float gpuMs, float cpuMs) {
-        quality::Governor g(10000);
+        quality::Governor g(Tier::kMedium);
         for (double now = 0; now < 100; now += 0.1) g.Update(now, gpuMs, cpuMs);
         return g.Current();
     };
@@ -266,7 +266,6 @@ TEST(Quality_TheCardAndTheProcessorCountEachByItsOwnLimit) {
 TEST(Quality_AFrameLimitDoesNotCountAsSlow) {
     FakeGame game;
     game.EnterWorld();
-    game.SetStatic<int32_t>("UnityEngine.SystemInfo", "graphicsMemorySize", 10240);
     game.On("UnityEngine.FrameTimingManager::GetLatestTimings", [](Call& c) {
         // totalFrameTime, main thread, waiting, render thread, card
         const double ms[] = {33.3, 7, 26, 4, 6};
@@ -285,23 +284,64 @@ TEST(Quality_AFrameLimitDoesNotCountAsSlow) {
     CHECK(tier == Tier::kHigh);
 }
 
-TEST(Quality_LittleVideoMemorySetsALimit) {
-    quality::Governor small(4096), tiny(2048);
-    double now = 0;
-    for (; now < 400; now += 0.1) small.Update(now, 5, 5), tiny.Update(now, 5, 5);
-    CHECK(small.Current() == Tier::kMedium);
-    CHECK(tiny.Current() == Tier::kLow);
+TEST(Quality_PlentyOfRoomGivesOneStepMoreButNeverMoreThanTheMemoryAllows) {
+    const auto after = [](Tier start, Tier limit) {
+        quality::Governor g(start, limit);
+        for (double now = 0; now < 400; now += 0.1) g.Update(now, 5, 5);
+        return g.Current();
+    };
+    CHECK(after(Tier::kLow, Tier::kUltra) == Tier::kMedium);
+    CHECK(after(Tier::kHigh, Tier::kUltra) == Tier::kUltra);
+    CHECK(after(Tier::kUltra, Tier::kUltra) == Tier::kUltra);
+    CHECK(after(Tier::kMedium, Tier::kMedium) == Tier::kMedium);
+    CHECK(quality::Governor(Tier::kUltra, Tier::kLow).Current() == Tier::kLow);
 }
 
-TEST(Quality_TheSettingWinsOverTheMeasurement) {
+void GiveComputer(FakeGame& game, const char* card, int32_t cardMemory, const char* processor, int32_t threads) {
+    const std::string info = "UnityEngine.SystemInfo";
+    game.SetStatic<Obj*>(info, "graphicsDeviceName", game.String(card));
+    game.SetStatic<int32_t>(info, "graphicsMemorySize", cardMemory);
+    game.SetStatic<Obj*>(info, "processorType", game.String(processor));
+    game.SetStatic<int32_t>(info, "processorCount", threads);
+    game.SetStatic<int32_t>(info, "systemMemorySize", 16334);
+    game.SetStatic<int32_t>("UnityEngine.Screen", "width", 1920);
+    game.SetStatic<int32_t>("UnityEngine.Screen", "height", 1080);
+}
+
+TEST(Quality_StartsWithWhatSuitsTheComputer) {
     FakeGame game;
+    GiveComputer(game, "NVIDIA GeForce RTX 3080", 10053, "Intel(R) CC150 CPU @ 3.50GHz", 16);
+    CHECK(quality::Update(game.frame) == Tier::kUltra);  // already in the main menu
+    CHECK(quality::Automatic() == Tier::kUltra);
+    CHECK(quality::Machine().card == "NVIDIA GeForce RTX 3080");
+    CHECK_EQ(quality::Machine().threads, 16);
+    CHECK_EQ(quality::Machine().height, 1080);
+    // The next world with a larger picture.
+    game.SetStatic<int32_t>("UnityEngine.Screen", "width", 3840);
+    game.SetStatic<int32_t>("UnityEngine.Screen", "height", 2160);
+    CHECK(quality::Update(game.frame) == Tier::kUltra);
     game.EnterWorld();
-    game.SetStatic<int32_t>("UnityEngine.SystemInfo", "graphicsMemorySize", 10240);
     CHECK(quality::Update(game.frame) == Tier::kMedium);
-    settings::Get().quality.Set("high");
-    CHECK(quality::Update(game.frame) == Tier::kHigh);
+}
+
+TEST(Quality_WorksWithoutKnowingTheComputer) {
+    FakeGame game({"UnityEngine.SystemInfo::get_graphicsDeviceName"});
+    game.EnterWorld();
+    CHECK(quality::Update(game.frame) == Tier::kMedium);
+    CHECK(quality::Machine().card.empty());
+}
+
+TEST(Quality_TheChosenPresetWinsOverTheComputer) {
+    FakeGame game;
+    GiveComputer(game, "NVIDIA GeForce RTX 3080", 10053, "", 16);
+    game.EnterWorld();
     settings::Get().quality.Set("low");
     CHECK(quality::Update(game.frame) == Tier::kLow);
+    settings::Get().quality.Set("ultra");
+    CHECK(quality::Update(game.frame) == Tier::kUltra);
+    settings::Get().quality.Set("high");
+    CHECK(quality::Update(game.frame) == Tier::kHigh);
+    CHECK(quality::Automatic() == Tier::kUltra);
 }
 
 TEST(World_OnlyTheFirstTwoSecondsOfAWorldAreUnseen) {

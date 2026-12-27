@@ -445,7 +445,7 @@ void Dust::Burst(const Box& box, float strength, bool chips, bool stone, const F
     const bool snow = frame.season == Season::kWinter && frame.inOutsideWorld && frame.room < Room::kCeiling;
     const float dry = snow ? 1 : Dryness(frame);
     const float length = 2 * Length(box.half[box.Longest()]);
-    const float share = frame.tier == Tier::kLow ? 0.35f : frame.tier == Tier::kMedium ? 0.75f : 1.0f;
+    const float share = ByTier(frame.tier, 0.35f, 0.75f, 1.0f, 1.25f);
     const float amount = strength * dry * share * std::clamp(length, 0.3f, 6.0f);
     const Vec3 wind = frame.room < Room::kCeiling ? Wind(frame) * 0.35f : Vec3{0, 0, 0};
     // Earth, stone dust or powder snow, a little different every time.
