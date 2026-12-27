@@ -6,6 +6,10 @@
 // flare that it will burn soon, a long hiss that it has, and after that it only
 // smoulders.
 //
+// Searching the world for fires would cost a hitch, so the way goes from the
+// sound to its source: FMOD lists the sizzles that play, the colliders around
+// one lead to the fire, and the fire knows its spots.
+//
 // The host cooks: in somebody else's game the spots of the fire hold no times,
 // and the sizzle stays the game's.
 #include <algorithm>
@@ -13,23 +17,30 @@
 
 #include "feature.h"
 #include "fmod.h"
+#include "sound_instances.h"
 #include "sound_space.h"
 
 namespace sc {
 namespace {
 
 SC_BINDINGS("cooking_cues");
+SC_CLASS(Surface, "Sons.Gameplay.Cooking", "CookingSurface");
+SC_FIELD(SpotsOf, Surface,
+         "System.Collections.Generic.List<Sons.Gameplay.Cooking.CookingSurfaceHookPoint> _cookingSurfaceHookPoints",
+         Obj*);
 SC_CLASS(Spot, "Sons.Gameplay.Cooking", "CookingSurfaceHookPoint");
 SC_FIELD(Food, Spot, "Sons.Gameplay.PickUp _attachedPickup", Obj*);
 SC_FIELD(CookLeft, Spot, "System.Single _cookTimeRemaining", float);
 SC_FIELD(BurnLeft, Spot, "System.Single _burntTimeRemaining", float);
 SC_FIELD(Sizzle, Spot, "FMOD.Studio.EventInstance _duringCookingAudio", sound::GameInstance);
 
+constexpr const char* kSizzle = "event:/fire/burn_flesh";
 constexpr const char* kDone = "event:/SotF Events/player sounds/Cooking/cooking_intoWater";
 constexpr const char* kSoon = "event:/fire/fire_built_start";
 constexpr const char* kBurnt = "event:/SotF Events/player sounds/Weapons/ArrowsUpgraded/ArrowFire_putOut";
 constexpr float kSoonShare = 0.3f;  // of the time between done and burnt
 constexpr float kHearing = 30;
+constexpr size_t kMostSizzles = 16;
 
 class CookingCues final : public Feature {
 public:
@@ -49,7 +60,19 @@ public:
     Option<bool> swell{this, "swell", true, {"The sizzle swells", "Шипение нарастает"}};
 
     void Tick(const Frame& frame) override {
-        scan_.Step(frame.now, 8, [&](Obj* spot) { Take(spot); });
+        if (!sizzle_) sizzle_ = fmod::Find(kSizzle);
+        sizzles_.Step(
+            {&sizzle_, 1}, kMostSizzles,
+            [&](const fmod::Instance& sizzle, Search& search) {
+                if (frame.now < search.next) return;
+                const Vec3 at = sizzle.Position();
+                const bool audible = Distance(at, frame.cameraPos) < kHearing;
+                // Once is enough for a host; a guest's fire, or something else
+                // that burns, is looked at again now and then.
+                search.next = frame.now + (audible ? 5 : 1);
+                if (audible && !Known(sizzle)) TakeFireAt(at);
+            },
+            [](const fmod::Instance&, Search&) {});
         for (size_t i = 0; i < pieces_.size();) {
             if (Follow(&pieces_[i], frame)) {
                 ++i;
@@ -63,10 +86,16 @@ public:
     void Reset() override {
         for (Piece& piece : pieces_) PutBack(&piece);
         pieces_.clear();
-        scan_.Restart();
+        sizzles_.Clear([](const fmod::Instance&, Search&) {});
+        sizzle_ = {};
+        around_ = unity::Overlap{48};
+        mask_ = 0;
     }
 
 private:
+    struct Search {  // for the fire a sizzle belongs to
+        double next = 0;
+    };
     enum class Stage { kRaw, kDone, kSoon, kBurnt };
     struct Piece {  // of food on a spot of a fire
         ManagedRef spot;
@@ -81,6 +110,27 @@ private:
         if (cook > 0) return Stage::kRaw;
         if (burn <= 0) return Stage::kBurnt;
         return burn < burnWhole * kSoonShare ? Stage::kSoon : Stage::kDone;
+    }
+
+    bool Known(const fmod::Instance& sizzle) const {
+        for (const Piece& piece : pieces_) {
+            Obj* spot = piece.spot.Get();
+            if (unity::Alive(spot) && Sizzle.Get(spot).handle == sizzle.handle) return true;
+        }
+        return false;
+    }
+
+    void TakeFireAt(Vec3 at) {
+        if (mask_ == 0) mask_ = unity::LayerMaskOf({"PickUp", "Inventory"});  // the triggers one uses a fire with
+        for (Obj* collider : around_.Sphere(at, 1.2f, mask_, true)) {
+            if (!unity::Alive(collider)) continue;
+            Obj* fire = unity::GetComponentInParent(collider, Surface);
+            if (!fire) fire = unity::GetComponentInChildren(collider, Surface);
+            if (!fire) continue;
+            for (Obj* spot : unity::ListItems(SpotsOf.Get(fire)))
+                if (unity::Alive(spot)) Take(spot);
+            return;
+        }
     }
 
     void Take(Obj* spot) {
@@ -151,7 +201,10 @@ private:
         piece->sizzle = {};
     }
 
-    unity::Scan scan_{Spot, 4};
+    fmod::Event sizzle_;
+    sound::Followers<Search> sizzles_;
+    unity::Overlap around_{48};
+    int32_t mask_ = 0;
     std::vector<Piece> pieces_;
     bool told_ = false, missing_ = false;
 };

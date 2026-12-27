@@ -10,6 +10,7 @@ using namespace sc_test;
 namespace {
 
 constexpr const char* kSpot = "Sons.Gameplay.Cooking.CookingSurfaceHookPoint";
+constexpr const char* kSurface = "Sons.Gameplay.Cooking.CookingSurface";
 constexpr const char* kSizzle = "event:/fire/burn_flesh";
 constexpr const char* kDone = "event:/SotF Events/player sounds/Cooking/cooking_intoWater";
 constexpr const char* kSoon = "event:/fire/fire_built_start";
@@ -18,12 +19,30 @@ constexpr const char* kBurnt = "event:/SotF Events/player sounds/Weapons/ArrowsU
 struct Fire : SoundWorld {
     Obj* spot = nullptr;
     fmod::OwnEvent sizzle;
+    int overlaps = 0, searches = 0;
 
     bool Start() {
         if (!Open()) return false;
         spot = game.Component(game.NewGameObject("spot", {kSpot}), kSpot);
         Obj* transform = unity::TransformOf(spot);
         game.Set(transform, "position", Vec3{0, 0, 2});
+        // As in the game: the box one points at hangs below the surface.
+        Obj* fire = game.NewGameObject("CookingSurface", {kSurface});
+        Obj* box = game.NewGameObject("CookingSurfaceMouseInteraction", {"UnityEngine.BoxCollider"});
+        game.Set(unity::TransformOf(box), "parent", unity::TransformOf(fire));
+        game.Set(transform, "parent", unity::TransformOf(fire));
+        game.Field<Obj*>(game.Component(fire, kSurface), "_cookingSurfaceHookPoints") = game.List({spot});
+        Obj* collider = game.Component(box, "UnityEngine.BoxCollider");
+        game.On("UnityEngine.Physics::OverlapSphereNonAlloc", [this, collider](Call& c) {
+            ++overlaps;
+            const bool here = Distance(c.Arg<Vec3>(0), {0, 0, 2}) < c.Arg<float>(1);
+            if (here) unity::ArrayItems<Obj*>(c.Arg<Obj*>(2))[0] = collider;
+            c.Return(here ? 1 : 0);
+        });
+        game.On("UnityEngine.Object::FindObjectsByType", [this](Call& c) {
+            ++searches;
+            c.Return(static_cast<Obj*>(nullptr));
+        });
         for (const char* path : {kSizzle, kDone, kSoon, kBurnt}) Preload(path);
         REQUIRE(sizzle.Start(fmod::Find(kSizzle), {0, 0, 2}));
         game.Field<sound::GameInstance>(spot, "_duringCookingAudio") = {sizzle.Get().handle};
@@ -48,7 +67,7 @@ TEST(CookingCues_DoneSoonBurnt) {
     Fire f;
     if (!f.Start()) return;
     f.Hang();
-    f.Run(6);
+    f.Run(0.5f);
     const float raw = f.sizzle.Get().Volume();
     const Levels rawLevel = f.Listen(3);
     rawLevel.Print("raw meat");
@@ -74,6 +93,7 @@ TEST(CookingCues_DoneSoonBurnt) {
     f.Run(0.3f);
     CHECK_EQ(f.Playing(kBurnt), 1);
     CHECK(f.sizzle.Get().Volume() < 0.5f);
+    CHECK_EQ(f.searches, 0);  // of the whole world: 40 ms each
     // Taken off, and a new piece in its place starts from the beginning.
     f.game.Field<Obj*>(f.spot, "_attachedPickup") = nullptr;
     f.Run(0.3f);
@@ -114,5 +134,7 @@ TEST(CookingCues_AGuestHearsTheGame) {
     f.Hang(0, 0);
     f.Run(8);
     CHECK_EQ(f.sizzle.Get().Volume(), 1.0f);
+    CHECK(f.overlaps >= 1 && f.overlaps <= 4);  // for this sizzle and the preloaded one, every five seconds
+    CHECK_EQ(f.searches, 0);
     CHECK_EQ(f.Playing(kDone) + f.Playing(kSoon) + f.Playing(kBurnt), 0);
 }
