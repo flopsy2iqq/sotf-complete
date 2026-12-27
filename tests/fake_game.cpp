@@ -573,7 +573,7 @@ void FakeGame::AddUnity() {
 
     On("UnityEngine.LayerMask::NameToLayer", [text](Call& c) {
         static const std::map<std::string, int32_t> kLayers = {
-            {"Default", 0}, {"Ignore Raycast", 2}, {"BasicTrigger", 3}, {"Water", 4}, {"UI", 5}, {"TreeWS", 7}, {"CullingMedium", 10},
+            {"Default", 0}, {"Ignore Raycast", 2}, {"BasicTrigger", 3}, {"Water", 4}, {"UI", 5}, {"TreeWS", 7}, {"BushWS", 9}, {"CullingMedium", 10},
             {"CullingFar", 12}, {"ImpactDetect", 14}, {"Player", 18}, {"Character", 19}, {"Prop", 21},
             {"BasicCollider", 22}, {"Inventory", 23}, {"Blocker", 25}, {"Terrain", 26}, {"Camera", 27}, {"PickUp", 28}, {"Grab", 29},
             {"SmallDynamic", 30}, {"noCollide", 31}};
@@ -637,20 +637,24 @@ void FakeGame::AddUnity() {
         if (Obj* light = Component(c.self, "UnityEngine.Light")) Set(light, "intensity", c.Arg<float>(0));
     });
     On("UnityEngine.Rendering.VolumeProfile::Add", [this, type](Call& c) {
-        FakeClass* cls = type(c, 0);
-        Obj* made = New(g_fake->className(cls));
-        // Its parameters, as the constructor of the real one makes them.
-        for (const BindTable* t = BindTable::All(); t; t = t->Next())
-            for (const Binding* b = t->First(); b; b = b->Next()) {
-                const auto* f = dynamic_cast<const FieldBase*>(b);
-                if (!f) continue;
-                std::string owner;
-                SplitClass(f->Class().Namespace(), f->Class().Name(), &owner);
-                const Signature s = ParseSignature(f->Literal());
-                if (owner == g_fake->className(cls) && IsParameter(S(s.type)))
-                    Field<Obj*>(made, S(s.name).c_str()) = Make(ClassNamed(S(s.type)));
-            }
-        c.Return(made);
+        // With its parameters, as the constructor of the real one makes them, also
+        // those in an object of a class of its own (CloudLayer.CloudMap).
+        const std::function<Obj*(const std::string&)> make = [&](const std::string& cls) {
+            Obj* made = New(cls);
+            for (const BindTable* t = BindTable::All(); t; t = t->Next())
+                for (const Binding* b = t->First(); b; b = b->Next()) {
+                    const auto* f = dynamic_cast<const FieldBase*>(b);
+                    if (!f) continue;
+                    std::string owner;
+                    SplitClass(f->Class().Namespace(), f->Class().Name(), &owner);
+                    const Signature s = ParseSignature(f->Literal());
+                    if (owner != cls) continue;
+                    if (IsParameter(S(s.type))) Field<Obj*>(made, S(s.name).c_str()) = Make(ClassNamed(S(s.type)));
+                    else if (S(s.type).starts_with(cls + ".")) Field<Obj*>(made, S(s.name).c_str()) = make(S(s.type));
+                }
+            return made;
+        };
+        c.Return(make(g_fake->className(type(c, 0))));
     });
 }
 
