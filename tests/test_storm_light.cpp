@@ -5,15 +5,43 @@ using namespace sc_test;
 namespace {
 
 struct StormWorld : LightWorld {
-    Obj* clouds = nullptr;
+    Obj *clouds = nullptr, *moon = nullptr;
     StormWorld() : LightWorld("storm_light") {
-        const std::string cls = "Sons.Atmosphere.CloudManager";
-        clouds = game.Component(game.NewGameObject("CloudsSystem", {cls}), cls);
-        game.StaticField<Obj*>(cls, "_instance") = clouds;
+        moon = NewLight("MoonLight", 45);
+        clouds = Sky(sun, moon);
         game.Set(DataOf(sun), "volumetricDimmer", 3.0f);
     }
     void Storm(float factor) { game.Field<float>(clouds, "_currentCloudStormFactor") = factor; }
     float Dimmer() { return game.Get<float>(DataOf(sun), "lightDimmer"); }
+};
+
+const char* const kSky = "sotf-complete closed sky";
+
+// The menu's clouds on LOW: a volume of the game switches to the flat layer.
+struct LowWorld : StormWorld {
+    Obj* low = nullptr;
+    LowWorld() {
+        Obj* layer = NewComponent("CloudLayer");
+        Obj* map = game.New(kHd + "CloudLayer.CloudMap");
+        Param(map, "opacityR", kRp + "ClampedFloatParameter", 0.632f);
+        Param(map, "exposure", kRp + "FloatParameter", -1.0f);
+        game.Field<Obj*>(layer, "layerA") = map;
+        Look({Kind(0), layer});
+        low = NewVolume("LowQualityCloudsOverride", 0, {Kind(1)});
+        game.Set(DataOf(sun), "surfaceTint", sc::Color{1, 0.9f, 0.8f, 1});
+        game.Set(DataOf(sun), "flareTint", sc::Color{1, 1, 1, 1});
+    }
+    Obj* Kind(int32_t type) {
+        Obj* c = NewComponent("VisualEnvironment");
+        Param(c, "cloudType", kRp + "NoInterpIntParameter", type);
+        return c;
+    }
+    float Map(const char* parameter) {
+        Obj* layer = Own("CloudLayer");
+        Obj* p = layer ? game.Field<Obj*>(game.Field<Obj*>(layer, "layerA"), parameter) : nullptr;
+        return p && game.Field<bool>(p, "m_OverrideState") ? game.Field<float>(p, "m_Value") : -100;
+    }
+    sc::Color Disk() { return game.Get<sc::Color>(DataOf(sun), "surfaceTint"); }
 };
 
 }  // namespace
@@ -75,14 +103,102 @@ TEST(StormLight_NotAtNightAndNotInACave) {
     CHECK(About(w.Dimmer(), 1, 1e-3f));
 }
 
-TEST(StormLight_TheSunGetsItsStrengthBackWhenTheMoonRises) {
+TEST(StormLight_LeavesTheMoonToTheNight) {
     StormWorld w;
     w.Storm(0.7f);
     w.game.Ticks(110, 0.1f);
-    Obj* sunData = w.DataOf(w.sun);
-    w.sun = w.NewLight("MoonLight", 45);
+    w.game.On("Sons.Atmosphere.SunLightManager::GetLight", [&](Call& c) { c.Return(w.moon); });
+    w.game.frame.night = true;
+    w.game.Ticks(110, 0.1f);
+    CHECK_EQ(w.game.Get<float>(w.DataOf(w.moon), "lightDimmer"), 1.0f);
+    CHECK(About(w.Dimmer(), 1, 1e-3f));
+}
+
+TEST(StormLight_OnLowAStormClosesTheSky) {
+    LowWorld w;
+    w.game.Ticks(30, 0.1f);
+    CHECK_EQ(w.Weight(kSky), -1.0f);  // nothing on a clear day
+    w.Storm(0.7f);
+    w.game.Ticks(120, 0.1f);
+    CHECK_EQ(w.Weight(kSky), 1.0f);
+    CHECK_EQ(w.Map("opacityR"), 0.0f);
+    CHECK_EQ(w.Map("opacityA"), 1.0f);
+    CHECK(About(w.Map("exposure"), -2.2f));
+    CHECK(About(w.Value("PhysicallyBasedSky", "colorSaturation"), 0.1f));
+    CHECK(About(w.Dimmer(), 0.55f * 0.4f));
+    CHECK(About(w.Disk().r, 0));
+    w.Storm(0);
+    w.game.Ticks(120, 0.1f);
+    CHECK_EQ(w.Weight(kSky), 0.0f);
+    CHECK(About(w.Dimmer(), 1, 1e-3f));
+    CHECK(About(w.Disk().g, 0.9f, 1e-3f));
+}
+
+TEST(StormLight_OnHighTheGamesCloudsDoIt) {
+    LowWorld w;
+    w.game.Set(w.low, "enabled", false);
+    w.Storm(0.7f);
+    w.game.Ticks(120, 0.1f);
+    CHECK_EQ(w.Weight(kSky), -1.0f);
+    CHECK(About(w.Dimmer(), 0.55f));
+    CHECK_EQ(w.Disk().r, 1.0f);
+}
+
+TEST(StormLight_FromLowToHighInAStorm) {
+    LowWorld w;
+    w.Storm(0.7f);
+    w.game.Ticks(120, 0.1f);
+    w.game.Set(w.low, "enabled", false);
+    w.game.Ticks(130, 0.1f);
+    CHECK_EQ(w.Weight(kSky), 0.0f);
+    CHECK(About(w.Dimmer(), 0.55f));
+    CHECK(About(w.Disk().r, 1, 1e-3f));
+}
+
+TEST(StormLight_MediumRainClosesMostOfTheSkyAndNightsToo) {
+    LowWorld w;
+    w.game.frame.night = true;
+    w.Storm(0.25f);
+    w.game.Ticks(120, 0.1f);
+    CHECK(w.Weight(kSky) > 0.7f && w.Weight(kSky) < 0.9f);
+}
+
+// Every other weight is a new picture for HDRP to bake.
+TEST(StormLight_TheSkyChangesInSteps) {
+    LowWorld w;
+    w.Storm(0.7f);
+    int steps = 0;
+    float before = 0;
+    for (int i = 0; i < 700; ++i) {
+        w.game.Ticks(1, 1 / 60.0f);
+        const float now = std::max(w.Weight(kSky), 0.0f);
+        if (now != before) ++steps;
+        before = now;
+    }
+    CHECK_EQ(before, 1.0f);
+    CHECK(steps >= 20 && steps <= 41);
+}
+
+TEST(StormLight_TheOptionsOfTheClosedSkyWorkAtOnce) {
+    LowWorld w;
+    w.Storm(0.7f);
+    w.game.Ticks(120, 0.1f);
+    w.Option("clouds_darker", "2.5");
+    w.Option("clouds_hide_sun", "0");
     w.game.Ticks(1, 0.1f);
-    CHECK_EQ(w.game.Get<float>(sunData, "lightDimmer"), 1.0f);
+    CHECK(About(w.Map("exposure"), -3.5f));
+    CHECK(About(w.Dimmer(), 0.55f));
+    w.Option("overcast", "0.5");
+    w.game.Ticks(80, 0.1f);
+    CHECK(About(w.Weight(kSky), 0.5f));
+}
+
+TEST(StormLight_LeavesTheSkyOfLowAsItWas) {
+    LowWorld w;
+    w.Storm(0.7f);
+    w.LeavesNothing();
+    CHECK_EQ(w.Dimmer(), 1.0f);
+    CHECK(About(w.Disk().g, 0.9f, 1e-3f));
 }
 
 TEST(StormLight_PutsEverythingBack) {

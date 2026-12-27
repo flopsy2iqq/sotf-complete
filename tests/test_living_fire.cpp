@@ -56,8 +56,47 @@ TEST(LivingFire_DucksInTheWind) {
     CHECK(lowest < 13.5f);
 }
 
+TEST(LivingFire_TheLightOfACampfireStandsInItsFlames) {
+    FireWorld w;
+    Obj* fire = w.NewFire({5, 0.2f, 0});
+    Obj* torch = w.NewFire({6, 1.5f, 0}, 4, 15, 16);
+    w.game.Ticks(30, 0.1f);
+    CHECK(About(w.Local(fire).y, 0.8f, 0.03f));
+    CHECK(std::fabs(w.Local(torch).y) < 0.03f);
+    w.Option("height", "2");
+    w.game.Ticks(30, 0.1f);
+    CHECK(About(w.Local(fire).y, 2, 0.03f));
+    w.Switch(false);
+    w.game.Ticks(1);
+    CHECK(sc::Length(w.Local(fire)) < 1e-4f);
+}
+
+TEST(LivingFire_TheLightStaysBelowALowRoof) {
+    FireWorld w;
+    Obj* fire = w.NewFire({5, 0.2f, 0});
+    const float roof = 1.0f;  // above the ground
+    w.game.ray = [&](sc::Vec3 from, sc::Vec3, float distance, sc::RaycastHit* hit) {
+        hit->distance = roof - from.y;
+        return hit->distance > 0 && hit->distance < distance;
+    };
+    w.game.Ticks(60, 0.1f);
+    CHECK(w.Local(fire).y > 0.4f && w.Local(fire).y < 0.55f);
+}
+
+TEST(LivingFire_StrongerFires) {
+    FireWorld w;
+    Obj* fire = w.NewFire({5, 0, 0});
+    w.Option("strength", "1");
+    w.game.Ticks(30, 0.1f);
+    CHECK(About(w.Min(fire), 15));
+    w.Switch(false);
+    w.game.Ticks(1);
+    CHECK(About(w.Min(fire), 14));
+}
+
 TEST(LivingFire_SwaysAroundItsPlace) {
     FireWorld w;
+    w.Option("height", "0");
     Obj* fire = w.NewFire({5, 0, 0});
     w.game.frame.wind = 1;
     float widest = 0;

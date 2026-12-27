@@ -135,9 +135,10 @@ struct LightWorld {
     }
     Obj* DataOf(Obj* light) { return game.Component(light, kHd + "HDAdditionalLightData"); }
     // Turns the sun to this height in degrees: a rotation around x.
-    void Sun(float degrees) {
+    void Sun(float degrees) { Turn(sun, degrees); }
+    void Turn(Obj* light, float degrees) {
         const float half = degrees * 0.5f / 57.29578f;
-        game.Set(game.Component(sun, "UnityEngine.Transform"), "rotation", sc::Quat{std::sin(half), 0, 0, std::cos(half)});
+        game.Set(game.Component(light, "UnityEngine.Transform"), "rotation", sc::Quat{std::sin(half), 0, 0, std::cos(half)});
     }
 
     // ---- What the mod made
@@ -197,6 +198,15 @@ struct LightWorld {
         CHECK(!"no such option");
     }
     // On and off ten times: nothing may be left, neither objects nor handles.
+    // The game's clouds, which know the sun and the moon.
+    Obj* Sky(Obj* sunLight, Obj* moonLight) {
+        const std::string cls = "Sons.Atmosphere.CloudManager";
+        Obj* clouds = game.Component(game.NewGameObject("CloudsSystem", {cls}), cls);
+        game.StaticField<Obj*>(cls, "_instance") = clouds;
+        game.Field<Obj*>(clouds, "_sunLight") = sunLight;
+        game.Field<Obj*>(clouds, "_moonLight") = moonLight;
+        return clouds;
+    }
     void LeavesNothing() {
         const auto turn = [this] {
             Switch(true);
