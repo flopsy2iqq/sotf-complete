@@ -14,7 +14,11 @@ One file and one folder, no mod loader. The other players do not need it.
 > [!IMPORTANT]
 > **In development, not released yet.** There is nothing to download so far. Of its 56 features, 26 have been seen, heard or measured at work in the real game, 29 run there without errors but still need a close look, and one has not been tried. Co-op has not been tried yet either. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
 
-<!-- TRAILER -->
+## Trailer
+
+<a href="https://youtu.be/8uecoH932PU"><img src="docs/media/trailer.jpg" alt="Watch the trailer on YouTube: a gorge in the morning sun, mist between the rocks" width="100%"></a>
+
+<sub>1:41, in 4K. The picture opens YouTube.</sub>
 
 ## See the difference
 

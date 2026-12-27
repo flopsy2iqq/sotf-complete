@@ -9,6 +9,7 @@ comparison a second take of the same flight without the mod, NAME_stock.
                                  moment, with the mod on one side of it and
                                  without it on the other
   docs/media/page/*.webp         both sides of every comparison for docs/index.html
+  docs/media/trailer.jpg         1920 x 1080, the picture that leads to the trailer
   docs/media/card-*.jpg          960 x 540, one for each part of the mod
   docs/media/wide-*.jpg          2400 x 800
   docs/logo/social-preview.png   1280 x 640, GitHub's social preview
@@ -188,6 +189,21 @@ def sides(films, name):
             print(f'media/page/{os.path.basename(path)}: {os.path.getsize(path) // 1024} KB')
 
 
+def play(image):
+    """The picture that leads to the trailer: a still with a button in the middle."""
+    w, h = image.size
+    image = shade(image, 0.35, 0.0, 1.0).convert('RGBA')
+    big, r = 4, round(h * 0.105)
+    plate = Image.new('RGBA', (2 * r * big, 2 * r * big))
+    draw = ImageDraw.Draw(plate)
+    draw.ellipse((0, 0, 2 * r * big - 1, 2 * r * big - 1), fill=(10, 17, 25, 235), outline=LAMP, width=round(r * 0.07 * big))
+    c, a = r * big, r * big * 0.42
+    draw.polygon([(c - a * 0.72, c - a), (c - a * 0.72, c + a), (c + a * 1.1, c)], fill=LAMP)
+    plate = plate.resize((2 * r, 2 * r), Image.LANCZOS)
+    image.alpha_composite(plate, (w // 2 - r, h // 2 - r))
+    return image.convert('RGB')
+
+
 def main():
     films = Films(sys.argv[1], sys.argv[2])
     only = sys.argv[3] if len(sys.argv) > 3 else None
@@ -195,6 +211,8 @@ def main():
     if wanted('hero', 'k_pines'): save(head(films, 2400, 1000, 'k_pines', 6.0, 0.02, 1.0), 'media/hero.jpg', 90)
     if wanted('social', 'k_pines'): save(head(films, 1280, 640, 'k_pines', 6.0, 0.05, 0.6), 'logo/social-preview.png')
     if wanted('nexus', 'k_pines'): save(head(films, 1300, 372, 'k_pines', 6.0, 0.2, 0.42), 'logo/nexus-header.png')
+    if wanted('trailer', 'k_gorge'):
+        save(play(films.still('k_gorge', 1.5).resize((1920, 1080), Image.LANCZOS)), 'media/trailer.jpg', 88)
     for name, (take, _) in COMPARE.items():
         if wanted('compare-' + name, take, take + '_stock'): compare(films, name)
         if wanted('page-' + name, take, take + '_stock'): sides(films, name)
