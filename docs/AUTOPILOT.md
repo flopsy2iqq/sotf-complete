@@ -109,4 +109,8 @@ look 10 25 -300         # optional: always look at this place
 ```
 
 The camera flies through all points on one smooth curve at a constant speed. Yaw is the compass direction (0 is +z, 90 is
-+x), pitch is up, roll tilts to the left. `where` prints the camera in this form.
++x), pitch is up, roll tilts to the left. `where` prints the camera in this form, and the photo camera (`cinema`, F9 in the
+game) writes its points to `camera.txt` in the same form, so a flight set by hand can be played by a script.
+
+Trees, grass, creatures, weather and the sound follow the camera wherever it goes. The player does not: `hands off` hides
+them, and a flight should start and end on the side of a cave's entrance the player is on.
