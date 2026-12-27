@@ -22,6 +22,7 @@ struct State {
     std::map<std::string, IniKeyValues> waiting;  // section -> values to write
     double writeAt = -1;
     std::set<std::string> warned;
+    std::string gameLanguage;
 };
 State& S() {
     static auto* s = new State();
@@ -135,9 +136,13 @@ General& Get() {
 
 const char* Say(const Text& text) {
     const int chosen = Get().language;
-    static const bool russian = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN;
+    static const bool windows = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN;
+    const std::string& game = S().gameLanguage;
+    const bool russian = game.empty() ? windows : game.starts_with("ru");
     return chosen == 2 || (chosen == 0 && russian) ? text.ru : text.en;
 }
+
+void SetGameLanguage(std::string_view code) { S().gameLanguage = code; }
 
 const char* ModeText(Mode mode) { return mode == Mode::kOn ? "on" : mode == Mode::kOff ? "off" : "auto"; }
 
@@ -164,6 +169,7 @@ std::string YieldNames(const Feature& feature) {
         if (!std::strcmp(id, compat::kRealFog)) return "RealFog";
         if (!std::strcmp(id, compat::kRealWeather)) return "RealWeather";
         if (!std::strcmp(id, compat::kRealisticSeasons)) return "Realistic Seasons";
+        if (!std::strcmp(id, compat::kFasterInventoryPanning)) return "Faster Inventory Panning";
         return id;
     };
     std::string out;
