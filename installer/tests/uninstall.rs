@@ -21,6 +21,7 @@ fn installed(temp: &Temp, game: &Path) -> Env {
     let mut ui = Script::silent();
     assert_eq!(app::run(&args(Action::Install, game), &env, &mut ui), 0, "{}", ui.said);
     write(&game.join("sotf-complete\\logs\\sotf-complete.log"), "a log line");
+    write(&game.join("sotf-complete\\sotf-complete.log"), "a log line");
     env
 }
 
@@ -53,7 +54,7 @@ fn settings_and_logs_stay_unless_the_user_says_otherwise() {
         fs::write(game.join(setup::INI), "[general]\r\nquality=high\r\n").unwrap();
         let (code, _) = uninstall(&env, &game, keys);
         assert_eq!(code, 0);
-        assert_eq!(names(&game.join("sotf-complete")), ["logs\\sotf-complete.log", "sotf-complete.ini"]);
+        assert_eq!(names(&game.join("sotf-complete")), ["logs\\sotf-complete.log", "sotf-complete.ini", "sotf-complete.log"]);
         assert!(!game.join("hid.dll").exists());
     }
 }

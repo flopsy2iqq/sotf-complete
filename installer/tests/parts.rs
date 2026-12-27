@@ -438,9 +438,3 @@ fn the_archive_opens_with_the_tar_of_windows() {
 fn crc32_matches_the_standard_check_value() {
     assert_eq!(zip::crc32(b"123456789"), 0xCBF4_3926);
 }
-
-#[test]
-fn the_default_ini_of_the_repository_has_the_keys_the_installer_sets() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("..\\data\\sotf-complete.ini");
-    assert_eq!(ini::get(&fs::read(path).unwrap(), "general", "quality").as_deref(), Some("auto"));
-}

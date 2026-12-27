@@ -61,7 +61,7 @@ pub fn collect(game: &Path, folders: &[PathBuf]) -> io::Result<Collected> {
 
 /// The mod's text logs. Crash dumps are left where they are: they hold a copy of
 /// the game's memory, which nobody can clean of names.
-fn log_files(game: &Path) -> Vec<String> {
+pub fn log_files(game: &Path) -> Vec<String> {
     let mut out: Vec<String> = [MOD, LOG_DIR]
         .into_iter()
         .flat_map(|folder| files(&game.join(folder)).into_iter().map(move |name| format!("{folder}\\{name}")))

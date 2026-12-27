@@ -1,11 +1,12 @@
 //! Removes what the manifest names, as long as it is still what was installed.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::Path;
 
 use crate::manifest::{Entry, Manifest};
-use crate::{win32, HID, INI, LOG_DIR, MANIFEST, MOD, SETUP};
+use crate::{logs, win32, HID, INI, LOG_DIR, MANIFEST, MOD, SETUP};
 
 #[derive(Debug, Default)]
 pub struct Report {
@@ -23,7 +24,7 @@ pub struct Report {
 
 /// Whether there are settings or logs worth asking about.
 pub fn has_settings(game: &Path) -> bool {
-    game.join(INI).is_file() || game.join(LOG_DIR).is_dir()
+    game.join(INI).is_file() || game.join(LOG_DIR).is_dir() || !logs::log_files(game).is_empty()
 }
 
 /// The error means that hid.dll could not be removed; nothing was changed then.
@@ -49,8 +50,11 @@ pub fn uninstall(game: &Path, manifest: &Manifest, keep_settings: bool, exe: &Pa
         }
     }
     if !keep_settings {
-        let logs = fs::read_dir(game.join(LOG_DIR)).into_iter().flatten().flatten().map(|e| format!("{LOG_DIR}\\{}", e.file_name().to_string_lossy()));
-        for path in [INI.to_string()].into_iter().chain(logs) {
+        // The logs, and whatever else the mod wrote into its log folder.
+        let mut paths: BTreeSet<String> = logs::log_files(game).into_iter().collect();
+        paths.extend(fs::read_dir(game.join(LOG_DIR)).into_iter().flatten().flatten().map(|e| format!("{LOG_DIR}\\{}", e.file_name().to_string_lossy())));
+        paths.insert(INI.into());
+        for path in paths {
             match fs::remove_file(game.join(&path)) {
                 Err(e) if e.kind() != io::ErrorKind::NotFound => report.stuck.push((path, e)),
                 _ => {}
