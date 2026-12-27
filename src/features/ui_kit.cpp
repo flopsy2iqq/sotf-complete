@@ -271,15 +271,29 @@ void SetInteractable(Obj* selectable, bool on) {
 
 // ---- Pictures
 
-Obj* AddCutout(Obj* parentTransform, const char* name, Obj* texture, Rect uv, Color tint) {
-    if (!unity::Alive(parentTransform) || !unity::Alive(texture)) return nullptr;
+namespace {
+// A GameObject with this component, in the parent's layer.
+Obj* AddObject(Obj* parentTransform, const char* name, const ClassRef& component, Obj** made) {
     Obj* go = Api().NewObject(GameObject.Get());
     ManagedRef keep;
     keep.Set(go);
     NewGameObject(go, Api().NewString(name));
     unity::SetLayer(go, unity::Layer(parentTransform));
-    Obj* image = unity::AddComponent(go, RawImage);  // brings a RectTransform and a CanvasRenderer
+    *made = unity::AddComponent(go, component);
     unity::SetParent(unity::TransformOf(go), parentTransform, false);
+    return go;
+}
+}  // namespace
+
+Obj* AddGroup(Obj* parentTransform, const char* name) {
+    Obj* rect = nullptr;  // takes the place of the plain Transform
+    return unity::Alive(parentTransform) ? AddObject(parentTransform, name, RectTransform, &rect) : nullptr;
+}
+
+Obj* AddCutout(Obj* parentTransform, const char* name, Obj* texture, Rect uv, Color tint) {
+    if (!unity::Alive(parentTransform) || !unity::Alive(texture)) return nullptr;
+    Obj* image = nullptr;  // brings a RectTransform and a CanvasRenderer
+    Obj* go = AddObject(parentTransform, name, RawImage, &image);
     PutTexture(image, texture);
     PutUvRect(image, uv);
     SetGraphicColor(image, tint);

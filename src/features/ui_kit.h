@@ -77,6 +77,8 @@ float SliderValue(Obj* slider);  // reads a field: for every frame
 bool SetClickArgument(Obj* button, Obj* argument);
 void SetInteractable(Obj* selectable, bool on);
 
+// An empty rectangle to hang things on.
+Obj* AddGroup(Obj* parentTransform, const char* name);
 // A picture without a texture of its own: a piece of another one's.
 Obj* AddCutout(Obj* parentTransform, const char* name, Obj* texture, Rect uv, Color tint);
 Obj* ImageSprite(Obj* image);  // nullptr when the image shows none
