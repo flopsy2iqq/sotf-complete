@@ -58,10 +58,11 @@ float Elevation(Obj* light);  // of one light
 class GameLook {
 public:
     void Update(double now);  // reads the weights; now and then before questions, not every frame
-    // Counts volumes below this priority. T is float or Vec4; none is the
-    // answer when no volume sets the parameter.
-    template <class T>
-    T Below(float priority, const ClassRef& component, const Field<Obj*, false>& parameter, T none) const {
+    // Counts volumes below this priority. T is float, Vec4 or int32_t (which
+    // HDRP does not mix); none is the answer when no volume sets the parameter.
+    // parameter is a field of the component, or anything with such a Get.
+    template <class T, class P>
+    T Below(float priority, const ClassRef& component, const P& parameter, T none) const {
         for (const Layer& l : layers_) {
             if (l.weight <= 0 || l.priority >= priority) continue;
             Obj* c = ActiveComponent(l.volume.Get(), component);
@@ -78,6 +79,7 @@ private:
         float priority = 0, weight = 0;
     };
     static float Mix(float a, float b, float t) { return Lerp(a, b, t); }
+    static int32_t Mix(int32_t, int32_t b, float) { return b; }  // asked only when t > 0
     static Vec4 Mix(Vec4 a, Vec4 b, float t) {
         return {Lerp(a.x, b.x, t), Lerp(a.y, b.y, t), Lerp(a.z, b.z, t), Lerp(a.w, b.w, t)};
     }
