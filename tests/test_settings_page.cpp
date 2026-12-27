@@ -1,4 +1,5 @@
 // The settings page, on a small copy of the game's options menu.
+#include "compat.h"
 #include "ini.h"
 #include "probe_feature.h"
 #include "runner.h"
@@ -181,6 +182,12 @@ struct Options {
         Pick("section", static_cast<int>(at - names.begin()));
         game.Ticks(30);
     }
+    // The mouse on a row; without one it leaves them all.
+    std::string HelpOf(Node* row) {
+        game.Field<Obj*>(Gui(), "_currentTooltipPotentialMatches") = row ? ui.List({row->go}) : ui.List({});
+        game.Ticks(1, 0.3f);
+        return HelpText();
+    }
     std::string HelpText() { return ui.TextOf(ui.Below(HelpNode(), "TMPro.TMP_Text")); }
     Node* HelpNode() {
         Node* found = nullptr;
@@ -197,6 +204,11 @@ struct Options {
 };
 
 std::string SectionOf(const Feature& f) { return f.Section(); }
+
+// A check that shows the text it is about.
+void CheckText(bool ok, const std::string& text) {
+    if (!ok) Fail(__FILE__, __LINE__, text);
+}
 
 }  // namespace
 
@@ -360,6 +372,79 @@ TEST(SettingsPage_SaysWhatAFeatureDoes) {
     g_probe.Clear();
 }
 
+// Every row of every section, as the player reads it.
+TEST(SettingsPage_ItsTextsAreCleanInBothLanguages) {
+    Options o;
+    for (Feature* f : Feature::All()) settings::SetMode(*f, Mode::kAuto);  // what is off hides its options
+    for (const char* language : {"en", "ru"}) {
+        settings::Get().language.Set(language);
+        const bool russian = std::string(language) == "ru";
+        o.OpenPage();
+        const size_t sections = o.ui.choices[o.Box("section")].size();
+        for (size_t s = 0; s < sections; ++s) {
+            o.Pick("section", static_cast<int>(s));
+            o.game.Ticks(80);
+            for (const std::string& name : o.Rows(1)) {
+                Node* row = o.Row(name);
+                const std::string help = o.HelpOf(row);
+                CheckText(help.find("..") == help.npos, name + ": " + help);
+                if (!russian || name.starts_with("test_")) continue;
+                for (const char* word : {"Auto", "auto", " or ", " and "})
+                    CheckText(help.find(word) == help.npos, name + ": " + help);
+                // The names of the choices have to be words of the page's language.
+                const std::string file = o.ui.Below(row, "TMPro.TMP_Dropdown") ? o.ui.choices[o.Box(name)].at(0) : "";
+                if (file.empty() || file.find(".txt") != file.npos) continue;  // a slider, or the name of a file
+                for (const std::string& choice : o.ui.choices[o.Box(name)])
+                    CheckText(std::none_of(choice.begin(), choice.end(), [](char c) { return c >= 'a' && c <= 'z'; }),
+                              name + ": " + choice);
+            }
+        }
+    }
+}
+
+TEST(SettingsPage_NamesTheModsAFeatureIsLeftToInTheReadersLanguage) {
+    Options o(true);
+    o.game.frame.paused = true;
+    o.ui.SetActive(o.panel, true);  // the player has opened the options
+    compat::SetModsForTest({"RealFog.dll"});
+    settings::SetMode(*Feature::Find("ground_fog"), Mode::kAuto);
+    settings::Get().language.Set("ru");
+    runner::SettingsChanged();
+    o.OpenPage();
+    const std::string section = Feature::Find("ground_fog")->Section();
+    for (size_t s = 0; s < o.ui.choices[o.Box("section")].size() && !o.Row("ground_fog"); ++s) {
+        o.Pick("section", static_cast<int>(s));
+        o.game.Ticks(80);
+    }
+    REQUIRE(o.Row("ground_fog") != nullptr);
+    const std::string help = o.HelpOf(o.Row("ground_fog"));
+    CheckText(help.find("RealFog") != help.npos && help.find("RealWeather") != help.npos, help);
+    CheckText(help.find(" or ") == help.npos, help);
+    compat::SetModsForTest({});
+}
+
+TEST(SettingsPage_SaysWhenTheSettingsCannotBeSaved) {
+    TempDir dir(L"page_protected");
+    const std::wstring path = dir.Write(L"a.ini", "[general]\r\nenabled=on\r\n").wstring();
+    Options o;
+    settings::Open(path);
+    settings::Get().language.Set("en");
+    o.OpenPage();
+    const auto heading = [&] { return o.ui.TextOf(o.ui.Below(o.Block(0), "TMPro.TMP_Text")); };
+    CHECK(heading().find("cannot be saved") == std::string::npos);
+    REQUIRE(CreateDirectoryW((path + L".new").c_str(), nullptr));  // as if the folder were protected
+    o.Pick("quality", 1);
+    settings::Flush();
+    o.game.Ticks(1, 0.3f);
+    CheckText(heading().find("settings cannot be saved: the game folder is write-protected") != std::string::npos, heading());
+    CHECK_EQ(static_cast<int>(settings::Get().quality), 1);
+    RemoveDirectoryW((path + L".new").c_str());
+    o.Pick("quality", 2);
+    settings::Flush();
+    o.game.Ticks(1, 0.3f);
+    CHECK(heading().find("cannot be saved") == std::string::npos);
+}
+
 TEST(SettingsPage_TheWholeModOffLeavesThePageToTurnItOn) {
     Options o;
     o.OpenPage();
@@ -380,6 +465,7 @@ TEST(SettingsPage_InTheWorldItComesWithThePauseMenu) {
     o.game.Ticks(2);
     REQUIRE(o.Page() != nullptr);
     CHECK_EQ(o.ListOf().size(), 4u);
+    o.game.Ticks(80);  // a few rows per frame, of the section that was chosen last
     // Closing and opening again changes nothing.
     o.game.frame.paused = false;
     o.game.Ticks(5);
