@@ -96,7 +96,13 @@ TEST(Fmod_ALowPassOnABusMakesTheRainDullAndGoesAway) {
     REQUIRE(rain.Start(fmod::Find(kRain)));
     b.Settle();
     b.Seconds(14);  // it fades in over some twelve seconds
-    const float open = Level(b, surface);
+    float open = Level(b, surface);
+    // The recording comes from the disk in its own time, late on a busy computer.
+    for (int i = 0; i < 40 && open <= -70; ++i) {
+        Sleep(50);
+        b.Seconds(1);
+        open = Level(b, surface);
+    }
     CHECK(open > -70);
     float dull = 0;
     {

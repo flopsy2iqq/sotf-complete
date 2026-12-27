@@ -9,6 +9,8 @@
 //   field CLASS FIELD VALUE|?|off  a number of the nearest object of a class, held at that
 //   resolution W H, resolution off what the game draws, for films larger than the screen; off gives the old one back
 //   places                         the game's own list of places, with positions; seconds of the held keys
+#include <windows.h>
+
 #include <cstring>
 #include <deque>
 #include <vector>
@@ -50,7 +52,7 @@ SC_METHOD(ScreenHeight, Screen, "static System.Int32 get_height()", int32_t());
 SC_METHOD(ScreenMode, Screen, "static UnityEngine.FullScreenMode get_fullScreenMode()", int32_t());
 SC_METHOD(SetResolution, Screen, "static System.Void SetResolution(System.Int32, System.Int32, UnityEngine.FullScreenMode)",
           void(int32_t, int32_t, int32_t));
-SC_ENUM(kBorderless, "UnityEngine.FullScreenMode.FullScreenWindow", 1);
+SC_ENUM(kWindowed, "UnityEngine.FullScreenMode.Windowed", 3);
 
 struct Held {
     std::string name;
@@ -77,7 +79,8 @@ struct Lab {
     std::deque<BindTable> tables;
     std::deque<ClassRef> classes;
     hdrp::OwnVolume volume;
-    int32_t width = 0, height = 0, mode = 0;  // the game's own, while another one is set
+    int32_t width = 0, height = 0, mode = 0;
+    LONG_PTR style = 0;  // the game's own, while another one is set
 };
 Lab& L() {
     static Lab lab;
@@ -252,9 +255,27 @@ bool Places(const Args&, const Frame&, const Step&) {
     return true;
 }
 
+HWND GameWindow() {
+    HWND found = nullptr;
+    EnumWindows(
+        [](HWND window, LPARAM to) -> BOOL {
+            DWORD process = 0;
+            wchar_t name[32]{};
+            GetWindowThreadProcessId(window, &process);
+            GetClassNameW(window, name, 32);
+            if (process != GetCurrentProcessId() || std::wcscmp(name, L"UnityWndClass")) return TRUE;
+            *reinterpret_cast<HWND*>(to) = window;
+            return FALSE;
+        },
+        reinterpret_cast<LPARAM>(&found));
+    return found;
+}
 void OldResolution() {
-    if (L().width) SetResolution(L().width, L().height, L().mode);
+    if (!L().width) return;
+    if (HWND window = GameWindow(); window && L().style) SetWindowLongPtrW(window, GWL_STYLE, L().style);
+    SetResolution(L().width, L().height, L().mode);
     L().width = 0;
+    L().style = 0;
 }
 // The game saves the resolution when it closes, so a script has to end with "off".
 bool Resolution(const Args& a, const Frame&, const Step& s) {
@@ -272,8 +293,18 @@ bool Resolution(const Args& a, const Frame&, const Step& s) {
             L().mode = ScreenMode();
             LOGI("autopilot:   it was %d x %d, mode %d", L().width, L().height, L().mode);
         }
-        SetResolution(w, h, kBorderless);
+        SetResolution(w, h, kWindowed);
+        s.retryAt = 1;
         return false;
+    }
+    // Windows keeps a window with a frame within the screen. One without may be larger.
+    if (ScreenWidth() != w && s.elapsed > s.retryAt) {
+        s.retryAt = s.elapsed + 2;
+        HWND window = GameWindow();
+        if (!window) Fail("the game's window was not found");
+        if (!L().style) L().style = GetWindowLongPtrW(window, GWL_STYLE);
+        SetWindowLongPtrW(window, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+        SetWindowPos(window, nullptr, 0, 0, w, h, SWP_NOZORDER | SWP_FRAMECHANGED);
     }
     s.note = "it stays at " + std::to_string(ScreenWidth()) + " x " + std::to_string(ScreenHeight());
     return ScreenWidth() == w && ScreenHeight() == h;
