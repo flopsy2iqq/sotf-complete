@@ -63,7 +63,7 @@ function Assert-Tool($Result, [int]$Code, [string]$Says, [string]$Name) {
 }
 
 # A DLL of nothing but an export list, forwarded to $From, and a version resource.
-function New-FakeDll([string]$Path, [string[]]$Exports, [string]$Version = '0.1.0', [string]$From = 'KERNEL32.Sleep') {
+function New-FakeDll([string]$Path, [string[]]$Exports, [string]$Version = "$ours", [string]$From = 'KERNEL32.Sleep') {
     $dir = Split-Path -Parent $Path
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     Write-Text "$dir\fake.def" ("LIBRARY hid`nEXPORTS`n" + (($Exports | ForEach-Object { "  $_=$From" }) -join "`n") + "`n")
@@ -86,6 +86,10 @@ try {
     $rc = Get-ChildItem (Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin\10.*\x64\rc.exe') | Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName
     . (Join-Path $PSScriptRoot 'hid-exports.ps1')
 
+    # The packages of this test have the version of the setup program that was built.
+    $info = (Get-Item -LiteralPath $Setup).VersionInfo
+    $ours = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart)"
+
     Write-Host 'check-imports.ps1'
     $good = Join-Path $WorkRoot 'good\hid.dll'
     New-FakeDll $good $HidExports
@@ -94,15 +98,15 @@ try {
 
     Write-Host 'make-package.ps1'
     $out = Join-Path $WorkRoot 'out'
-    $package = @('-Dll', $good, '-Setup', $Setup, '-OutDir', $out, '-Version', '0.1.0')
-    Assert-Tool (Invoke-Tool 'make-package.ps1' $package) 0 'sotf-complete-0.1.0.zip' 'the package is built'
-    $zip = Join-Path $out 'sotf-complete-0.1.0.zip'
+    $package = @('-Dll', $good, '-Setup', $Setup, '-OutDir', $out, '-Version', "$ours")
+    Assert-Tool (Invoke-Tool 'make-package.ps1' $package) 0 "sotf-complete-$ours.zip" 'the package is built'
+    $zip = Join-Path $out "sotf-complete-$ours.zip"
     $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
-    Check ([IO.File]::ReadAllText("$zip.sha256") -ceq "$sha  sotf-complete-0.1.0.zip`n") 'the checksum beside the zip is right'
+    Check ([IO.File]::ReadAllText("$zip.sha256") -ceq "$sha  sotf-complete-$ours.zip`n") 'the checksum beside the zip is right'
     $other = Join-Path $WorkRoot 'other\hid.dll'
-    New-FakeDll $other $HidExports -Version '0.9.0'
-    Assert-Tool (Invoke-Tool 'make-package.ps1' (@('-Dll', $other) + $package[2..7])) 1 '0.9.0' 'a hid.dll of another version is refused'
-    Assert-Tool (Invoke-Tool 'make-package.ps1' ($package[0..5] + @('-Version', '0.2.0'))) 1 '0.2.0' 'a setup program of another version is refused'
+    New-FakeDll $other $HidExports -Version '9.9.8'
+    Assert-Tool (Invoke-Tool 'make-package.ps1' (@('-Dll', $other) + $package[2..7])) 1 '9.9.8' 'a hid.dll of another version is refused'
+    Assert-Tool (Invoke-Tool 'make-package.ps1' ($package[0..5] + @('-Version', '9.9.9'))) 1 '9.9.9' 'a setup program of another version is refused'
     $short = Join-Path $WorkRoot 'short\hid.dll'
     New-FakeDll $short @($HidExports | Where-Object { $_ -ne 'HidP_GetCaps' })
     Assert-Tool (Invoke-Tool 'make-package.ps1' (@('-Dll', $short) + $package[2..7])) 1 'HidP_GetCaps' 'a hid.dll with a function missing is refused'
@@ -118,7 +122,7 @@ try {
     [void](Invoke-Tool 'make-package.ps1' $package)
     Push-Location -LiteralPath $user
     try { & "$env:SystemRoot\System32\tar.exe" -xf $zip } finally { Pop-Location }
-    $top = Join-Path $user 'sotf-complete-0.1.0'
+    $top = Join-Path $user "sotf-complete-$ours"
     $names = @(Get-ChildItem -LiteralPath $top -Recurse -File | ForEach-Object { $_.FullName.Substring($top.Length + 1) })
     foreach ($name in 'sotf-complete-setup.exe', 'SHA256SUMS.txt', 'files\hid.dll', 'files\sotf-complete\sotf-complete.ini', 'docs\INSTALL.md', 'docs\INSTALL.ru.md', 'docs\LICENSE') {
         Check ($names -contains $name) "the zip holds $name"
@@ -145,25 +149,25 @@ try {
 
     Write-Host 'release-notes.ps1'
     $log = Join-Path $WorkRoot 'CHANGELOG.md'
-    Write-Text $log "# Changelog`n`n## [0.2.0] - unreleased`n`n- later`n`n## [0.1.0] - 2027-01-02`n`n- first thing`n`n## [0.0.9] - 2026-12-01`n"
+    Write-Text $log "# Changelog`n`n## [9.9.9] - unreleased`n`n- later`n`n## [$ours] - 2027-01-02`n`n- first thing`n`n## [0.0.9] - 2026-12-01`n"
     $notes = Join-Path $WorkRoot 'notes.md'
     $common = @('-Changelog', $log, '-OutFile', $notes, '-Zip', $zip)
     # The zip was built again above, with new times in it.
     $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
-    Assert-Tool (Invoke-Tool 'release-notes.ps1' ($common + @('-Version', '0.1.0', '-Tag', 'v0.1.0'))) 0 'notes.md' 'the notes are written'
+    Assert-Tool (Invoke-Tool 'release-notes.ps1' ($common + @('-Version', "$ours", '-Tag', "v$ours"))) 0 'notes.md' 'the notes are written'
     $text = if (Test-Path -LiteralPath $notes) { [IO.File]::ReadAllText($notes) } else { '' }
     Check ($text.Contains('- first thing') -and -not $text.Contains('later') -and $text.Contains($sha) -and $text.Contains('gh attestation verify')) 'they hold the section, the checksum and the check'
     Check (-not $text.Contains('Linux')) 'and nothing about Linux without its package'
-    $tar = Join-Path $WorkRoot 'sotf-complete-0.1.0-linux.tar.gz'
+    $tar = Join-Path $WorkRoot "sotf-complete-$ours-linux.tar.gz"
     Write-Text $tar 'the package for Linux'
     $tarSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $tar).Hash.ToLowerInvariant()
-    Assert-Tool (Invoke-Tool 'release-notes.ps1' ($common + @('-Version', '0.1.0', '-Tag', 'v0.1.0', '-Linux', $tar))) 0 'notes.md' 'the notes are written with the package for Linux'
+    Assert-Tool (Invoke-Tool 'release-notes.ps1' ($common + @('-Version', "$ours", '-Tag', "v$ours", '-Linux', $tar))) 0 'notes.md' 'the notes are written with the package for Linux'
     $text = [IO.File]::ReadAllText($notes)
-    Check ($text.Contains("| ``$sha`` |`n| ``sotf-complete-0.1.0-linux.tar.gz`` | ``$tarSha`` |`n") -and $text.Contains('INSTALL.md#linux')) 'they hold both checksums and the way to the Linux guide'
-    Assert-Tool (Invoke-Tool 'release-notes.ps1' ($common + @('-Version', '0.1.0', '-Tag', 'v0.1.0', '-Linux', $zip))) 1 'linux.tar.gz' 'another file is not taken for the package for Linux'
-    Assert-Tool (Invoke-Tool 'release-notes.ps1' ($common + @('-Version', '0.1.0', '-Tag', 'v0.1.1'))) 1 'v0.1.1' 'a tag of another version is refused'
-    Assert-Tool (Invoke-Tool 'release-notes.ps1' ($common + @('-Version', '0.2.0', '-Tag', 'v0.2.0'))) 1 'unreleased' 'a section without a date is not released'
-    Assert-Tool (Invoke-Tool 'release-notes.ps1' @('-Changelog', $log, '-Version', '0.2.0')) 0 'later' 'without a zip the section is only checked'
+    Check ($text.Contains("| ``$sha`` |`n| ``sotf-complete-$ours-linux.tar.gz`` | ``$tarSha`` |`n") -and $text.Contains('INSTALL.md#linux')) 'they hold both checksums and the way to the Linux guide'
+    Assert-Tool (Invoke-Tool 'release-notes.ps1' ($common + @('-Version', "$ours", '-Tag', "v$ours", '-Linux', $zip))) 1 'linux.tar.gz' 'another file is not taken for the package for Linux'
+    Assert-Tool (Invoke-Tool 'release-notes.ps1' ($common + @('-Version', "$ours", '-Tag', 'v9.9.7'))) 1 'v9.9.7' 'a tag of another version is refused'
+    Assert-Tool (Invoke-Tool 'release-notes.ps1' ($common + @('-Version', '9.9.9', '-Tag', 'v9.9.9'))) 1 'unreleased' 'a section without a date is not released'
+    Assert-Tool (Invoke-Tool 'release-notes.ps1' @('-Changelog', $log, '-Version', '9.9.9')) 0 'later' 'without a zip the section is only checked'
     Assert-Tool (Invoke-Tool 'release-notes.ps1' @('-Changelog', $log, '-Version', '0.0.9')) 1 'empty' 'an empty section is refused'
     Assert-Tool (Invoke-Tool 'release-notes.ps1' @('-Changelog', $log, '-Version', '3.0.0')) 1 'no section' 'a missing section is refused'
 } catch {
