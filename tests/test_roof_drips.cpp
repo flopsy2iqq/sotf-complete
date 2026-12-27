@@ -34,6 +34,16 @@ TEST(RoofDrips_FromTheLowEdgeOnly) {
     }
 }
 
+TEST(RoofDrips_NotThroughAGapIntoTheRoom) {
+    Hut w;
+    w.roofs.clear();
+    w.roofs.push_back({-3, 0, -3, 3, 4, 0.3f});  // the same roof, half a metre of it missing
+    w.roofs.push_back({0.5f, 3, -3, 3, 2.95f, 0.3f});
+    w.game.Ticks(60 * 30, 1.0f / 60);
+    CHECK(!w.Drops().empty());
+    for (const Emitted& e : w.Drops()) CHECK(e.position.x > 2.8f);
+}
+
 TEST(RoofDrips_EveryDropEndsInASplash) {
     Hut w;
     w.game.Ticks(60 * 20, 1.0f / 60);

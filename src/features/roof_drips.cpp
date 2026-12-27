@@ -19,6 +19,7 @@ constexpr float kCeiling = 9;       // how far up a roof is looked for
 constexpr float kStep = 0.5f;       // of the way outwards
 constexpr int kSteps = 9;
 constexpr int kHalvings = 5;        // half a metre becomes 1.6 cm
+constexpr float kGaps[] = {0.4f, 0.9f};  // covered again this far on: a hole in the roof, not its edge
 constexpr float kApart = 0.22f;     // metres between two dripping points
 constexpr float kLeastFall = 0.7f;
 constexpr float kGravity = 9.81f;
@@ -90,10 +91,11 @@ private:
         Vec3 at{};
         double when = 0;
     };
-    enum class Stage { kStart, kOutwards, kHalve, kCheck };
+    enum class Stage { kStart, kOutwards, kHalve, kCheck, kBeyond };
     struct SearchState {
         Stage stage = Stage::kStart;
         Vec3 inside{}, outside{}, outwards{};
+        Vec3 runs{};     // where the water goes
         float roof = 0;  // height of its underside over `inside`
         int count = 0;
     };
@@ -183,7 +185,7 @@ private:
         return true;
     }
 
-    // One step of looking for an edge: one ray, at the end two to four.
+    // One step of looking for an edge: one ray, at the end two or three.
     void Search(const Frame& frame) {
         SearchState& s = search_;
         float roof = 0;
@@ -229,27 +231,41 @@ private:
                 return;
             }
             case Stage::kCheck:
+                s.stage = RunsOff(s) ? Stage::kBeyond : Stage::kStart;
+                return;
+            case Stage::kBeyond:
                 s.stage = Stage::kStart;
-                Check(s, frame);
+                Add(s, frame);
                 return;
         }
     }
 
-    void Check(const SearchState& s, const Frame& frame) {
-        Edge edge;
-        edge.point = {s.inside.x, s.roof - 0.01f, s.inside.z};
-        edge.outwards = s.outwards;
+    static Vec3 PointOf(const SearchState& s) { return {s.inside.x, s.roof - 0.01f, s.inside.z}; }
+
+    // Is the edge new, and does the water on the roof run over it?
+    bool RunsOff(SearchState& s) const {
+        const Vec3 point = PointOf(s);
         for (const Edge& known : edges_)
-            if (SqrDistance(known.point, edge.point) < kApart * kApart) return;
-        // The top of the roof: does water run this way?
-        const Vec3 top = edge.point - s.outwards * 0.05f + Vec3{0, 2.5f, 0};
+            if (SqrDistance(known.point, point) < kApart * kApart) return false;
         RaycastHit hit{};
-        if (!unity::Raycast(top, {0, -1, 0}, 2.6f, mask_, &hit)) return;
+        if (!unity::Raycast(point - s.outwards * 0.05f + Vec3{0, 2.5f, 0}, {0, -1, 0}, 2.6f, mask_, &hit)) return false;
         const Vec3 downhill{hit.normal.x, 0, hit.normal.z};
         const float slope = Length(downhill);
+        s.runs = slope > 0.12f ? downhill * (1 / slope) : s.outwards;
         float roof = 0;
-        if (slope > 0.12f && Covered(s.inside + downhill * (0.15f / slope), &roof)) return;  // it runs on
+        return slope <= 0.12f || !Covered(s.inside + s.runs * 0.07f, &roof);
+    }
+
+    void Add(const SearchState& s, const Frame& frame) {
+        // Through a hole it would drip into the room.
+        float roof = 0;
+        for (float on : kGaps)
+            if (Covered(s.inside + s.runs * on, &roof)) return;
+        Edge edge;
+        edge.point = PointOf(s);
+        edge.outwards = s.outwards;
         // And what it falls on.
+        RaycastHit hit{};
         if (!unity::Raycast(edge.point - Vec3{0, 0.03f, 0}, {0, -1, 0}, 20, mask_, &hit)) return;
         edge.fall = edge.point.y - hit.point.y;
         if (edge.fall < kLeastFall) return;
