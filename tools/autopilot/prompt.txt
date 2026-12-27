@@ -17,30 +17,30 @@ hud on
 clearing
 
 # Four sticks around the player, each a little further away.
-look 0 -72
+look 0 -64
 try within 1 expect usable nothing
 console spawnitem 392
 wait 1
-look 90 -64
+look 90 -60
 console spawnitem 392
 wait 1
-look 180 -57
+look 180 -55
 console spawnitem 392
 wait 1
-look 270 -51
+look 270 -50
 console spawnitem 392
 wait 3
 
 mark before the free camera
-look 0 -72
+look 0 -64
 try within 2 expect usable stick
 screenshot prompt_near_before
-look 90 -64
+look 90 -60
 try within 2 expect usable stick
-look 180 -57
+look 180 -55
 try within 2 expect usable stick
 screenshot prompt_far_before
-look 270 -51
+look 270 -50
 try within 2 expect usable stick
 
 cam here 60
@@ -53,15 +53,15 @@ cam off
 wait 1
 
 mark after the free camera
-look 0 -72
+look 0 -64
 try within 2 expect usable stick
 screenshot prompt_near_after
-look 90 -64
+look 90 -60
 try within 2 expect usable stick
-look 180 -57
+look 180 -55
 try within 2 expect usable stick
 screenshot prompt_far_after
-look 270 -51
+look 270 -50
 try within 2 expect usable stick
 
 mark after the whole mod was off and on
@@ -69,15 +69,15 @@ mod off
 wait 1
 mod on
 wait 1
-look 90 -64
+look 90 -60
 try within 2 expect usable stick
 
 mark after sticks were taken
-look 0 -72
+look 0 -64
 key e 0.15
 wait 3
 console spawnitem 392
 wait 2
-look 0 -72
+look 0 -64
 try within 2 expect usable stick
 mark the end
