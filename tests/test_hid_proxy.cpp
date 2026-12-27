@@ -58,9 +58,10 @@ TEST(HidProxy_ExportsEveryNameOfTheSystemCopy) {
             CHECK(false);
         }
     }
-    // Nothing invented: only the two functions of Windows 11 may be missing in the system copy.
+    // Nothing invented: only the functions of Windows 11 may be missing in the system copy.
+    const std::set<std::string> kWindows11 = {"HidP_GetButtonArray", "HidP_SetButtonArray", "HidP_GetVersionInternal"};
     for (const std::string& name : ours) {
-        if (!system.count(name) && name != "HidP_GetButtonArray" && name != "HidP_SetButtonArray") {
+        if (!system.count(name) && !kWindows11.count(name)) {
             std::printf("  the system copy has no %s\n", name.c_str());
             CHECK(false);
         }
@@ -78,6 +79,17 @@ TEST(HidProxy_AFunctionTheSystemLacksSaysSo) {
     REQUIRE(ours);
     const LONG a = ours(0, 9, 0, 1, nullptr, &length, preparsed, report, 16);
     CHECK_EQ(a, system ? system(0, 9, 0, 1, nullptr, &length, preparsed, report, 16) : static_cast<LONG>(0xC0110020));
+}
+
+// What HidP_GetVersion of hidpi.h does, with the system copy and with ours.
+TEST(HidProxy_TheVersionIsTheSystemsOne) {
+    using Fn = LONG(WINAPI*)(ULONG*);
+    ULONG ours = 0, system = 1;
+    const Fn internal = Get<Fn>(System(), "HidP_GetVersionInternal");
+    if (internal) internal(&system);
+    REQUIRE(Get<Fn>(Ours(), "HidP_GetVersionInternal"));
+    CHECK_EQ(Get<Fn>(Ours(), "HidP_GetVersionInternal")(&ours), 0x00110000L);
+    CHECK_EQ(ours, system);
 }
 
 TEST(HidProxy_HidGuidIsTheSystemsOne) {

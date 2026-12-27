@@ -51,7 +51,7 @@ enum class Mode { kOff, kOn, kAuto };  // auto: on, unless a mod in `yields` is 
 
 struct FeatureInfo {
     const char* id = "";        // lower_case; the ini key and the name in the log
-    const char* section = "";   // sound, light, particles, world, interface, speed, cinema
+    const char* section = "";   // sound, light, particles, world, building, interface, speed, cinema
     Kind kind = Kind::kLocal;
     Mode mode = Mode::kAuto;    // the default
     Text title{};               // a few words, for the settings page

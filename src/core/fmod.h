@@ -118,6 +118,10 @@ enum class Band { kOff = 0, kLowPass12 = 1, kLowPass24 = 2, kLowPass48 = 3, kHig
 // for, and makes a new one when banks are loaded again. So call Update once per
 // tick: it attaches the effect as soon as that is possible, and again when it
 // has to. Parameters may be set at any time; they are remembered.
+//
+// An effect on a bus does not reach events with an object panner, which leave the
+// mix before the buses: thunder_close and wind_trees*. The volume of a bus does,
+// and so does an effect on the instance.
 class Filter {
 public:
     explicit Filter(Effect effect = Effect::kEqualizer) : effect_(effect) {}
