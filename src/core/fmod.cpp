@@ -67,6 +67,7 @@ using H = void*;
     X(FMOD_Studio_EventInstance_GetPitch, (H, float*, float*))                         \
     X(FMOD_Studio_EventInstance_SetPitch, (H, float))                                  \
     X(FMOD_Studio_EventInstance_SetPaused, (H, int))                                   \
+    X(FMOD_Studio_EventInstance_GetProperty, (H, int, float*))                         \
     X(FMOD_Studio_EventInstance_GetParameterByName, (H, const char*, float*, float*))  \
     X(FMOD_Studio_EventInstance_SetParameterByName, (H, const char*, float, int))      \
     X(FMOD_Studio_EventInstance_Get3DAttributes, (H, Attributes3D*))                   \
@@ -243,6 +244,12 @@ float Instance::Pitch() const {
 }
 bool Instance::SetPitch(float pitch) const { return handle && Ok(g_f.FMOD_Studio_EventInstance_SetPitch(handle, pitch)); }
 bool Instance::SetPaused(bool paused) const { return handle && Ok(g_f.FMOD_Studio_EventInstance_SetPaused(handle, paused)); }
+float Instance::MaxDistance() const {
+    constexpr int kMaximumDistance = 4;  // FMOD_STUDIO_EVENT_PROPERTY_MAXIMUM_DISTANCE
+    float own = -1;                      // and that stays when it has none of its own
+    if (handle && Ok(g_f.FMOD_Studio_EventInstance_GetProperty(handle, kMaximumDistance, &own)) && own >= 0) return own;
+    return Description().MaxDistance();
+}
 float Instance::Get(const char* parameter) const {
     float v = 0;
     return handle && Ok(g_f.FMOD_Studio_EventInstance_GetParameterByName(handle, parameter, &v, nullptr)) ? v : 0;

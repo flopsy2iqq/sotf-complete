@@ -63,6 +63,8 @@ struct Instance {
     float Pitch() const;
     bool SetPitch(float pitch) const;
     bool SetPaused(bool paused) const;
+    // How far it is heard: that of its event, or its own when the game gave it one.
+    float MaxDistance() const;
     float Get(const char* parameter) const;
     bool Set(const char* parameter, float value) const;
     Vec3 Position() const;

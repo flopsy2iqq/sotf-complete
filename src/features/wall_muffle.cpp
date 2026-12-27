@@ -5,7 +5,8 @@
 // between. There is no list of what plays, so the 2000 or so events that matter
 // are asked in turn, 64 per tick, and those that play every tick. Four rays go
 // to each source, one beside and one above the straight one: a tree hides one of
-// them, a wall all four. Only then does the source get an equalizer.
+// them, a wall all four. Only then does the source get an equalizer. What
+// nobody can hear, a radio 1700 m away, gets neither.
 //
 // Rain, wind, animals and water are left to indoor_muffle.
 #include <algorithm>
@@ -28,6 +29,13 @@ constexpr int kRaysPerTick = 4;
 constexpr double kRemember = 20;     // seconds an event is asked every tick after it was last heard
 constexpr float kTooNear = 1.5f;     // the player's own hands
 constexpr float kCutoffBehind = 1400;
+
+// Farther away than this nobody hears a source. The distance the banks give an
+// event is not enough: measured on 500 of them, one in seven is still heard just
+// beyond it (an axe that hits a body 20 m away at -35 dB). At twice the distance,
+// and 100 m at least, what fades is silent. A few do not fade at all, among them
+// voices of cannibals (300 m): from 600 m on they are not muffled.
+float Earshot(float reach) { return std::max(2 * reach, 100.0f); }
 
 bool Matters(const std::string& path) {
     if (path.find("BACKUP") != path.npos) return false;
@@ -88,6 +96,7 @@ public:
 private:
     struct Known {
         fmod::Event event;
+        float reach = 0;  // metres
         bool heard = false;
     };
     struct Heard {
@@ -116,7 +125,7 @@ private:
         if (sorted_ >= unsorted_.size()) return !events_.empty();
         for (size_t n = 0; n < kNamePerTick && sorted_ < unsorted_.size(); ++n, ++sorted_) {
             const fmod::Event& event = unsorted_[sorted_];
-            if (event.Is3D() && Matters(event.Path())) events_.push_back({event});
+            if (event.Is3D() && Matters(event.Path())) events_.push_back({event, event.MaxDistance()});
         }
         if (sorted_ >= unsorted_.size())
             LOGI("wall_muffle: listens to %zu of %zu events", events_.size(), unsorted_.size());
@@ -146,14 +155,18 @@ private:
                 heard_.pop_back();
                 continue;
             }
-            for (const fmod::Instance& instance : list) Meet(instance, frame.cameraPos);
+            for (const fmod::Instance& instance : list)
+                Meet(instance, events_[h.event].reach, frame.cameraPos);
             ++i;
         }
     }
 
-    void Meet(const fmod::Instance& instance, Vec3 ear) {
+    void Meet(const fmod::Instance& instance, float reach, Vec3 ear) {
         const Vec3 at = instance.Position();
         const float distance = Distance(at, ear);
+        // Out of earshot; looked at again on the next tick. A reach of 0 is not
+        // known, and the game can give a source another one than its event has.
+        if (reach > 0 && distance > Earshot(reach) && distance > Earshot(instance.MaxDistance())) return;
         auto it = std::find_if(sources_.begin(), sources_.end(),
                                [&](const Source& s) { return s.instance == instance; });
         if (it == sources_.end()) {
