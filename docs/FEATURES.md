@@ -63,14 +63,14 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 
 | Feature | What it does | In co-op | Cost | Status |
 |---|---|---|---|---|
-| `animals_shelter` | Animals look for shelter in bad weather. | host | not measured | planned |
-| `no_clip_animals` | Animals no longer run through walls. | host | not measured | planned |
-| `fair_respawn` | Nothing appears right next to you or inside your base. | host | not measured | planned |
-| `distant_camps` | Fires and smoke of villages can be seen from afar. | host | not measured | planned |
-| `companion_unstuck` | A companion who is stuck gets free again. | host | not measured | planned |
-| `warm_home` | A fire warms the closed room around it. | host | not measured | planned |
-| `hot_food` | Hot food warms you. | host | not measured | planned |
-| `season_matters` | Seasons make more of a difference. | host | not measured | planned |
+| `animals_shelter` | Fewer animals and birds come out while it rains hard; they come back when it clears up. | host | not measured | written |
+| `no_clip_animals` | The walls of a base stop deer and other animals, as they already stop enemies. | host | not measured | written |
+| `fair_respawn` | After a knockout above ground nobody wakes up next to a group of enemies: the game takes the next closest place, some 300 m on. | host | not measured | written |
+| `distant_camps` | The burning fires of villages can be seen up to 500 m away (50 in the plain game), their smoke up to 1300 m (700). | you | not measured | written |
+| `companion_unstuck` | A companion who has been stuck for 20 seconds gets onto free ground nearby as soon as no player can see it. | host | not measured | written |
+| `warm_home` | A burning fire warms the whole closed room, not only the spot next to it. | you | not measured | written |
+| `hot_food` | Cooked food and stews keep you warm for a few minutes. | you | not measured | written |
+| `season_matters` | Seasons make more of a difference. | host | not measured | dropped: the game already changes temperature, berries, spawning, rain, snow and wind with the season; anything stronger would make it harder, which this mod does not do |
 
 ## Interface
 
