@@ -1,7 +1,7 @@
 [package]
 name = "sotf-complete-setup"
 # The same as the project VERSION in ..\CMakeLists.txt; tools\make-package.ps1 checks it.
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Installer, uninstaller and log collector of sotf-complete, a mod for Sons Of The Forest"
 license = "GPL-3.0-only"

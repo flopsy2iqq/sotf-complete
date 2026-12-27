@@ -79,18 +79,18 @@ Measured on one PC with an RTX 3080 at 1920×1080, two runs of nine seconds each
 ## Requirements
 
 - **Sons Of The Forest** from Steam
-- **Windows 10 or 11**, 64-bit
+- **Windows 10 or 11**, 64-bit, or **Linux** with the game in Steam's Proton (new, and nobody has reported playing there yet)
 
 That is all: no mod loader, no runtime to install and no internet connection during the install.
 
 ## Install
 
-*These steps apply once the first release is out.*
-
 1. Close the game.
 2. Download `sotf-complete-<version>.zip` from [Releases](https://github.com/flopsy2iqq/sotf-complete/releases) and unpack it (right-click, **Extract All**).
 3. Double-click **`sotf-complete-setup.exe`** and press **Enter** to install. It finds the game through Steam, or asks for its folder.
 4. Start the game as usual.
+
+**On Linux** take `sotf-complete-<version>-linux.tar.gz` instead, unpack it and double-click **`sotf-complete-setup`**. It sets up Proton too, so there are no launch options to type. [The steps](docs/INSTALL.md#linux).
 
 Windows may warn about the program, because it is not signed. **[docs/INSTALL.md](docs/INSTALL.md)** explains the warning, shows how to check the download, and how to install by hand without the program.
 
