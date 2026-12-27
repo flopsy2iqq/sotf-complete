@@ -7,6 +7,8 @@
 #include "diag_util.h"
 #include "events.h"
 #include "guard.h"
+#include "hitches.h"
+#include "loading.h"
 #include "log.h"
 #include "module_version.h"
 #include "quality.h"
@@ -41,6 +43,7 @@ struct State {
     DWORD thread = 0;
     int strikes = 0;         // exceptions of the core, each soon after the one before
     double faultAt = -1e9;   // the last one, in RealSeconds
+    double busyMs = 0;       // what all of the mod took in the last tick
 };
 State& S() {
     static auto* s = new State();  // never destroyed: the hook may outlive the statics
@@ -81,6 +84,10 @@ void Frame_() {
     QueryPerformanceCounter(&before);
     Frame frame;
     world::Fill(&frame);
+    loading::Update(frame);
+    // Whoever looks at a loading screen sees no hitch.
+    if (loading::Now() == loading::What::kWorld) frame.unseen = true;
+    hitches::Update(frame, s.busyMs);
     if (settings::Poll(frame.now)) runner::SettingsChanged();
     if (s.wasInWorld && frame.place == Place::kMenu) {
         LOGI("left the world");
@@ -93,10 +100,13 @@ void Frame_() {
     if (frame.place != Place::kLoading) s.wasInWorld = frame.InWorld();
     frame.tier = quality::Update(frame);
     if (settings::UsePreset(frame.tier)) runner::SettingsChanged();
-    QueryPerformanceCounter(&after);
-    runner::NoteCoreCost(static_cast<double>(after.QuadPart - before.QuadPart) * 1000 /
-                         static_cast<double>(perSecond.QuadPart));
+    const auto taken = [&] {
+        QueryPerformanceCounter(&after);
+        return static_cast<double>(after.QuadPart - before.QuadPart) * 1000 / static_cast<double>(perSecond.QuadPart);
+    };
+    runner::NoteCoreCost(taken());
     runner::Tick(frame);
+    s.busyMs = taken();
 }
 
 void Tick() {

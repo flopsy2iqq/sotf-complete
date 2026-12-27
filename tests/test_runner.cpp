@@ -304,6 +304,24 @@ TEST(Runner_TheLogCountsTheSlowTicksOfAMinute) {
           std::string::npos);
 }
 
+// The list of names in the log had three presets when there were four of them,
+// and the whole mod fell over it after a minute.
+TEST(Runner_TheLogKnowsTheNameOfEveryPreset) {
+    TempDir dir(L"runner_tiers");
+    LogOpen(dir.Str() + L"\\log.txt", LogLevel::Info);
+    for (const Tier tier : {Tier::kLow, Tier::kMedium, Tier::kHigh, Tier::kUltra}) {
+        Setup s("test_probe");
+        s.game.EnterWorld();
+        s.game.frame.tier = tier;
+        Play(s, 61);
+    }
+    LogClose();
+    std::ifstream file(dir.Path() / L"log.txt");
+    const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    for (const char* name : {"low", "medium", "high", "ultra"})
+        CHECK(text.find(std::string("quality ") + name + ";") != text.npos);
+}
+
 // ---- Who is run less often, and for how long
 
 // As in the real game: the first frame of a world takes three seconds, and the

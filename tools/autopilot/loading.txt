@@ -1,0 +1,14 @@
+# How long a world loads. From the main menu; every start of the game loads one
+# world, because the second one comes from memory. Before each start, with the
+# game closed:   python tools/cold_files.py
+# Read "loading: the world took ..." in the log. Once like this, once without
+# the # in front of the two lines, and once more to see how much it varies.
+
+# feature fast_loading off
+# feature read_ahead off
+wait 40                 # as long as somebody chooses a save; read_ahead uses it
+state
+newgame normal
+wait_world
+wait 65                 # past the first "cost" line, for "hitches" and "ticks above"
+quit

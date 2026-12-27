@@ -63,5 +63,9 @@ bool WriteText(const std::wstring& path, const std::string& text, std::string* e
 // refused.
 bool WriteIniKeys(const std::wstring& path, const std::string& section, const IniKeyValues& keys,
                   std::string* error, bool* folderRefuses = nullptr);
+// The same for several sections, in one write.
+using IniSections = std::map<std::string, IniKeyValues>;
+bool WriteIniSections(const std::wstring& path, const IniSections& sections, std::string* error,
+                      bool* folderRefuses = nullptr);
 
 }  // namespace sc

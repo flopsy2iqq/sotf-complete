@@ -107,6 +107,8 @@ TEST(Foliage_BelongsToTheLowPreset) {
     PlantWorld w;
     const auto runs = [&](sc::Tier preset) {
         sc::settings::UsePreset(preset);
+        // The high presets have its opposite, which is not looked at here.
+        sc::settings::SetMode(*sc::Feature::Find("far_plants"), sc::Mode::kOff);
         sc::runner::SettingsChanged();
         w.game.Ticks(3, 0.5f);
         return StateOf(*w.feature) == sc::runner::State::kRunning;

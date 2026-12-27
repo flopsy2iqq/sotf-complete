@@ -18,7 +18,7 @@ namespace sc::speed {
 enum class PlantLevel { kGame, kLess, kLow, kMinimum };
 
 // LodSettingsTypeEnum of the game.
-constexpr int32_t kTrees = 0, kBush = 1, kSmallTree = 2, kPlant = 4, kSmallBush = 8;
+constexpr int32_t kTrees = 0, kBush = 1, kSmallTree = 2, kPlant = 4, kSmallBush = 8, kSmallRocks = 9;
 
 inline bool IsPlant(int32_t type) {
     return type == kTrees || type == kBush || type == kSmallTree || type == kPlant || type == kSmallBush;
@@ -65,6 +65,27 @@ inline GrassValues ThinGrass(const GrassValues& game, PlantLevel level) {
     for (size_t i = 0; i < v.size(); ++i)
         if (i != 3) v[i] *= part;
     return v;
+}
+
+// ---- far_plants
+
+// Trees and small trees leave a flat picture behind that is drawn to the
+// horizon, and large rocks a simple model. These leave nothing: they appear out
+// of thin air, a bush 30 m in front of the player.
+inline bool Vanishes(int32_t type) {
+    return type == kBush || type == kPlant || type == kSmallBush || type == kSmallRocks;
+}
+
+// Only the last and simplest step reaches further.
+inline float FarReach(int32_t type, int step, float game, float times) {
+    return step == 2 && Vanishes(type) ? game * times : game;
+}
+
+// Where it begins to dissolve, in metres before its end: where it did in the
+// game. So it is as solid as ever as far as it was, and all that is added is
+// a slow fade. game: 5 m before the end.
+inline float FarFade(int32_t type, float gameReach, float reach, float game) {
+    return Vanishes(type) ? game - (reach - gameReach) : game;
 }
 
 // ---- shadow_cache

@@ -10,46 +10,14 @@
 // sotf-dlssg has test builds with the same row; when one is set to something
 // else than "game" there, this feature leaves the plants to it.
 #include "feature.h"
-#include "ini.h"
 
-#include <windows.h>
-
-#include <algorithm>
-#include <array>
-#include <vector>
-
+#include "speed_plants.h"
 #include "speed_rules.h"
 
 namespace sc {
 namespace {
 
 SC_BINDINGS("foliage");
-SC_CLASS(LodManager, "Sons.Lodding", "LodManager");
-SC_FIELD(Manager, LodManager, "static Sons.Lodding.LodManager instance", Obj*);
-SC_FIELD(AllSettings, LodManager, "System.Collections.Generic.List<Sons.Lodding.LodSettings> _lodSettings", Obj*);
-SC_CLASS(LodSettings, "Sons.Lodding", "LodSettings");
-SC_FIELD(PlantType, LodSettings, "Sons.Lodding.LodSettingsTypeEnum _settingsType", int32_t);
-SC_FIELD(Ranges, LodSettings, "Sons.Lodding.LodRange _lodRanges", Obj*);
-SC_CLASS(LodRange, "Sons.Lodding", "LodRange");
-SC_FIELD(Lod00, LodRange, "Sons.Lodding.LodRangeDefinition _lod00", Obj*);
-SC_FIELD(Lod01, LodRange, "Sons.Lodding.LodRangeDefinition _lod01", Obj*);
-SC_FIELD(Lod02, LodRange, "Sons.Lodding.LodRangeDefinition _lod02", Obj*);
-SC_CLASS(Definition, "Sons.Lodding", "LodRangeDefinition");
-// The base distance, and one for each draw distance setting below Ultra.
-SC_FIELD(BaseEnd, Definition, "System.Single _baseEndRange", float);
-SC_FIELD(HighEnd, Definition, "System.Single _highQualityEndRange", float);
-SC_FIELD(MediumEnd, Definition, "System.Single _mediumQualityEndRange", float);
-SC_FIELD(LowEnd, Definition, "System.Single _lowQualityEndRange", float);
-SC_FIELD(UltraLowEnd, Definition, "System.Single _ultraLowQualityEndRange", float);
-
-SC_ENUM(kTrees, "Sons.Lodding.LodSettingsTypeEnum.Trees", 0);
-SC_ENUM(kBush, "Sons.Lodding.LodSettingsTypeEnum.Bush", 1);
-SC_ENUM(kSmallTree, "Sons.Lodding.LodSettingsTypeEnum.SmallTree", 2);
-SC_ENUM(kPlant, "Sons.Lodding.LodSettingsTypeEnum.Plant", 4);
-SC_ENUM(kSmallBush, "Sons.Lodding.LodSettingsTypeEnum.SmallBush", 8);
-static_assert(kTrees == speed::kTrees && kBush == speed::kBush && kSmallTree == speed::kSmallTree &&
-              kPlant == speed::kPlant && kSmallBush == speed::kSmallBush);
-
 SC_CLASS(GrassManager, "AdvancedTerrainGrass", "GrassManager");
 SC_METHOD(Grass, GrassManager, "static AdvancedTerrainGrass.GrassManager GetInstance()", Obj*());
 SC_METHOD(RefreshGrass, GrassManager,
@@ -92,29 +60,6 @@ bool Same(const GrassValues& a, const GrassValues& b) {
     return true;
 }
 
-std::wstring OtherModsSettings() {
-    wchar_t path[MAX_PATH] = {};
-    const DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) return {};
-    std::wstring dir(path, n);
-    dir.resize(dir.find_last_of(L'\\') + 1);
-    return dir + L"sotf-dlssg\\sotf-dlssg.ini";
-}
-
-// When the file was written last; 0 when there is none.
-uint64_t WrittenAt(const std::wstring& path) {
-    WIN32_FILE_ATTRIBUTE_DATA data{};
-    if (path.empty() || !GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data)) return 0;
-    return static_cast<uint64_t>(data.ftLastWriteTime.dwHighDateTime) << 32 | data.ftLastWriteTime.dwLowDateTime;
-}
-
-// The row of sotf-dlssg, when that build has one and it is in use.
-bool ThinsPlants(const std::wstring& path) {
-    const auto ini = IniFile::Load(path);
-    const auto level = ini ? ini->Get("bridge", "foliage") : std::nullopt;
-    return level && !level->empty() && _stricmp(level->c_str(), "game") != 0;
-}
-
 class Foliage final : public Feature {
 public:
     Foliage()
@@ -126,18 +71,20 @@ public:
                    .help = {"Trees become flat pictures closer to you, bushes and grass reach less far",
                             "Деревья ближе становятся плоскими картинками, кусты и трава видны не так далеко"},
                    .interval = 0.5f,
-                   .bindings = &sc_bindings}) {}
+                   .bindings = &sc_bindings,
+                   .needs = {speed::PlantsReady}}) {}
 
     Choice level{this, "level", 1, {"less", "low", "minimum"}, {"How many are left", "Сколько остаётся"}};
 
     void Tick(const Frame& frame) override {
-        const PlantLevel wanted = LeftToOther(frame.now) ? PlantLevel::kGame : static_cast<PlantLevel>(level + 1);
+        const PlantLevel wanted = other_.Thinned(frame.now) ? PlantLevel::kGame : static_cast<PlantLevel>(level + 1);
         // Nothing was ever changed: nothing to look after.
         if (wanted == PlantLevel::kGame) {
             if (applied_ != PlantLevel::kGame) Restore();
             return;
         }
-        const int kinds = ApplyRanges(wanted);
+        const int kinds = table_.Apply(
+            [&](int32_t type, int step, float game) { return speed::PlantRange(type, step, game, wanted); });
         const bool grass = ApplyGrass(wanted);
         if (wanted != applied_ && (kinds > 0 || grass)) {
             applied_ = wanted;
@@ -149,65 +96,10 @@ public:
 
     void Reset() override {
         Restore();
-        askOtherAt_ = 0;
-        otherWritten_ = 0;
-        other_ = false;
+        other_.Reset();
     }
 
 private:
-    // Looks every half a minute whether the settings of sotf-dlssg have
-    // changed. Reading them takes some 17 ms, so that happens only then.
-    bool LeftToOther(double now) {
-        if (!compat::SotfDlssgLoaded() || now < askOtherAt_) return other_;
-        askOtherAt_ = now + 30;
-        const std::wstring path = OtherModsSettings();
-        const uint64_t written = WrittenAt(path);
-        if (written == otherWritten_) return other_;
-        otherWritten_ = written;
-        const bool other = written != 0 && ThinsPlants(path);
-        if (other && !other_) LOGI("foliage: sotf-dlssg thins the plants already, left to it");
-        return other_ = other;
-    }
-
-    struct Step {
-        ManagedRef object;  // a LodRangeDefinition: plain C#, it lives as long as this does
-        std::array<Borrowed<float>, 5> ranges;
-    };
-
-    // How many kinds of plants are changed now.
-    int ApplyRanges(PlantLevel wanted) {
-        Obj* manager = unity::OrNull(Manager.Get());
-        if (!manager) return 0;
-        int kinds = 0;
-        for (Obj* settings : unity::ListItems(AllSettings.Get(manager))) {
-            if (!unity::Alive(settings)) continue;
-            const int32_t type = PlantType.Get(settings);
-            if (!speed::IsPlant(type)) continue;
-            Obj* ranges = Ranges.Get(settings);
-            Obj* const steps[] = {Lod00.Get(ranges), Lod01.Get(ranges), Lod02.Get(ranges)};
-            for (int i = 0; i < 3; ++i) {
-                if (!steps[i]) continue;
-                Step& step = Find(steps[i]);
-                float* const values[] = {BaseEnd.In(steps[i]), HighEnd.In(steps[i]), MediumEnd.In(steps[i]),
-                                         LowEnd.In(steps[i]), UltraLowEnd.In(steps[i])};
-                for (size_t v = 0; v < step.ranges.size(); ++v)
-                    step.ranges[v].Update(
-                        *values[v], [&](float game) { return speed::PlantRange(type, i, game, wanted); },
-                        [&](float value) { *values[v] = value; });
-            }
-            ++kinds;
-        }
-        return kinds;
-    }
-
-    Step& Find(Obj* definition) {
-        for (Step& step : steps_)
-            if (step.object.Get() == definition) return step;
-        Step& step = steps_.emplace_back();
-        step.object.Set(definition);
-        return step;
-    }
-
     bool ApplyGrass(PlantLevel wanted) {
         Obj* grass = unity::OrNull(Grass());
         if (!grass) return false;
@@ -236,14 +128,7 @@ private:
     }
 
     void Restore() {
-        for (Step& step : steps_) {
-            Obj* d = step.object.Get();
-            if (!d) continue;
-            float* const values[] = {BaseEnd.In(d), HighEnd.In(d), MediumEnd.In(d), LowEnd.In(d), UltraLowEnd.In(d)};
-            for (size_t v = 0; v < step.ranges.size(); ++v)
-                step.ranges[v].Restore(*values[v], [&](float value) { *values[v] = value; });
-        }
-        steps_.clear();
+        table_.Restore();
         Obj* grass = grassKnown_ ? unity::OrNull(Grass()) : nullptr;
         if (grass && unity::InstanceId(grass) == grassId_) {
             if (Same(ReadGrass(grass), grassWritten_) && !Same(grassBase_, grassWritten_)) WriteGrass(grass, grassBase_);
@@ -254,14 +139,12 @@ private:
         applied_ = PlantLevel::kGame;
     }
 
-    std::vector<Step> steps_;
+    speed::PlantTable table_;
+    speed::OtherModsPlants other_{"foliage"};
     GrassValues grassBase_{}, grassWritten_{};
     int32_t grassId_ = 0;
     bool grassKnown_ = false, hidden_ = false;
     PlantLevel applied_ = PlantLevel::kGame;
-    bool other_ = false;
-    double askOtherAt_ = 0;
-    uint64_t otherWritten_ = 0;
 };
 SC_FEATURE(Foliage);
 

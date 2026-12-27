@@ -57,7 +57,7 @@ TEST(StarrySky_ShowsAPictureOfSpaceAtNight) {
     CHECK_EQ(w.Weight("sotf-complete stars"), 0.0f);
 }
 
-// The world may end while the picture is being made: 25 MB each time.
+// Switched off while the picture is being made: 25 MB each time.
 TEST(StarrySky_AnUnfinishedPictureIsThrownAway) {
     SkyWorld w;
     w.game.Ticks(1);
@@ -67,9 +67,46 @@ TEST(StarrySky_AnUnfinishedPictureIsThrownAway) {
     }
     REQUIRE(!w.faces.empty() && w.faces.size() < 6);
     REQUIRE(w.game.Alive(w.picture));
-    w.game.LeaveWorld();
+    sc::settings::SetMode(w.feature, sc::Mode::kOff);
+    sc::runner::SettingsChanged();
     w.game.Ticks(1);
     CHECK(!w.game.Alive(w.picture));
+}
+
+// Handing the picture over takes 9 ms: once, and not while the player looks.
+TEST(StarrySky_IsDrawnWhileTheWorldLoadsAndKeptForTheNext) {
+    SkyWorld w;
+    w.game.LeaveWorld();
+    w.game.frame.tier = sc::Tier::kLow;
+    w.game.Ticks(5);
+    Sleep(100);
+    w.game.Ticks(5);
+    CHECK(w.faces.empty());  // not in the menu, where nobody may want a world
+    const auto loading = [&] {  // a tick on the loading screen, as the host has it
+        w.game.frame.now += 0.016;
+        ++w.game.frame.number;
+        w.game.frame.unseen = true;
+        sc::runner::Tick(w.game.frame);
+    };
+    const auto applied = [&] { return w.game.Calls("UnityEngine.Cubemap::ApplyImpl"); };
+    for (int i = 0; i < 1000 && applied() == 0; ++i) {
+        loading();
+        Sleep(10);
+    }
+    CHECK_EQ(applied(), 1);
+    for (int world = 0; world < 2; ++world) {
+        w.game.EnterWorld();
+        Obj* camera = w.game.Component(w.game.frame.camera, kHd + "HDAdditionalCameraData");
+        w.game.Field<sc::LayerMask>(camera, "volumeLayerMask") = {1};
+        w.game.frame.tier = sc::Tier::kLow;
+        w.game.frame.hour = 23;
+        w.game.Ticks(3);
+        CHECK_EQ(w.Weight("sotf-complete stars"), 1.0f);
+        w.game.LeaveWorld();
+        w.game.Ticks(3);
+        CHECK_EQ(w.Weight("sotf-complete stars"), -1.0f);
+    }
+    CHECK_EQ(applied(), 1);
 }
 
 TEST(StarrySky_StopsWhenTheGameRefusesThePicture) {

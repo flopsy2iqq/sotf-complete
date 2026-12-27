@@ -268,6 +268,10 @@ bool WriteText(const std::wstring& path, const std::string& text, std::string* e
 
 bool WriteIniKeys(const std::wstring& path, const std::string& section, const IniKeyValues& keys,
                   std::string* error, bool* folderRefuses) {
+    return WriteIniSections(path, {{section, keys}}, error, folderRefuses);
+}
+
+bool WriteIniSections(const std::wstring& path, const IniSections& sections, std::string* error, bool* folderRefuses) {
     if (folderRefuses) *folderRefuses = false;
     const auto fail = [error](std::string why) {
         if (error) *error = std::move(why);
@@ -282,7 +286,9 @@ bool WriteIniKeys(const std::wstring& path, const std::string& section, const In
     if (text && (text->find('\0') != std::string::npos || text->compare(0, 2, "\xFF\xFE") == 0 ||
                  text->compare(0, 2, "\xFE\xFF") == 0))
         return fail(Narrow(path) + " is not UTF-8 text (saved as UTF-16?); it was not changed");
-    return WriteText(path, SetIniKeys(text.value_or(""), section, keys), error, folderRefuses);
+    std::string changed = text.value_or("");
+    for (const auto& [section, keys] : sections) changed = SetIniKeys(changed, section, keys);
+    return WriteText(path, changed, error, folderRefuses);
 }
 
 }  // namespace sc

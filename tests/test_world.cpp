@@ -480,6 +480,23 @@ TEST(World_ANewWorldAsksForTheRoleAtOnce) {
     CHECK(ReadAfter(0.02).role == Role::kClient);
 }
 
+// A player left a world, and 9 seconds later the menu had a frame of 35 ms and
+// the log an exception.
+TEST(World_InTheMenuNobodyAsksTheNetwork) {
+    FakeGame game;
+    REQUIRE(world::Ready(nullptr));
+    game.EnterWorld();
+    CHECK(Pass(2).role == Role::kSingle);
+    game.LeaveWorld();
+    game.SetStatic("BoltNetwork", "isRunning", true);
+    game.On("BoltNetwork::get_IsSinglePlayer", [&](Call&) { game.Throw("NullReferenceException"); });
+    CHECK(Pass(20).role == Role::kSingle);
+    CHECK_EQ(game.Calls("BoltNetwork::get_IsSinglePlayer"), 0);
+    // The next world is a new question, and no answer is not the old one.
+    game.EnterWorld();
+    CHECK(ReadAfter(0.02).role == Role::kClient);
+}
+
 // ---- Parts that fail
 
 TEST(World_WhatFailsForLongGoesBackToItsDefaults) {

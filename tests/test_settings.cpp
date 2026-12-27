@@ -25,6 +25,12 @@ void Rewrite(const std::filesystem::path& path, const std::string& text) {
     CloseHandle(f);
 }
 
+// The file once `text` is in it.
+std::string OnceWritten(const std::filesystem::path& path, const char* text) {
+    for (int i = 0; i < 500 && ReadAll(path).find(text) == std::string::npos; ++i) Sleep(10);
+    return ReadAll(path);
+}
+
 }  // namespace
 
 TEST(Options_TakeWhatTheIniSaysAndStayInTheirRange) {
@@ -115,12 +121,45 @@ TEST(Settings_AChangeInTheGameIsWrittenAfterAMomentAndIsNotNews) {
     CHECK(settings::Poll(1));
     CHECK(ReadAll(path).find("0.4") == std::string::npos);  // a slider may still move
     settings::Poll(2);
-    const std::string text = ReadAll(path);
+    settings::Poll(2.01);  // whether the disk is done or not
+    const std::string text = OnceWritten(path, "0.4");
     CHECK(text.find("test_probe.amount=0.4 ; note") != text.npos);
     CHECK(text.find("test_probe=on") != text.npos && text.find("test_probe.style=strong") != text.npos);
     CHECK(text.find("; mine") == 0);
+    settings::Flush();  // nothing waits: only until the thread has said how it went
     CHECK(!settings::Poll(4));
+    CHECK(!settings::Poll(6));
     CHECK(g_probe.amount == 0.4f);
+    settings::ForgetForTest();
+}
+
+// The disk is slow, so the file is written while the game goes on.
+TEST(Settings_AChangeDuringAWriteIsNotLost) {
+    settings::ForgetForTest();
+    TempDir dir(L"settings_twice");
+    const auto path = dir.Write(L"a.ini", "[test]\r\n");
+    REQUIRE(settings::Open(path.wstring()));
+    settings::Poll(0);
+    double now = 1;
+    for (int i = 1; i <= 20; ++i) {
+        settings::SetOption(g_probe.amount, i * 0.04);
+        settings::SetOption(settings::Get().debugLog, i % 2 ? "on" : "off");
+        settings::Poll(now += 0.01);
+        settings::Poll(now += 0.6);  // the write starts, or the one before is still under way
+    }
+    settings::SetOption(g_probe.count, 7);
+    for (int i = 0; i < 500 && ReadAll(path).find("test_probe.count=7") == std::string::npos; ++i) {
+        Sleep(10);
+        settings::Poll(now += 0.3);
+    }
+    settings::Flush();
+    const std::string text = ReadAll(path);
+    CHECK(text.find("test_probe.amount=0.8") != text.npos);
+    CHECK(text.find("debug_log=off") != text.npos);
+    CHECK(text.find("test_probe.count=7") != text.npos);
+    CHECK(settings::LastSaving() == settings::Saving::kFine);
+    CHECK(!settings::Poll(now + 5) && !settings::Poll(now + 7));  // all of it was our own
+    CHECK(g_probe.amount == 0.8f);
     settings::ForgetForTest();
 }
 
