@@ -83,6 +83,7 @@ quit
 | `path FILE [SECONDS] [async]` | Flies along the points of a file, below. With `async` the script goes on meanwhile. |
 | `wait_path` | Until that flight has ended. |
 | `hud on\|off`, `hands on\|off` | The whole interface; the player's hands and body with all they hold. |
+| `hints on\|off` | The game's tutorial messages in the corner. |
 | `godmode on\|off` | |
 | `enemies on\|off\|none` | `off`: no cannibals and creatures. `none`: no animals and companions either. |
 | `give ITEM [AMOUNT]`, `equip ITEM` | By name, part of a name, or number. |

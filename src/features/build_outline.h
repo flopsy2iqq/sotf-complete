@@ -36,7 +36,7 @@ public:
     // already. False when nothing of it can be drawn. Allocates when it changes.
     bool Set(Obj* piece);
     // Puts the copies where the piece is now and shows them. width is in
-    // pixels, 0 hides the line; tint.a 0 hides the tint. When the piece is gone
+    // pixels of a 1080p screen, 0 hides the line; tint.a 0 hides the tint. When the piece is gone
     // it stays where it was last, for a fade out.
     void Draw(Vec3 camera, Color line, float width, Color tint);
     void Hide();     // keeps the objects for the next piece

@@ -1,4 +1,6 @@
 // The line around the piece that would come off.
+#include <cmath>
+
 #include "../src/features/build_outline.h"
 #include "build_world.h"
 #include "runner.h"
@@ -98,6 +100,21 @@ TEST(DismantleOutline_AWallThatHasJustBeenBuilt) {
     w.AimAt(nullptr);
     w.game.Ticks(30);
     CHECK_EQ(w.Lines(), 0u);
+}
+
+TEST(DismantleOutline_AsThickInFourTimesThePixels) {
+    float width[2];
+    for (const int32_t height : {1080, 2160}) {
+        World w;
+        w.game.On("UnityEngine.Screen::get_height", [height](Call& c) { c.Return(height); });
+        w.AimAt(w.logs[2]);
+        w.game.Ticks(40);
+        REQUIRE(w.Lines() == 1);
+        width[height / 2160] = sc::unity::GetFloat(w.MaterialOf(w.Shown("sotf-complete outline")[0]),
+                                                   sc::unity::PropertyId("_MinOutlineWidth"));
+    }
+    CHECK(width[0] > 1);
+    CHECK(std::fabs(width[1] - width[0] * 2) < 0.01f);
 }
 
 TEST(DismantleOutline_NothingWhileWalkingPast) {

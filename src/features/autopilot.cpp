@@ -161,6 +161,8 @@ SC_METHOD(BuildTarp, Builder,
           "UnityEngine.GameObject Sons.Ai.Vail.IConstructionVailActions.BuildTarp(UnityEngine.Vector3, "
           "UnityEngine.Quaternion)",
           Obj*(Obj*, Vec3, Quat));
+SC_CLASS(UiManager, "Sons.Gui", "UiManager");
+SC_METHOD(SetHintsOff, UiManager, "static System.Void SetShowTutorialsUiOffUserOverride(System.Boolean)", void(bool));
 SC_CLASS(Prefabs, "Sons.Prefabs", "PrefabManager");
 SC_FIELD(PrefabsInstance, Prefabs, "static Sons.Prefabs.PrefabManager _instance", Obj*);
 SC_FIELD(PrefabList, Prefabs, "System.Collections.Generic.List<Sons.Prefabs.PrefabDefinition> _definitions", Obj*);
@@ -585,6 +587,9 @@ private:
             hands_.Restore();
         });
         part("the interface", [&] { hud_.Restore(); });
+        part("the hints", [&] {
+            if (std::exchange(hintsOff_, false)) SetHintsOff(false);
+        });
         part("the clock", [&] {
             if (std::exchange(timeSet_, false)) SetTimeSpeed(1);
             if (std::exchange(scaleSet_, false)) SetTimeScale(1);
@@ -870,6 +875,10 @@ private:
         } else {
             hud_.Hide();
         }
+        return true;
+    }
+    bool Hints(const Args& a, const Frame&) {
+        SetHintsOff(hintsOff_ = !OnOff(a[0]));
         return true;
     }
     bool Hands(const Args& a, const Frame& f) {
@@ -1181,6 +1190,7 @@ private:
     cinema::PlayerHide hands_;
     bool handsOff_ = false;
     cinema::HudHide hud_;
+    bool hintsOff_ = false;
     bool timeSet_ = false, scaleSet_ = false, seasonSet_ = false, weatherSet_ = false, god_ = false;
     float checkWait_ = 0, rainDuration_ = 0;
     bool noEnemies_ = false, aiOff_ = false;
@@ -1214,6 +1224,7 @@ const std::vector<Autopilot::Entry>& Autopilot::Table() {
         {"path", 1, 3, 30, true, &A::Path, "path FILE [SECONDS] [async]"},
         {"wait_path", 0, 0, 30, true, &A::WaitPath, "wait_path"},
         {"hud", 1, 1, 10, true, &A::Hud, "hud on|off"},
+        {"hints", 1, 1, 10, true, &A::Hints, "hints on|off"},
         {"hands", 1, 1, 10, true, &A::Hands, "hands on|off"},
         {"godmode", 1, 1, 10, true, &A::God, "godmode on|off"},
         {"enemies", 1, 1, 10, true, &A::Enemies, "enemies on|off|none"},

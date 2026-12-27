@@ -188,12 +188,13 @@ TEST(Autopilot_StopsAtTheFirstFaultOfTheModAndPutsAllBack) {
     probe->onTick = [&](const Frame&) {
         if (probe->ticks > 20) p.game.Throw("broken");
     };
-    p.Script("feature test_probe on\nhud off\nfreeze_time on\nwait 30\nmark never");
+    p.Script("feature test_probe on\nhud off\nhints off\nfreeze_time on\nwait 30\nmark never");
     CHECK(!p.Finish());
     CHECK(p.Logged("a fault of test_probe"));
     CHECK(!p.Logged("never"));
     CHECK(settings::ModeOf(*probe) == Mode::kOff);
     CHECK_EQ(p.game.Calls("Sons.Gui.UiManager::SetShowAllOffUserOverride"), 2);
+    CHECK_EQ(p.game.Calls("Sons.Gui.UiManager::SetShowTutorialsUiOffUserOverride"), 2);
     CHECK_EQ(p.game.Calls("Sons.Environment.TimeOfDayHolder::SetBaseTimeSpeed"), 2);
     probe->Clear();
 }

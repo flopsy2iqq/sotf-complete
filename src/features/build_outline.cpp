@@ -38,6 +38,8 @@ SC_CLASS(LodGroup, "UnityEngine", "LODGroup");
 SC_METHOD(GetLods, LodGroup, "UnityEngine.LOD[] GetLODs()", Obj*(Obj*));
 SC_CLASS(Lod, "UnityEngine", "LOD");
 SC_FIELD(LodRenderers, Lod, "UnityEngine.Renderer[] renderers", Obj*);
+SC_CLASS(Screen, "UnityEngine", "Screen");
+SC_METHOD(ScreenHeight, Screen, "static System.Int32 get_height()", int32_t());
 SC_CLASS(Transform, "UnityEngine", "Transform");
 SC_METHOD(WorldScale, Transform, "UnityEngine.Vector3 get_lossyScale()", Vec3(Obj*));
 SC_METHOD(SiblingIndex, Transform, "System.Int32 GetSiblingIndex()", int32_t(Obj*));
@@ -54,6 +56,7 @@ constexpr size_t kMostParts = 48;       // a shelf has a dozen; a palace would c
 constexpr int32_t kMostSubMeshes = 8;
 constexpr float kNearer = 0.05f;        // metres towards the eye
 constexpr float kMostNearer = 0.04f;    // and no more than this share of the way
+constexpr float kLinesOfScreen = 1080;  // a line's width is meant for; it grows on finer screens
 constexpr size_t kLodSize = 16;         // UnityEngine.LOD: two floats and the array
 
 struct Ids {
@@ -227,9 +230,10 @@ void PieceOutline::Draw(Vec3 camera, Color line, float width, Color tint) {
     const bool lineOn = width > 0.05f, tintOn = tint.a > 0.002f;
     if (lineOn) {
         Obj* m = line_.Get();
+        const float finer = std::max(static_cast<float>(ScreenHeight()) / kLinesOfScreen, 1.0f);
         unity::SetColor(m, P().color, line);
-        unity::SetFloat(m, P().minWidth, width);
-        unity::SetFloat(m, P().minWidth2, width + 0.75f);
+        unity::SetFloat(m, P().minWidth, width * finer);
+        unity::SetFloat(m, P().minWidth2, (width + 0.75f) * finer);
         unity::SetColor(m, P().color2, {0, 0, 0, 1});
     }
     if (tintOn) unity::SetColor(tint_.Get(), P().unlit, tint);
