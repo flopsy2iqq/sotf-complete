@@ -34,6 +34,10 @@ SC_METHOD(ClassOf, Types, "static Sons.Ai.Vail.VailActorClassId GetActorClass(So
 SC_ENUM(kCannibal, "Sons.Ai.Vail.VailActorClassId.Cannibal", 1);
 SC_ENUM(kCreepy, "Sons.Ai.Vail.VailActorClassId.Creepy", 2);
 
+// Every group of markers registers itself, those of caves when they are loaded.
+SC_CLASS(Cutscene, "Sons.Cutscenes", "PlayerDeathCutsceneBase");
+SC_FIELD(Registered, Cutscene,
+         "static System.Collections.Generic.HashSet<Sons.Cutscenes.DeathMarkerGroup> _registeredMarkerGroups", Obj*);
 SC_CLASS(MarkerGroup, "Sons.Cutscenes", "DeathMarkerGroup");
 SC_FIELD(Markers, MarkerGroup,
          "System.Collections.Generic.List<Sons.Cutscenes.PlayerDeathCutsceneMarker> _markers", Obj*);
@@ -42,6 +46,8 @@ SC_FIELD(MarkerKind, Marker, "DeathCutsceneType _deathCutsceneType", int32_t);
 SC_FIELD(Occupied, Marker, "System.Boolean _isOccupied", bool);
 
 constexpr size_t kMarkersPerTick = 40;
+constexpr size_t kGroupsPerTick = 4;
+constexpr double kGroupsEvery = 5;  // seconds between two looks at the groups
 
 class FairRespawn final : public Feature {
 public:
@@ -66,13 +72,13 @@ public:
                         {"From how many enemies on a place is avoided", "Со скольких врагов место обходится"}};
 
     void Tick(const Frame& frame) override {
-        groups_.Step(frame.now, 4, [&](Obj* group) { Take(group); });
+        LookAtGroups(frame.now);
         if (places_.empty()) return;
         if (next_ >= places_.size()) {  // a pass is done: look where the enemies are now
             if (frame.now < passAt_) return;
             passAt_ = frame.now + 2;
             next_ = 0;
-            // Places of caves that were unloaded; the search finds them again.
+            // Places of caves that were unloaded; they come again with their group.
             std::erase_if(places_, [](const Place& place) { return !unity::Alive(place.marker.Get()); });
             FindEnemies();
         }
@@ -83,7 +89,8 @@ public:
         for (Place& place : places_) Free(place);
         places_.clear();
         crowd_.clear();
-        groups_.Restart();
+        nextGroup_ = 0;
+        groupsAt_ = 0;
         next_ = 0;
         passAt_ = 0;
         said_ = false;
@@ -97,6 +104,16 @@ private:
         bool held = false;     // occupied by us
         bool crowded = false;  // when it was last looked at
     };
+
+    void LookAtGroups(double now) {
+        if (nextGroup_ == 0 && now < groupsAt_) return;
+        const auto groups = unity::SetSlots(Registered.Get());
+        for (size_t n = 0; n < kGroupsPerTick && nextGroup_ < groups.size(); ++n, ++nextGroup_)
+            if (Obj* group = groups[nextGroup_].item; unity::Alive(group)) Take(group);
+        if (nextGroup_ < groups.size()) return;
+        nextGroup_ = 0;
+        groupsAt_ = now + kGroupsEvery;
+    }
 
     void Take(Obj* group) {
         const int32_t groupId = unity::InstanceId(group);
@@ -165,7 +182,8 @@ private:
         place.held = false;
     }
 
-    unity::Scan groups_{MarkerGroup, 30, true};
+    size_t nextGroup_ = 0;
+    double groupsAt_ = 0;
     std::vector<Place> places_;
     std::vector<Vec3> crowd_;
     std::array<int8_t, 128> class_;  // of a type of actor; -1 not asked yet

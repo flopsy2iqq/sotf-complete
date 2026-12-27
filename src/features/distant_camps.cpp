@@ -17,6 +17,10 @@ namespace sc {
 namespace {
 
 SC_BINDINGS("distant_camps");
+// Every zone of the world registers itself there, and a village is one.
+SC_CLASS(Simulation, "Sons.Ai.Vail", "VailWorldSimulation");
+SC_FIELD(SimulationInstance, Simulation, "static Sons.Ai.Vail.VailWorldSimulation _instance", Obj*);
+SC_FIELD(Zones, Simulation, "System.Collections.Generic.List<Sons.Ai.Vail.VailZoneBase> _vailZoneBases", Obj*);
 SC_CLASS(Village, "Sons.Characters", "CannibalVillage");
 SC_FIELD(FireOf, Village, "Sons.Ai.Vail.StimuliTypes.CampFireStimuli _campFireStimuli", Obj*);
 SC_FIELD(ObjectsOf, Village, "System.Collections.Generic.List<Sons.Characters.VillageObject> _villageObjects", Obj*);
@@ -39,6 +43,9 @@ SC_METHOD(SetLodSize, LodGroup, "System.Void set_size(System.Single)", void(Obj*
 // 600 m. While it is shown further away it counts as this much bigger.
 constexpr float kSmokeSize = 4;
 
+constexpr size_t kZonesPerTick = 64;
+constexpr double kZonesEvery = 30;  // seconds between two looks at the zones
+
 class DistantCamps final : public Feature {
 public:
     DistantCamps()
@@ -58,7 +65,7 @@ public:
                         {"How far smoke can be seen; 700 in the plain game", "Как далеко виден дым; в обычной игре 700"}};
 
     void Tick(const Frame& frame) override {
-        search_.Step(frame.now, 8, [&](Obj* village) { Take(village); });
+        LookForVillages(frame.now);
         for (size_t i = 0; i < camps_.size();) {
             if (unity::Alive(camps_[i].village.Get()) && unity::Alive(camps_[i].fire.Get())) {
                 Update(frame, camps_[i++]);
@@ -78,7 +85,8 @@ public:
                 ShowSmoke(camp, SmokeShown.Get(village), false);
         }
         camps_.clear();
-        search_.Restart();
+        nextZone_ = 0;
+        zonesAt_ = 0;
         said_ = false;
     }
 
@@ -94,6 +102,17 @@ private:
         Shown flames, smoke;
         Borrowed<float> lodSize;
     };
+
+    void LookForVillages(double now) {
+        if (nextZone_ == 0 && now < zonesAt_) return;
+        Obj* simulation = unity::OrNull(SimulationInstance.Get());
+        const auto zones = unity::ListItems(simulation ? Zones.Get(simulation) : nullptr);
+        for (size_t n = 0; n < kZonesPerTick && nextZone_ < zones.size(); ++n, ++nextZone_)
+            if (Obj* zone = zones[nextZone_]; unity::Alive(zone) && Village.Is(zone)) Take(zone);
+        if (nextZone_ < zones.size()) return;
+        nextZone_ = 0;
+        zonesAt_ = now + (camps_.empty() ? 2 : kZonesEvery);  // they register while the world comes up
+    }
 
     void Take(Obj* village) {
         const int32_t id = unity::InstanceId(village);
@@ -171,7 +190,8 @@ private:
         if (Obj* object = camp.smokeObject.Get(); unity::Alive(object) && (on || !game)) unity::SetActive(object, on);
     }
 
-    unity::Scan search_{Village, 60};
+    size_t nextZone_ = 0;
+    double zonesAt_ = 0;
     std::vector<Camp> camps_;
     bool said_ = false;
 };

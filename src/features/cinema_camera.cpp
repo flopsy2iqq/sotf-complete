@@ -103,7 +103,7 @@ bool CameraHold::Take(bool alone, std::string* why) {
     rotatorOn_ = rotator && unity::Enabled(rotator);
     if (rotatorOn_) unity::SetEnabled(rotator, false);
     Obj* fov = unity::GetComponentInParent(camera, FovManager);
-    if (!fov) fov = unity::FindAny(FovManager);
+    if (!fov) fov = unity::GetComponentInChildren(player, FovManager, true);
     fov_.Set(fov);
     fovOn_ = fov && unity::Enabled(fov);
     if (fovOn_) unity::SetEnabled(fov, false);

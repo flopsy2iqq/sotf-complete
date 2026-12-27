@@ -9,6 +9,7 @@
 // The game writes the intensity of the flashlight every frame (the battery) and
 // that of the torch as well (the flicker), so the strength goes into the
 // dimmer, a separate factor nobody else uses.
+#include <algorithm>
 #include <vector>
 
 #include "feature.h"
@@ -18,6 +19,12 @@ namespace sc {
 namespace {
 
 SC_BINDINGS("better_lighter");
+SC_CLASS(LocalPlayer, "TheForest.Utils", "LocalPlayer");
+SC_METHOD(InventoryOf, LocalPlayer, "static TheForest.Items.Inventory.PlayerInventory get_Inventory()", Obj*());
+SC_CLASS(Inventory, "TheForest.Items.Inventory", "PlayerInventory");
+SC_FIELD(HandsOf, Inventory, "Sons.Inventory.ItemInstance[] _equipmentSlots", Obj*);
+SC_CLASS(Item, "Sons.Inventory", "ItemInstance");
+SC_FIELD(HeldObject, Item, "UnityEngine.GameObject <ItemObject>k__BackingField", Obj*);
 SC_CLASS(Lighter, "Sons.Item", "PlasmaLighterController");
 SC_FIELD(LighterLight, Lighter, "UnityEngine.Light _localPlayerLight", Obj*);
 SC_CLASS(Flashlight, "Sons.Weapon", "FlashlightController");
@@ -25,6 +32,7 @@ SC_FIELD(FlashlightLight, Flashlight, "UnityEngine.Rendering.HighDefinition.HDAd
 SC_CLASS(Torch, "Sons.Weapon", "TorchWeaponController");
 SC_CLASS(Flicker, "Sons.Lighting", "LightFlicker");
 SC_FIELD(FlickerLight, Flicker, "UnityEngine.Light _light", Obj*);
+SC_CLASS(Light, "UnityEngine", "Light");
 
 class BetterLighter final : public Feature {
 public:
@@ -44,11 +52,8 @@ public:
                         {"Share of white in the lighter's light", "Доля белого в свете зажигалки"}, 0.05f};
 
     void Tick(const Frame& frame) override {
-        // The controllers come and go with the item in the hand.
-        if (frame.now >= lookAt_) {
-            lookAt_ = frame.now + 2;
-            Look();
-        }
+        LookInHands();
+        if (frame.role != Role::kSingle) lights_.Step(frame.now, 8, [&](Obj* light) { TakeOfOthers(light); });
         for (size_t i = 0; i < held_.size();) {
             Held& h = held_[i];
             Obj* light = h.light.Get();
@@ -78,7 +83,7 @@ public:
             if (h.painted && Same(hdrp::LightColor(light), h.wrote)) hdrp::SetLightColor(light, h.color);
         }
         held_.clear();
-        lookAt_ = 0;
+        lights_.Restart();
     }
 
 private:
@@ -103,25 +108,51 @@ private:
         if (!Same(now, h.wrote)) hdrp::SetLightColor(light, h.wrote);
     }
 
-    void Look() {
-        for (Obj* c : unity::FindAll(Lighter)) Take(LighterLight.Get(c), nullptr, true);
-        for (Obj* c : unity::FindAll(Flashlight)) Take(nullptr, FlashlightLight.Get(c), false);
-        for (Obj* c : unity::FindAll(Torch))
-            for (Obj* f : unity::GetComponentsInChildren(c, Flicker)) Take(FlickerLight.Get(f), nullptr, false);
+    // What this player holds: the inventory knows the objects in both hands, and
+    // the controller sits on the object itself.
+    void LookInHands() {
+        Obj* inventory = unity::OrNull(InventoryOf());
+        if (!inventory) return;
+        for (Obj* item : unity::ArrayItems(HandsOf.Get(inventory))) {
+            Obj* object = item ? unity::OrNull(HeldObject.Get(item)) : nullptr;
+            if (!object) continue;
+            if (Obj* c = unity::GetComponent(object, Lighter)) Take(LighterLight.Get(c), nullptr, true);
+            else if (Obj* f = unity::GetComponent(object, Flashlight)) Take(nullptr, FlashlightLight.Get(f), false);
+            else if (Obj* torch = unity::GetComponent(object, Torch)) TakeTorch(torch);
+        }
+    }
+    // Its lights come with the flames, some time after the torch itself.
+    void TakeTorch(Obj* torch) {
+        Obj* first = unity::GetComponentInChildren(torch, Flicker);
+        if (!first || Known(FlickerLight.Get(first))) return;
+        for (Obj* f : unity::GetComponentsInChildren(torch, Flicker)) Take(FlickerLight.Get(f), nullptr, false);
+    }
+    bool Known(Obj* light) const {
+        if (!unity::Alive(light)) return false;
+        const int32_t id = unity::InstanceId(light);
+        return std::any_of(held_.begin(), held_.end(), [&](const Held& h) { return h.id == id; });
+    }
+
+    // What the others hold is on their bodies; every light says whose it is.
+    void TakeOfOthers(Obj* light) {
+        if (Obj* c = unity::GetComponentInParent(light, Lighter)) {
+            if (LighterLight.Get(c) == light) Take(light, nullptr, true);
+        } else if (Obj* f = unity::GetComponentInParent(light, Flashlight)) {
+            if (Obj* data = FlashlightLight.Get(f); data && data == hdrp::LightData(light)) Take(light, data, false);
+        } else if (unity::GetComponentInParent(light, Torch) && unity::GetComponent(light, Flicker)) {
+            Take(light, nullptr, false);
+        }
     }
 
     void Take(Obj* light, Obj* data, bool lighter) {
         if (!unity::Alive(light)) light = unity::Alive(data) ? hdrp::LightOf(data) : nullptr;
-        if (!light) return;
-        const int32_t id = unity::InstanceId(light);
-        for (const Held& h : held_)
-            if (h.id == id) return;
+        if (!light || Known(light)) return;
         if (!unity::Alive(data)) data = hdrp::LightData(light);
         if (!data) return;
         Held h;
         h.light.Set(light);
         h.data.Set(data);
-        h.id = id;
+        h.id = unity::InstanceId(light);
         h.lighter = lighter;
         if (!told_) {
             told_ = true;
@@ -131,8 +162,8 @@ private:
         held_.push_back(std::move(h));
     }
 
+    unity::Scan lights_{Light, 4};
     std::vector<Held> held_;
-    double lookAt_ = 0;
     bool told_ = false;
 };
 SC_FEATURE(BetterLighter);

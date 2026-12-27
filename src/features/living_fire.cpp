@@ -57,7 +57,10 @@ public:
                    {"Shadows from the nearest fire", "Тени от ближнего огня"}};
 
     void Tick(const Frame& frame) override {
-        scan_.Step(frame.now, 8, [&](Obj* flicker) { Take(flicker); });
+        // The flicker sits on the object of its light.
+        lights_.Step(frame.now, 8, [&](Obj* light) {
+            if (Obj* flicker = unity::GetComponent(light, Flicker)) Take(flicker);
+        });
         time_ += frame.gameDt;
         if (frame.now >= sortAt_) {
             sortAt_ = frame.now + 0.5;
@@ -79,7 +82,7 @@ public:
     void Reset() override {
         for (Fire& f : fires_) PutBack(f);
         fires_.clear();
-        scan_.Restart();
+        lights_.Restart();
         sortAt_ = 0;
     }
 
@@ -220,7 +223,7 @@ private:
         f.chosen = f.close = false;
     }
 
-    unity::Scan scan_{Flicker, 5};
+    unity::Scan lights_{Light, 3};  // a new fire is found within three to five seconds
     std::vector<Fire> fires_;
     float time_ = 0;
     double sortAt_ = 0;

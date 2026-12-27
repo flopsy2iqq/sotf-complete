@@ -24,7 +24,8 @@ SC_FIELD(InVolume, PlayerStats, "System.Boolean _insideTemperatureModifierVolume
 SC_METHOD(Stayed, PlayerStats, "System.Void OnStayedTemperatureVolume(System.Single)", void(Obj*, float));
 SC_METHOD(Exited, PlayerStats, "System.Void OnExitedTemperatureVolume(System.Single)", void(Obj*, float));
 
-// Every burning fire has one; it is switched off with the fire.
+// Every burning fire has one; it is switched off with the fire, and its
+// collider, a trigger, with it.
 SC_CLASS(HeatVolume, "Sons.Atmosphere", "TemperatureModifierVolume");
 SC_FIELD(HeatOf, HeatVolume, "System.Single _temperature", float);
 
@@ -42,6 +43,9 @@ SC_FIELD(Neighbours, RoomClass, "System.Collections.Generic.List<Construction.Su
 
 constexpr float kFireHeat = 25;   // a volume at least this warm is a fire
 constexpr float kNear = 30;       // metres: a fire further away is not in this room
+constexpr double kLookEvery = 2;  // seconds
+constexpr int32_t kMostTriggers = 1024;
+constexpr size_t kPerTick = 128;
 
 bool Inside(const Bounds& b, Vec3 p, float margin) {
     return std::fabs(p.x - b.center.x) <= b.extents.x + margin && std::fabs(p.y - b.center.y) <= b.extents.y + margin &&
@@ -67,7 +71,7 @@ public:
                            {"Warmth while a door or a window is open", "Тепло, пока открыта дверь или окно"}};
 
     void Tick(const Frame& frame) override {
-        fires_.Step(frame.now, 8, [&](Obj* volume) { Take(volume); });
+        LookForFires(frame);
         Obj* stats = unity::OrNull(Stats());
         if (stats != stats_.Get()) {  // a new body after loading or dying: nothing of ours is on it
             stats_.Set(stats);
@@ -97,7 +101,9 @@ public:
         stats_.Reset();
         holding_ = said_ = false;
         known_.clear();
-        fires_.Restart();
+        around_ = unity::Overlap(kMostTriggers);
+        found_ = {};
+        lookAt_ = 0;
     }
 
 private:
@@ -105,6 +111,25 @@ private:
         ManagedRef volume;
         int32_t id;
     };
+
+    // Only in a closed room, for only there a fire counts. The triggers around
+    // the player, some hundred of them in a large base, a part per tick.
+    void LookForFires(const Frame& frame) {
+        if (frame.room != Room::kSealed && frame.room != Room::kWalls) return;
+        if (found_.empty()) {
+            if (frame.now < lookAt_) return;
+            lookAt_ = frame.now + kLookEvery;
+            if (!mask_) mask_ = unity::LayerMaskOf({"BasicTrigger"});
+            found_ = around_.Sphere(frame.playerPos, radius_, mask_, true);
+            // Too many to see them all: next time only those that are closer.
+            radius_ = found_.size() == static_cast<size_t>(kMostTriggers) ? std::max(radius_ / 2, 5.0f) : kNear;
+        }
+        const size_t n = std::min(found_.size(), kPerTick);
+        for (Obj* collider : found_.first(n))
+            if (unity::Alive(collider))
+                if (Obj* volume = unity::GetComponent(collider, HeatVolume)) Take(volume);
+        found_ = found_.subspan(n);
+    }
 
     void Take(Obj* volume) {
         if (HeatOf.Get(volume) < kFireHeat) return;
@@ -157,7 +182,11 @@ private:
         return false;
     }
 
-    unity::Scan fires_{HeatVolume, 10};
+    unity::Overlap around_{kMostTriggers};
+    std::span<Obj* const> found_;  // what is left of the last look, in around_
+    float radius_ = kNear;
+    double lookAt_ = 0;
+    int32_t mask_ = 0;
     std::vector<Fire> known_;
     ManagedRef stats_;
     float written_ = 0;

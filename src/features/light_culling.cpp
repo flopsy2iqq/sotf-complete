@@ -45,7 +45,7 @@ public:
                    .needs = {hdrp::Ready}}) {}
 
     void Tick(const Frame& frame) override {
-        const bool done = scan_.Step(frame.now, 12, [&](Obj* data) { Shorten(data, frame.tier); });
+        const bool done = scan_.Step(frame.now, 12, [&](Obj* light) { Shorten(light, frame.tier); });
         if (done && !told_ && !lamps_.empty()) {
             told_ = true;
             LOGI("light_culling: %zu lamps fade out in the distance", lamps_.size());
@@ -73,9 +73,10 @@ private:
         Borrowed<float> light, shadow, fog;
     };
 
-    void Shorten(Obj* data, Tier tier) {
-        Obj* light = hdrp::LightOf(data);
-        if (!unity::Alive(light) || TypeOf(light) == kDirectional) return;
+    void Shorten(Obj* light, Tier tier) {
+        if (TypeOf(light) == kDirectional) return;
+        Obj* data = hdrp::LightData(light);
+        if (!data) return;
         const speed::LightReach reach = speed::LightReachFor(tier, hdrp::Range(light));
         Lamp& lamp = lamps_[unity::InstanceId(data)];
         const auto lower = [](float to) { return [to](float game) { return std::min(game, to); }; };
@@ -84,7 +85,7 @@ private:
         lamp.fog.Update(FogFade(data), lower(reach.volumetric), [&](float v) { SetFogFade(data, v); });
     }
 
-    unity::Scan scan_{LightData, 10};
+    unity::Scan scan_{Light, 10};
     std::unordered_map<int32_t, Lamp> lamps_;  // by the instance id of the light data
     int passes_ = 0;
     bool told_ = false;

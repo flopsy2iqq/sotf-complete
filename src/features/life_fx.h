@@ -88,7 +88,7 @@ private:
     particles::OwnParticles system_;
     ManagedRef material_, texture_;
     double nextTry_ = -1e9;
-    bool told_ = false;
+    bool told_ = false, searched_ = false;
 };
 
 // The wind as a speed near the ground, m/s: none at frame.wind 0, about 4 in a storm.

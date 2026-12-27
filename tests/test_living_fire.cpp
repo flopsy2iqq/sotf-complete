@@ -20,11 +20,10 @@ struct FireWorld : LightWorld {
         const std::string cls = "Sons.Lighting.LightFlicker";
         // LightFlicker inherits its fields from LightFlickerBase.
         game.SetParent(cls, "Sons.Lighting.LightFlickerBase");
-        Obj* light = NewLight("FireLight", 2048, 30);
+        Obj* light = NewLight("FireLight", 2048, 30, {cls});
         game.Set(light, "color", sc::Color{0.88f, 0.53f, 0.1f, 1});
         game.Set(DataOf(light), "shadowNearPlane", 0.1f);
-        Obj* go = game.NewGameObject("Fire", {cls});
-        Obj* flicker = game.Component(go, cls);
+        Obj* flicker = game.Component(light, cls);
         game.Field<Obj*>(flicker, "_light") = light;
         game.Field<float>(flicker, "_minIntensity") = min;
         game.Field<float>(flicker, "_maxIntensity") = max;
@@ -140,7 +139,6 @@ TEST(LivingFire_FarFiresAndDeadFires) {
     w.game.frame.cameraPos = {500, 0, 0};
     w.game.Ticks(20, 0.1f);
     CHECK(About(w.Min(fire), 14));  // put back when it is out of sight
-    w.game.Kill(sc::unity::GameObjectOf(w.LightOf(fire)));
     w.game.Kill(sc::unity::GameObjectOf(fire));
     w.game.Ticks(80, 0.1f);
     CHECK(w.Runs());
@@ -161,4 +159,20 @@ TEST(LivingFire_StaysOffWithoutTheFlicker) {
     FireWorld w({"Sons.Lighting.LightFlicker::_light"});
     w.game.Ticks(5, 0.1f);
     CHECK(w.State() == sc::runner::State::kUnavailable);
+}
+
+TEST(LivingFire_AFireBuiltDuringPlayIsFoundWithinSeconds) {
+    FireWorld w;
+    w.NewFire({5, 0, 0});
+    w.game.frame.wind = 1;
+    w.game.Ticks(300, 0.1f);
+    Obj* fire = w.NewFire({7, 0, 0});
+    w.game.Ticks(50, 0.1f);
+    CHECK(sc::Length(w.Local(fire)) > 0);
+}
+
+TEST(LivingFire_NeverSearchesForScriptsDuringPlay) {
+    FireWorld w;
+    w.NewFire({5, 0, 0});
+    w.game.CheckPlaysWithoutSearching();
 }

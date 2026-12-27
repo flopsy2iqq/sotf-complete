@@ -30,6 +30,12 @@ SC_FIELD(Data, Updater, "UnityEngine.Rendering.HighDefinition.HDAdditionalLightD
 SC_FIELD(Cascades, Updater, "System.Int32 _currentCascadeCount", int32_t);
 SC_FIELD(TakesTurns, Updater, "System.Boolean _controlSubShadowMapRendering", bool);
 
+// Knows the ones of the sun and of the moon.
+SC_CLASS(PostProcessing, "Sons.PostProcessing", "PostProcessingManager");
+SC_FIELD(PostInstance, PostProcessing, "static Sons.PostProcessing.PostProcessingManager _instance", Obj*);
+SC_FIELD(OfSun, PostProcessing, "Sons.PostProcessing.UpdateShadowCascades _sunUpdateShadowCascades", Obj*);
+SC_FIELD(OfMoon, PostProcessing, "Sons.PostProcessing.UpdateShadowCascades _moonUpdateShadowCascades", Obj*);
+
 SC_CLASS(LightData, "UnityEngine.Rendering.HighDefinition", "HDAdditionalLightData");
 SC_METHOD(UpdateMode, LightData, "UnityEngine.Rendering.HighDefinition.ShadowUpdateMode get_shadowUpdateMode()",
           int32_t(Obj*));
@@ -67,7 +73,12 @@ public:
                    .needs = {hdrp::Ready}}) {}
 
     void Tick(const Frame& frame) override {
-        scan_.Step(frame.now, 4, [&](Obj* updater) { Take(updater); });
+        if (frame.now >= lookAt_) {
+            lookAt_ = frame.now + 1;
+            if (Obj* post = unity::OrNull(PostInstance.Get()))
+                for (Obj* updater : {OfSun.Get(post), OfMoon.Get(post)})
+                    if (unity::Alive(updater)) Take(updater);
+        }
         for (size_t i = 0; i < lights_.size();) {
             Obj* updater = lights_[i].object.Get();
             if (!unity::Alive(updater)) {
@@ -97,7 +108,7 @@ public:
             }
         }
         lights_.clear();
-        scan_.Restart();
+        lookAt_ = 0;
         for (Layer& layer : layers_) {
             float* distance = ShadowDistance.In(layer.object.Get());
             if (distance) layer.distance.Restore(*distance, [&](float v) { *distance = v; });
@@ -196,7 +207,7 @@ private:
         return layer;
     }
 
-    unity::Scan scan_{Updater, 10};
+    double lookAt_ = 0;
     std::vector<Light> lights_;
     std::vector<Layer> layers_;
     double layersAt_ = 0;
