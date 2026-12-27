@@ -37,6 +37,22 @@ TEST(StormLight_AHeavyStormTakesTheSun) {
     CHECK(w.Overrides("WhiteBalance", "temperature"));
 }
 
+TEST(StormLight_NeverMoreColourfulThanTheGame) {
+    StormWorld w;
+    const auto colours = [&](float saturation) {
+        Obj* c = w.NewComponent("ColorAdjustments");
+        w.Param(c, "saturation", kRp + "ClampedFloatParameter", saturation);
+        return c;
+    };
+    w.Look({colours(-8)});
+    w.Storm(0.7f);
+    w.game.Ticks(110, 0.1f);
+    CHECK(About(w.Value("ColorAdjustments", "saturation"), -16));
+    w.Grade({colours(-100)});  // black and white
+    w.game.Ticks(400, 0.1f);
+    CHECK(About(w.Value("ColorAdjustments", "saturation"), -100));
+}
+
 TEST(StormLight_LightRainHardlyChangesAnything) {
     StormWorld w;
     w.Storm(0.1f);
