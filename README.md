@@ -66,7 +66,7 @@ One file and one folder, no mod loader. Made so that the other players do not ne
 
 ## Speed
 
-The setting `quality` has four values: `auto`, `low`, `medium` and `high`. `low` is for slow computers and runs 8 to 17 % faster than the game without the mod; `medium` and `high` run about as fast as the game.
+There are four presets, as in the game's own graphics settings: `low`, `medium`, `high` and `ultra`. You do not have to choose: on `auto` the mod looks at your graphics card, processor, memory and resolution, starts with the preset that suits them, and steps down if the game still runs slowly. `low` is for slow computers and runs 8 to 17 % faster than the game without the mod; `medium` and `high` run about as fast as the game.
 
 | Frames per second | Without the mod | `low` | `medium` | `high` |
 |---|---|---|---|---|
@@ -100,7 +100,7 @@ To update, run the setup program of the new version: your settings are kept. To 
 
 ## Settings
 
-`<game>\sotf-complete\sotf-complete.ini` holds every setting with a comment. Each feature is `on`, `off` or `auto`. `auto` means on, unless you have another mod that does the same thing. You can edit the file while the game runs, or change everything inside the game: **Options**, tab **SOTF-COMPLETE**.
+`<game>\sotf-complete\sotf-complete.ini` holds every setting with a comment. Each feature is `on` or `off`; the few that say `preset` leave that to the quality preset. You can edit the file while the game runs, or change everything inside the game: **Options**, tab **SOTF-COMPLETE**.
 
 ## Co-op
 
@@ -114,7 +114,7 @@ The other players do not have to install anything.
 
 - **[sotf-dlssg](https://github.com/flopsy2iqq/sotf-dlssg)** by the same author adds DLSS Frame Generation. The two are built to run side by side: sotf-complete for the game itself, sotf-dlssg for more frames.
 - **RedLoader and BepInEx** use other file names, so they can stay.
-- **Mods that do the same as one of the features** win: that feature turns itself off in `auto`.
+- **Mods that do the same as one of the features** win: that feature leaves it to them, and the mod's page says so.
 
 More in **[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)**.
 

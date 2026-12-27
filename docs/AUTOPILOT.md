@@ -97,10 +97,10 @@ quit
 | `plan NAME`, `plan off` | Takes the plan of a building in hand, as from the book; puts it away. |
 | `expect logs AMOUNT`, `expect plan on\|off` | Fails when not that many logs of this site stand, or the plan is not in the hand. |
 | `console LINE` | A line for the game's own debug console. |
-| `feature ID\|all on\|off\|auto` | One feature of the mod, or all but the camera. |
+| `feature ID\|all on\|off\|always\|preset` | One feature of the mod, or all but the camera. |
 | `option ID NAME VALUE` | One option of a feature, as in the ini. |
 | `mod on\|off` | The whole mod at once, for before and after. |
-| `quality auto\|low\|medium\|high` | The mod's quality. |
+| `quality auto\|low\|medium\|high\|ultra` | The quality preset. |
 | `state` | All features with their state, reason and cost. |
 | `fps SECONDS [LABEL]` | Frame rate, 1 % low, processor, graphics card and the mod's cost; also a line in `fps.csv`. |
 | `mark TEXT` | A line with the seconds since the script started, for cutting. |

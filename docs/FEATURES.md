@@ -1,6 +1,6 @@
 # Features
 
-Everything sotf-complete is meant to do, and how far it is. The names in `code` are the switches in `sotf-complete.ini`: each one is `on`, `off` or `auto`. [Этот список на русском](FEATURES.ru.md)
+Everything sotf-complete is meant to do, and how far it is. The names in `code` are the switches in `sotf-complete.ini`: each one is `on` or `off`, and those that belong to a [quality preset](../README.md#speed) say `preset`. [Этот список на русском](FEATURES.ru.md)
 
 **In co-op** says who needs the mod:
 
@@ -38,14 +38,14 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `cave_eyes` | Eyes adapt in caves within seconds: what is close can be made out without a lamp, and caves stay dark. Off by default: caves are meant to be dark. | you | not measured | written |
 | `night_mood` | Moonlit nights in which trees, water and the ground around you can be made out; darker without a moon or in a storm. Off by default: the nights of the game are dark, and they stay so. | you | under 0.01 ms | works |
 | `better_lighter` | Lighter, torch and flashlight reach further and end softly; the lighter's violet light shows colours again. | you | under 0.01 ms | runs |
-| `living_fire` | Fires duck and sway in the wind, and campfires light more of the ground around them. On fast computers the nearest fire casts shadows in the dark. | you | 0.02 ms | works |
-| `soft_shadows` | On fast computers the shadows of sun and moon reach 1.5 times further, and close ones stay as sharp. | you | under 0.01 ms | works |
+| `living_fire` | Fires duck and sway in the wind, and campfires light more of the ground around them. From the `high` preset up the nearest fire casts shadows in the dark. | you | 0.02 ms | works |
+| `soft_shadows` | The shadows of sun and moon reach 1.5 times further with the `high` preset and twice as far with `ultra`, and close ones stay as sharp. | you | under 0.01 ms | works |
 | `ground_fog` | A layer of mist that lies on the bottom of the valley at dawn, thins out in the sun and comes back in the evening and after rain. The low sun draws light shafts through it. Hardly any at noon and at the coast, none at night. | you | under 0.01 ms | works |
 | `starry_sky` | A clear night shows the Milky Way and thousands of stars. The ground stays as dark as it is. | you | under 0.01 ms | works |
 | `storm_light` | The light changes when a storm comes: heavy clouds, colder colours, and heavy rain that hides the far shore and the end of the forest. With clouds on LOW the blue sky closes. | you | under 0.01 ms | works |
 | `color_grade` | Slight colour changes by time of day and weather, and shade you can see into, on top of whatever colour grade the player has. Nights are left as they are. | you | under 0.01 ms | works |
 | `clean_picture` | Film grain, dark corners and colour fringes are reduced; at night the corners stay dark. What the game's menu switches off stays off. A broken pixel can no longer spread until the screen is black. | you | under 0.01 ms | works |
-| `texture_detail` | Sharper textures at a flat angle and at a distance, except on slow computers. | you | 0.01 ms | runs |
+| `texture_detail` | Sharper textures at a flat angle and at a distance: 4-fold filtering with the `medium` preset, 8-fold with `high`, 16-fold with `ultra`. | you | 0.01 ms | runs |
 
 ## Small life
 
@@ -60,7 +60,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `fireflies` | Fireflies on warm nights. The game has them already, with light of their own, in 186 places. | you | none | dropped |
 | `hit_dust` | A log, plank or stone set into a building raises a little dust. Tool hits already raise dust in the game. | you | under 0.01 ms | runs |
 | `log_weight` | A falling log raises dust and chips, and a log or tree that lands near you is felt. | you | 0.07 ms | runs |
-| `thick_snow` | Many more snowflakes, more the harder it snows, driven by the wind. They end on roofs and on the ground. Not on `low`. | you | 0.05 ms | runs |
+| `thick_snow` | Many more snowflakes, more the harder it snows, driven by the wind. They end on roofs and on the ground. From the `medium` preset up. | you | 0.05 ms | runs |
 | `puddles` | Rain leaves puddles on flat ground under the open sky. They mirror what is around them and dry up afterwards. | you | under 0.01 ms | works |
 
 ## World
@@ -103,8 +103,8 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 
 | Feature | What it does | In co-op | Cost | Status |
 |---|---|---|---|---|
-| `foliage` | On low quality trees become flat pictures closer to you, and bushes and grass reach less far. Can be fixed at a level from `less` to `minimum`. | you | under 0.01 ms | works |
-| `shadow_cache` | The far part of the shadow of the sun and the moon is drawn on every second frame. On low quality less often still, and small things far away cast none. | you | under 0.01 ms | works |
+| `foliage` | Trees become flat pictures closer to you, and bushes and grass reach less far. On with the `low` preset; its level goes from `less` to `minimum`. | you | under 0.01 ms | works |
+| `shadow_cache` | The far part of the shadow of the sun and the moon is drawn on every second frame. With the `low` preset less often still, and small things far away cast none. | you | under 0.01 ms | works |
 | `sky_update` | The light and the reflections of the sky are computed five times a second. The game does it on every frame. | you | under 0.01 ms | works |
 | `light_culling` | Small lights far away, and their shadows, are left out. | you | under 0.01 ms | runs |
 | `ripple_sim` | Ripples on the sea are computed in full only close to the sea. | you | under 0.01 ms | runs |

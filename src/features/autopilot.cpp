@@ -1002,12 +1002,12 @@ private:
         return *f;
     }
     void SetMode(Feature& f, Mode mode) {
-        modes_.try_emplace(&f, settings::ModeOf(f));
+        modes_.try_emplace(&f, settings::StoredMode(f));
         settings::TryMode(f, mode);
     }
     bool SetFeature(const Args& a, const Frame&) {
         Mode mode{};
-        if (!settings::ParseMode(a[1], &mode)) Fail("\"" + a[1] + "\" is not on, off or auto");
+        if (!settings::ParseMode(a[1], &mode)) Fail("\"" + a[1] + "\" is not on, off, always or preset");
         if (!Same(a[0], "all")) {
             SetMode(Named_(a[0]), mode);
             return true;
@@ -1017,7 +1017,7 @@ private:
         return true;
     }
     void Set(OptionBase& option, const std::string& value) {
-        options_.try_emplace(&option, option.Get());
+        options_.try_emplace(&option, option.Stored());
         if (!option.Set(value)) Fail("\"" + value + "\" is not one of " + option.Range());
         LOGI("autopilot:   %s=%s", option.Key(), option.Get().c_str());
     }
@@ -1235,7 +1235,7 @@ const std::vector<Autopilot::Entry>& Autopilot::Table() {
          "build beam|wall X Y|ground Z YAW [LOGS]; build beam|wall here [METRES] [SIDEWAYS] [LOGS]"},
         {"find", 1, 2, 10, true, &A::FindNear, "find CLASS [AMOUNT]"},
         {"console", 1, 12, 10, true, &A::ConsoleLine, "console COMMAND [ARGUMENTS]"},
-        {"feature", 2, 2, 10, false, &A::SetFeature, "feature ID|all on|off|auto"},
+        {"feature", 2, 2, 10, false, &A::SetFeature, "feature ID|all on|off|always|preset"},
         {"option", 3, 3, 10, false, &A::SetOption, "option FEATURE NAME VALUE"},
         {"mod", 1, 1, 10, false, &A::Mod, "mod on|off"},
         {"quality", 1, 1, 10, false, &A::Quality, "quality auto|low|medium|high|ultra"},

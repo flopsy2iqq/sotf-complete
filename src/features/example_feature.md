@@ -22,7 +22,7 @@ public:
     MyFeature() : Feature({.id = "my_feature",          // = file name = key in the ini
                            .section = "light",          // sound, light, particles, world, interface, speed, cinema
                            .kind = Kind::kLocal,
-                           .mode = Mode::kAuto,
+                           .mode = Mode::kOn,           // the default; or .from = Tier::kHigh: goes by the preset
                            .title = {"...", "..."},     // English, Russian
                            .help = {"...", "..."},
                            .interval = 0.1f,            // seconds; 0 = every frame

@@ -36,7 +36,7 @@ Tried on 27 December 2026 with sotf-dlssg 0.1.0 at 3X on an RTX 3080: the game d
 
 RedLoader and its mods can stay. The setup program does not change them.
 
-Some mods do the same as one of the features of sotf-complete. A feature set to `auto` then stays off, and the log says why. Set it to `on` if you want it anyway. The mods it looks for in the folder `Mods`:
+Some mods do the same as one of the features of sotf-complete. Such a feature stays out of the way although it is `on`, and the mod's page and the log say why. Set it to `always` in `sotf-complete.ini` if you want it anyway. The mods it looks for in the folder `Mods`:
 
 - Sound Physics SOTF
 - More Than Little things
