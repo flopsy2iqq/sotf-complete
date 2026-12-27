@@ -70,7 +70,7 @@ TEST(GroundFog_OnAMountainTheMistStaysBelow) {
     w.game.frame.playerPos = {0, 400, 0};
     w.game.frame.hour = 7;
     w.game.Ticks(30, 0.1f);
-    CHECK(About(w.Value("Fog", "baseHeight"), 355, 0.1f));
+    CHECK(About(w.Value("Fog", "baseHeight"), 243, 0.1f));
 }
 
 TEST(GroundFog_WithoutATerrainTheLayerIsAtTheFeet) {

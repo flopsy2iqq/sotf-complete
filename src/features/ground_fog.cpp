@@ -65,6 +65,9 @@ float LayerOfHour(float hour) {
 // 1000 between the base and the top.
 constexpr float kNear = 50;     // the mean free path at the bottom
 constexpr float kHeight = 90;   // from the bottom to the top
+// Mist fills valleys, not mountains. Up there one looks down on it, instead of
+// standing in it with the sun in the eyes. The highest lake lies at 245 m.
+constexpr float kHighest = 243;
 constexpr float kShafts = 120;  // how far from the camera light shafts are drawn
 
 float OfSeason(Season season) {
@@ -221,7 +224,7 @@ private:
             const bool first = valleyAt_ == 0;
             valleyAt_ = frame.now + 1;
             const float feet = frame.playerPos.y;
-            float wanted = feet - 2;
+            float wanted = std::min(feet - 2, kHighest);
             if (Obj* terrain = ActiveTerrain()) {
                 const float ground = TerrainPosition(terrain).y;
                 float heights[16];
@@ -233,7 +236,7 @@ private:
                 // The sea is at height 0; a third of what is around is enough.
                 sea_ = std::min(static_cast<float>(std::count_if(heights, heights + 16, [](float h) { return h < -1; })) / 5.0f, 1.0f);
                 std::nth_element(heights, heights + 4, heights + 16);
-                wanted = std::clamp(heights[4], feet - 45, feet - 2);
+                wanted = std::min(std::clamp(heights[4], feet - 45, feet - 2), kHighest);
             }
             valleyTo_ = wanted;
             if (first) valley_ = wanted;
