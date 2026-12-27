@@ -176,6 +176,23 @@ fn installing_tells_proton_and_uninstalling_takes_it_back() {
     assert!(!pc.game.join("hid.dll").exists());
 }
 
+/// Proton does this when the game is set to an older Proton than before (it counts
+/// user.reg among its own files then), or when its folder was deleted.
+#[test]
+fn a_registry_that_proton_made_anew_gets_the_entry_again() {
+    let pc = linux("anew");
+    pc.does(Action::Install);
+    fs::write(&pc.reg, USER_REG).unwrap();
+    pc.does(Action::Install);
+    assert_eq!(read(&pc.reg), format!("{USER_REG}{OURS}"));
+    assert_eq!(pc.record(), Some(Written::Key));
+    // Without a second install there is nothing left to take out.
+    fs::write(&pc.reg, USER_REG).unwrap();
+    pc.does(Action::Uninstall);
+    assert_eq!(read(&pc.reg), USER_REG);
+    assert_eq!(pc.prefix(), ["user.reg"]);
+}
+
 #[test]
 fn an_entry_of_the_player_stays() {
     let pc = linux("theirs");
@@ -438,6 +455,19 @@ fn a_file_is_the_same_file_in_capital_letters() {
     assert_eq!(pc.run(Action::Install, &mut Script::new("y")), 0);
     assert!(!pc.game.join("hid.dll").exists(), "Wine would find two");
     assert_eq!(fs::read(pc.game.join("HID.dll")).unwrap(), our_dll("v1"));
+}
+
+/// KDE's file manager puts such a file into a folder whose view the player changed.
+#[cfg(unix)]
+#[test]
+fn a_file_of_the_file_manager_does_not_spoil_the_package() {
+    let pc = linux("dolphin");
+    let files = pc.env.exe.with_file_name("files");
+    write(&files.join(".directory"), "[Dolphin]\nViewMode=1\n");
+    pc.does(Action::Install);
+    assert!(!pc.game.join(".directory").exists());
+    write(&files.join("readme.txt"), "not listed");
+    assert_eq!(pc.run(Action::Install, &mut Script::silent()), 1);
 }
 
 /// The installed copy has to start by a double click.

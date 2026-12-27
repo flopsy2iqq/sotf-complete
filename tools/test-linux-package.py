@@ -4,10 +4,11 @@ Needs Linux and nothing else.
 
   python3 tools/test-linux-package.py build/package/sotf-complete-0.1.0-linux.tar.gz
 
-With --wine <program> it also needs Wine. The program is tools/wine-probe.rs, built for
+With --wine <folder> it also needs Wine. The folder holds tools/wine-probe.rs, built for
 Windows and named SonsOfTheForest.exe. It stands in for the game and shows that Wine
 gives a program the mod's hid.dll because of the entry the setup program writes, and
-only because of it.
+only because of it. (The folder, and not the program: with that name among its own
+arguments this script would look like the running game.)
 
 Everything is written below --work, which has to be a new folder.
 """
@@ -197,7 +198,10 @@ def test_double_click(pc):
 
 def test_wine(pc, probe):
     print("Wine")
-    wine, wineserver = shutil.which("wine"), shutil.which("wineserver")
+    # Debian and Ubuntu name the programs wine-stable and wineserver-stable, and give
+    # them their usual names by a link that may be missing.
+    wine, wineserver = (shutil.which(name) or shutil.which(f"{name}-stable") for name in ("wine", "wineserver"))
+    check(wine and wineserver, "Wine is installed", f"wine: {wine}, wineserver: {wineserver}")
     env = {**pc.env, "WINEPREFIX": str(pc.prefix), "WINEDEBUG": "-all", "WINEARCH": "win64"}
 
     def run(*args, **extra):
@@ -206,11 +210,12 @@ def test_wine(pc, probe):
     def ended():
         subprocess.run([wineserver, "-w"], env=env, check=True, timeout=120)
 
-    def which_hid():
+    def loads(whose, name):
         done = run(str(pc.game / "SonsOfTheForest.exe"))
         ended()
-        check(f"guid: {HID_GUID}" in done.stdout, "a call into hid.dll gets the right answer", done.stdout + done.stderr)
-        return done.stdout.splitlines()[0]
+        said = done.stdout.splitlines() + ["", ""]
+        check(said[0] == f"hid.dll: {whose}", name, done.stdout + done.stderr)
+        check(said[1] == f"guid: {HID_GUID}", "and a call into it gets the right answer", done.stdout + done.stderr)
 
     print("  " + run("--version").stdout.strip())
     pc.prefix.parent.mkdir(parents=True, exist_ok=True)
@@ -219,44 +224,53 @@ def test_wine(pc, probe):
     done = run("wineboot", "--init", WINEDLLOVERRIDES="mscoree,mshtml=")
     ended()
     check(pc.registry.exists(), "there is a prefix", done.stderr)
-    shutil.copy(probe, pc.game / "SonsOfTheForest.exe")
+    shutil.copy(probe / "SonsOfTheForest.exe", pc.game)
 
     shutil.copy(pc.folder / "files/hid.dll", pc.game)
-    said = which_hid()
-    check("system32" in said.lower(), "without the entry Wine takes its own hid.dll", said)
+    loads("Wine's", "without the entry Wine takes its own hid.dll")
     (pc.game / "hid.dll").unlink()
 
     pc.run("--install")
-    said = which_hid()
-    check("Sons Of The Forest\\hid.dll" in said, "with the entry it takes the mod's", said)
+    loads("the mod's", "with the entry it takes the mod's")
     # A change makes wineserver write the file anew, in its own way.
     run("reg", "add", "HKCU\\Software\\sotf-complete-test", "/v", "x", "/d", "y", "/f")
     ended()
     text = pc.registry.read_text()
     check("sotf-complete-test" in text and ENTRY.strip() not in text and '"hid"="native,builtin"' in text, "Wine keeps the entry", text)
-    check("Sons Of The Forest\\hid.dll" in which_hid(), "and still goes by it")
+    loads("the mod's", "and still goes by it")
 
+    log = pc.game / "sotf-complete/sotf-complete.log"
+    log.unlink(missing_ok=True)
     game = subprocess.Popen([wine, str(pc.game / "SonsOfTheForest.exe"), "wait"], env=env, stdout=subprocess.PIPE, text=True)
-    game.stdout.readline()
+    end = time.time() + 30
+    while not (log.exists() and log.stat().st_size) and time.time() < end:
+        time.sleep(0.2)
+    version = pc.folder.name.split("-")[2]
+    check(log.exists() and f"sotf-complete {version}" in log.read_text(), "the mod itself runs in Wine: it writes its log")
     said = pc.run("--uninstall", "--yes", expect=1)
     check("is running" in said, "a program in Wine is seen by its name", said)
     subprocess.run([wineserver, "-k"], env=env)
     game.wait()
     ended()
+    # After the game a wineserver stays for a moment; this one stays until it is told to go.
+    subprocess.run([wineserver, "-p"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    said = pc.run("--uninstall", "--yes", expect=1)
+    subprocess.run([wineserver, "-k"], env=env)
+    ended()
+    check("Proton is still running" in said, "and a wineserver without a program by its folder", said)
 
     pc.run("--uninstall", keys="n\n")
     text = pc.registry.read_text()
     check("SonsOfTheForest" not in text, "the entry is gone from what Wine wrote", text)
     check("sotf-complete-test" in text, "and nothing else")
     shutil.copy(pc.folder / "files/hid.dll", pc.game)
-    said = which_hid()
-    check("system32" in said.lower(), "Wine takes its own hid.dll again", said)
+    loads("Wine's", "Wine takes its own hid.dll again")
 
 
 def main():
     parser = argparse.ArgumentParser(description="Tests sotf-complete-<version>-linux.tar.gz")
     parser.add_argument("package", type=pathlib.Path)
-    parser.add_argument("--wine", type=pathlib.Path, metavar="PROGRAM", help="also test with Wine; tools/wine-probe.rs built as SonsOfTheForest.exe")
+    parser.add_argument("--wine", type=pathlib.Path, metavar="FOLDER", help="also test with Wine; the folder with tools/wine-probe.rs built as SonsOfTheForest.exe")
     parser.add_argument("--work", type=pathlib.Path, default=pathlib.Path("build/linux-test"))
     args = parser.parse_args()
     work = args.work.resolve()

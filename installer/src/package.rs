@@ -78,7 +78,9 @@ pub fn open(dir: &Path) -> Result<Option<Package>, Problem> {
 fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) -> std::io::Result<()> {
     for entry in fs::read_dir(dir)? {
         let path = entry?.path();
-        if path.is_dir() {
+        if cfg!(unix) && path.file_name().is_some_and(|name| name == ".directory") {
+            // KDE's file manager leaves it in a folder whose view was changed.
+        } else if path.is_dir() {
             walk(root, &path, out)?;
         } else if let Ok(rel) = path.strip_prefix(root) {
             out.push(rel.to_string_lossy().replace('/', "\\"));
