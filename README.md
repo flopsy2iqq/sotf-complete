@@ -38,13 +38,15 @@ The whole list, with the state of every feature: **[docs/FEATURES.md](docs/FEATU
 
 ## Speed
 
-The setting `quality` has four values: `auto`, `low`, `medium` and `high`. The goals are:
+The setting `quality` has four values: `auto`, `low`, `medium` and `high`. `low` is for slow computers and runs 9 to 18 % faster than the game without the mod; `medium` and `high` run as fast as the game.
 
-- `low` runs faster than the game without the mod,
-- `medium` runs no slower,
-- `high` may cost a little.
+| Frames per second | Without the mod | `low` | `medium` | `high` |
+|---|---|---|---|---|
+| A lake at noon | 113 | **124** | 112 | 112 |
+| Forest | 103 | **121** | 106 | 107 |
+| The lake in a storm | 106 | **116** | 107 | 104 |
 
-These are goals. Nothing has been measured in the game yet, and numbers will appear here only after that. The mod times its own work and writes the result into its log, so you will be able to check it on your PC.
+Measured on one PC with an RTX 3080 at 1920×1080, two runs of nine seconds each, with the camera standing still. There the processor sets the limit, and runs differ by up to 5 %. How much you gain depends on your PC. The mod's own work takes 0.05 to 0.1 ms per frame; it writes that into its log, so you can check it on yours.
 
 ## Requirements
 
