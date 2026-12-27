@@ -54,13 +54,13 @@ One file and one folder, no mod loader. The other players do not need it.
 
 ## Speed
 
-The setting `quality` has four values: `auto`, `low`, `medium` and `high`. `low` is for slow computers and runs 9 to 18 % faster than the game without the mod; `medium` and `high` run as fast as the game.
+The setting `quality` has four values: `auto`, `low`, `medium` and `high`. `low` is for slow computers and runs 8 to 17 % faster than the game without the mod; `medium` and `high` run about as fast as the game.
 
 | Frames per second | Without the mod | `low` | `medium` | `high` |
 |---|---|---|---|---|
-| A lake at noon | 113 | **124** | 112 | 112 |
-| Forest | 103 | **121** | 106 | 107 |
-| The lake in a storm | 106 | **116** | 107 | 104 |
+| A lake at noon | 113 | **125** | 114 | 113 |
+| Forest | 101 | **119** | 105 | 104 |
+| The lake in a storm | 107 | **115** | 104 | 105 |
 
 Measured on one PC with an RTX 3080 at 1920×1080, two runs of nine seconds each, with the camera standing still. DLSS and the frame generation of [sotf-dlssg](https://github.com/flopsy2iqq/sotf-dlssg) were on; the table counts only the frames the game draws itself. There the processor sets the limit, and runs differ by up to 5 %. How much you gain depends on your PC. The mod's own work takes 0.05 to 0.1 ms per frame; it writes that into its log, so you can check it on yours.
 
