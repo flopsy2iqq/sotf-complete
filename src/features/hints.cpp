@@ -133,19 +133,19 @@ private:
     static inline const std::array<Hint, 4> kHints{{
         {"strength",
          {"Carrying logs and stones makes you stronger: more health, harder blows",
-          "Чем больше носишь брёвна и камни, тем ты сильнее: больше здоровья, крепче удар"},
+          "Чем больше вы носите брёвна и камни, тем вы сильнее: больше здоровья, крепче удар"},
          &Hints::GotStronger},
         {"energy",
          {"Energy recovers only as far as food, water and sleep allow",
-          "Энергия восстанавливается лишь настолько, насколько ты сыт, напоен и выспался"},
+          "Энергия восстановится полностью, только если вы сыты, не хотите пить и выспались"},
          &Hints::EnergyIsCapped},
         {"repair",
          {"Damaged pieces of a building can be mended with the repair tool",
           "Повреждённые части постройки чинит ремонтный инструмент"},
          &Hints::DamageIsNear},
         {"settings",
-         {"sotf-complete: every change has a switch in the game's options",
-          "sotf-complete: всё, что меняет мод, включается и выключается в настройках игры"},
+         {"sotf-complete has a page of its own in the game's options",
+          "У sotf-complete есть своя страница в настройках игры"},
          &Hints::Always},
     }};
 
