@@ -25,9 +25,6 @@ SC_METHOD(FindObjects, Object,
           "static UnityEngine.Object[] FindObjectsByType(System.Type, UnityEngine.FindObjectsInactive, "
           "UnityEngine.FindObjectsSortMode)",
           Obj*(Obj*, int32_t, int32_t));
-SC_METHOD(FindAnyObject, Object,
-          "static UnityEngine.Object FindAnyObjectByType(System.Type, UnityEngine.FindObjectsInactive)",
-          Obj*(Obj*, int32_t));
 SC_ENUM(kHideAndDontSave, "UnityEngine.HideFlags.HideAndDontSave", 61);
 SC_ENUM(kUnsorted, "UnityEngine.FindObjectsSortMode.None", 0);
 SC_ENUM(kActiveOnly, "UnityEngine.FindObjectsInactive.Exclude", 0);
@@ -59,6 +56,7 @@ SC_METHOD(CoTransform, Component, "UnityEngine.Transform get_transform()", Obj*(
 SC_CLASS(Behaviour, "UnityEngine", "Behaviour");
 SC_METHOD(BeEnabled, Behaviour, "System.Boolean get_enabled()", bool(Obj*));
 SC_METHOD(BeSetEnabled, Behaviour, "System.Void set_enabled(System.Boolean)", void(Obj*, bool));
+SC_CLASS(MonoBehaviour, "UnityEngine", "MonoBehaviour");
 
 SC_CLASS(TransformClass, "UnityEngine", "Transform");
 SC_METHOD(TrPosition, TransformClass, "UnityEngine.Vector3 get_position()", Vec3(Obj*));
@@ -166,6 +164,34 @@ const ListLayout& ListOf(Obj* list) {
     }
     return g_list;
 }
+// The same for a HashSet<T>; its slots are {hash, next, item} for a class T.
+struct SetLayout {
+    int slots = -1, last = -1;
+} g_set;
+
+// Every script class derives from MonoBehaviour, no engine class does.
+bool IsScript(const ClassRef& cls) {
+    for (Il2CppClass* c = cls.Get(); c; c = Api().ParentClass(c))
+        if (c == MonoBehaviour.Get()) return true;
+    return false;
+}
+
+// The last list of every engine class somebody scans.
+struct Shared {
+    Il2CppClass* cls;
+    bool inactive;
+    double at;
+    std::shared_ptr<const ObjArray> list;
+};
+std::vector<Shared>& Lists() {
+    static auto* lists = new std::vector<Shared>();
+    return *lists;
+}
+
+struct Moment {
+    uint32_t world = 0;
+    bool open = false;  // nobody would notice a search, and none was made in this frame
+} g_moment;
 
 }  // namespace
 
@@ -210,19 +236,47 @@ std::span<uint8_t> RawList(Obj* list, size_t elementSize) {
     return {Api().ArrayData(items), static_cast<size_t>(size) * elementSize};
 }
 
+std::span<const SetSlot> SetSlots(Obj* set) {
+    if (!set) return {};
+    if (g_set.slots < 0) {
+        std::string why;
+        Il2CppClass* cls = Api().ClassOf(set);
+        const int slots = Api().FieldOffset(cls, "_slots", nullptr, &why);
+        const int last = Api().FieldOffset(cls, "_lastIndex", "System.Int32", &why);
+        if (slots < 0 || last < 0) throw std::runtime_error("not a HashSet<T>: " + why);
+        g_set = {slots, last};
+    }
+    const auto* raw = reinterpret_cast<const uint8_t*>(set);
+    Obj* slots = *reinterpret_cast<Obj* const*>(raw + g_set.slots);
+    const int32_t used = *reinterpret_cast<const int32_t*>(raw + g_set.last);
+    if (!slots || used <= 0 || static_cast<size_t>(used) > Api().ArrayLength(slots)) return {};
+    return {reinterpret_cast<const SetSlot*>(Api().ArrayData(slots)), static_cast<size_t>(used)};
+}
+
 // ---- Finding objects
 
-ObjArray FindAll(const ClassRef& cls, bool inactiveToo) {
+ObjArray SlowFindAll(const ClassRef& cls, bool inactiveToo) {
     return ObjArray(FindObjects(cls.Type(), inactiveToo ? kInactiveToo : kActiveOnly, kUnsorted));
 }
-Obj* FindAny(const ClassRef& cls, bool inactiveToo) {
-    return OrNull(FindAnyObject(cls.Type(), inactiveToo ? kInactiveToo : kActiveOnly));
+ObjArray FindAll(const ClassRef& cls, bool inactiveToo) {
+    if (IsScript(cls))
+        throw std::logic_error(std::string(cls.Name()) + " is a script: a search for it takes 40 ms or more, see unity.h");
+    return SlowFindAll(cls, inactiveToo);
 }
 
 bool Scan::Begin(double now) {
     if (running_) return true;
     if (now - fetched_ < seconds_) return false;
-    list_ = FindAll(cls_, inactive_);
+    Shared* known = nullptr;
+    for (Shared& s : Lists())
+        if (s.cls == cls_.Get() && s.inactive == inactive_) known = &s;
+    if (!known) known = &Lists().emplace_back(Shared{cls_.Get(), inactive_, 0, nullptr});
+    if (!known->list || now < known->at || now - known->at > seconds_ / 2) {
+        known->list = std::make_shared<const ObjArray>(FindAll(cls_, inactive_));
+        known->at = now;
+    }
+    shared_ = known->list;
+    list_ = {shared_->begin(), shared_->end()};
     next_ = 0;
     fetched_ = now;
     running_ = true;
@@ -231,13 +285,37 @@ bool Scan::Begin(double now) {
 bool Scan::End() {
     if (next_ < list_.size()) return false;
     running_ = false;
-    list_ = ObjArray();
+    list_ = {};
+    shared_.reset();
     return true;
 }
 void Scan::Restart() {
     running_ = false;
-    list_ = ObjArray();
+    list_ = {};
+    shared_.reset();
     fetched_ = -1e9;
+    // Whoever still goes through it keeps it; the next one fetches its own.
+    std::erase_if(Lists(), [&](const Shared& s) { return s.cls == cls_.Get() && s.inactive == inactive_; });
+}
+
+const ObjArray& ScriptSearch::List() {
+    if (world_ == g_moment.world || !g_moment.open) {
+        if (world_ != g_moment.world) list_ = ObjArray();  // of a world that is gone
+        return list_;
+    }
+    g_moment.open = false;
+    world_ = g_moment.world;
+    return list_ = SlowFindAll(cls_, inactive_);
+}
+Obj* ScriptSearch::First() {
+    for (Obj* o : List())
+        if (Alive(o)) return o;
+    return nullptr;
+}
+void SearchMoment(uint32_t world, bool unnoticed) { g_moment = {world, unnoticed}; }
+void ForgetSearchesForTest() {
+    Lists().clear();
+    g_moment = {};
 }
 
 // ---- GameObjects and components

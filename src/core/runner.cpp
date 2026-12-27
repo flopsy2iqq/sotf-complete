@@ -12,6 +12,17 @@
 namespace sc::runner {
 namespace {
 
+// Ticks that took long enough to be a hitch.
+struct Slow {
+    int count = 0;
+    double worst = 0;  // ms
+    void Note(double ms) {
+        if (ms <= kSlowTickMs) return;
+        ++count;
+        worst = std::max(worst, ms);
+    }
+};
+
 struct Slot {
     State state = State::kOff;
     std::string reason;
@@ -27,6 +38,7 @@ struct Slot {
     double spent = 0, worst = 0;
     int ticks = 0;
     float averageMs = 0, tickMs = 0;
+    Slow slow, hidden;         // since the last cost line; hidden: while the screen was black
 };
 
 struct Runner {
@@ -34,8 +46,9 @@ struct Runner {
     double (*clock)() = nullptr;
     double windowStart = -1, statsAt = -1;
     int frames = 0;
-    double coreSpent = 0;
+    double coreSpent = 0, coreNow = 0;
     float coreMs = 0;
+    Slow coreSlow, coreHidden;
     bool decide = true;
     bool suspended = false;
     Role role = Role::kSingle;
@@ -170,6 +183,22 @@ void EndWindow(double now) {
     r.windowStart = now;
 }
 
+// "living_fire 2 (worst 3.1), ..." of all that had slow ticks, the worst first.
+std::string SlowTicks(Slow Slot::* which, const Slow& core) {
+    std::vector<std::pair<const char*, Slow>> list;
+    if (core.count) list.emplace_back("the core", core);
+    for (const auto& [f, s] : R().slots)
+        if ((s.*which).count) list.emplace_back(f->Id(), s.*which);
+    std::sort(list.begin(), list.end(), [](const auto& a, const auto& b) { return a.second.worst > b.second.worst; });
+    std::string out;
+    for (const auto& [name, slow] : list) {
+        char text[128];
+        std::snprintf(text, sizeof(text), "%s%s %d (worst %.1f)", out.empty() ? "" : ", ", name, slow.count, slow.worst);
+        out += text;
+    }
+    return out.empty() ? "none" : out;
+}
+
 void WriteStats(const Frame& frame) {
     std::vector<std::pair<float, const Feature*>> costs;
     for (const auto& [f, s] : R().slots)
@@ -186,7 +215,14 @@ void WriteStats(const Frame& frame) {
     constexpr const char* kTiers[] = {"low", "medium", "high"};
     LOGI("cost: %.3f ms per frame and %.3f for the core, quality %s; %s", TotalMs(), R().coreMs, kTiers[static_cast<int>(frame.tier)],
          top.empty() ? "nothing ran" : top.c_str());
-    for (auto& [f, s] : R().slots) s.worst = 0;
+    // The proof that nothing of the mod can be felt: whose ticks were long enough to be a hitch.
+    LOGI("ticks above %.0f ms: %s; behind the black screen: %s", kSlowTickMs,
+         SlowTicks(&Slot::slow, R().coreSlow).c_str(), SlowTicks(&Slot::hidden, R().coreHidden).c_str());
+    for (auto& [f, s] : R().slots) {
+        s.worst = 0;
+        s.slow = s.hidden = {};
+    }
+    R().coreSlow = R().coreHidden = {};
 }
 
 }  // namespace
@@ -209,6 +245,11 @@ void Tick(const Frame& frame) {
     Runner& r = R();
     const double start = Clock();
     if (r.windowStart < 0) r.windowStart = r.statsAt = start;
+    const double core = std::exchange(r.coreNow, 0.0);
+    (frame.unseen ? r.coreHidden : r.coreSlow).Note(core);
+    if (!frame.unseen) r.coreSpent += core;
+    unity::SearchMoment(frame.world, frame.place == Place::kMenu || frame.unseen || frame.paused);
+    double starting = 0;  // ms that features took for their first ticks in this frame
     if (frame.role != r.role) {
         r.role = frame.role;
         r.decide = true;
@@ -242,6 +283,11 @@ void Tick(const Frame& frame) {
             continue;
         }
         SetState(*f, s, State::kRunning);
+        // The first tick looks for things and makes objects. When a world is
+        // entered all features have theirs: they take turns, so that it is many
+        // short frames and not a long one.
+        const bool first = !s.active && !f->Info().always;
+        if (first && starting > kSlowTickMs) continue;
         if (s.active) {
             s.dt += frame.dt;
             s.gameDt += frame.gameDt;
@@ -261,15 +307,20 @@ void Tick(const Frame& frame) {
         const double before = Clock();
         const GuardResult result = Guarded([&] { f->Tick(own); });
         const double took = Clock() - before;
-        s.spent += took;
-        s.worst = std::max(s.worst, took);
-        ++s.ticks;
+        if (first) starting += took * 1000;
+        (frame.unseen ? s.hidden : s.slow).Note(took * 1000);
+        if (!frame.unseen) {  // what nobody sees is no reason to run it less often
+            s.spent += took;
+            s.worst = std::max(s.worst, took);
+            ++s.ticks;
+        }
         if (!result) Failed(*f, s, "tick", result, frame.now);
     }
     r.decide = false;
-    ++r.frames;
     const double now = Clock();
-    if (now - r.windowStart >= kWindow) EndWindow(now);
+    if (!frame.unseen) ++r.frames;
+    else if (r.frames == 0) r.windowStart = now;  // averages are of frames that are seen
+    if (r.frames && now - r.windowStart >= kWindow) EndWindow(now);
     if (now - r.statsAt >= kStatsEvery) {
         r.statsAt = now;
         WriteStats(frame);
@@ -296,7 +347,7 @@ void Suspend(bool suspended) {
 }
 bool Suspended() { return R().suspended; }
 
-void NoteCoreCost(double milliseconds) { R().coreSpent += milliseconds; }
+void NoteCoreCost(double milliseconds) { R().coreNow += milliseconds; }
 
 void SettingsChanged() { R().decide = true; }
 

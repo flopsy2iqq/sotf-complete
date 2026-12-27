@@ -56,8 +56,13 @@ The results are `.work/build/Release/hid.dll` and `sotf-complete.ini` beside it.
   player leaves the world and after a fault, possibly twice, possibly when the game's objects are gone.
 - A value the game writes too is borrowed (`Borrowed<T>`), never owned. Other mods keep their say this way as well.
 - Objects are kept over frames in a `ManagedRef`, and pass `unity::Alive` before they are used again.
-- Searching the scene is done with `unity::Scan`, a few objects per tick. No managed allocation per tick; functions
-  that allocate say so in their header.
+- A search for a script class (MonoBehaviour) takes 40 to 100 ms in a loaded world, whatever it finds, and everybody
+  sees that. `unity::FindAll` and `unity::Scan` therefore refuse scripts. Take the game's own managers and lists, or
+  `unity::Scan` over an engine class (Light, Rigidbody) and `GetComponent` on each, or an `Overlap` around the player.
+  For something that is there from the start of a world and that nothing leads to, there is `unity::ScriptSearch`: it
+  searches once per world, behind the black screen. The fake game fails a test whose feature searches during play.
+- Once a minute the log says whose ticks took more than 2 ms (`ticks above 2 ms: ...`). It should say `none`.
+- No managed allocation per tick; functions that allocate say so in their header.
 - All features together have 0.30 ms per frame. The log has the cost of the dearest three once a minute. A feature that
   takes more than 0.15 ms on average is run less often, so always move things by `frame.dt`, which is the time since
   the feature's own last tick.
