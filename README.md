@@ -51,7 +51,7 @@ The setting `quality` has four values: `auto`, `low`, `medium` and `high`. `low`
 | Forest | 103 | **121** | 106 | 107 |
 | The lake in a storm | 106 | **116** | 107 | 104 |
 
-Measured on one PC with an RTX 3080 at 1920×1080, two runs of nine seconds each, with the camera standing still. There the processor sets the limit, and runs differ by up to 5 %. How much you gain depends on your PC. The mod's own work takes 0.05 to 0.1 ms per frame; it writes that into its log, so you can check it on yours.
+Measured on one PC with an RTX 3080 at 1920×1080, two runs of nine seconds each, with the camera standing still. DLSS and the frame generation of [sotf-dlssg](https://github.com/flopsy2iqq/sotf-dlssg) were on; the table counts only the frames the game draws itself. There the processor sets the limit, and runs differ by up to 5 %. How much you gain depends on your PC. The mod's own work takes 0.05 to 0.1 ms per frame; it writes that into its log, so you can check it on yours.
 
 ## Requirements
 

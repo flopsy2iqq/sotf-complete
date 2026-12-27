@@ -1,6 +1,6 @@
 # Compatibility
 
-sotf-complete is in development. This page says how it is built to get along with co-op and with other mods. None of the combinations has been tried in the game yet; when one has, this page will say so.
+sotf-complete is in development. This page says how it is built to get along with co-op and with other mods. So far only sotf-dlssg has been tried together with it in the game; co-op and the other mods have not. When one has, this page will say so.
 
 ## Co-op
 
@@ -29,6 +29,8 @@ If another program already uses `hid.dll`, the setup program asks before it does
 ## sotf-dlssg
 
 [sotf-dlssg](https://github.com/flopsy2iqq/sotf-dlssg) by the same author adds DLSS Frame Generation. The two mods use different files and folders and can be installed and removed in any order. sotf-complete does not touch the functions of the game that sotf-dlssg works with.
+
+Tried on 27 December 2026 with sotf-dlssg 0.1.0 at 3X on an RTX 3080: the game drew 111 frames per second, sotf-dlssg added 222, and neither log showed an error of the other.
 
 ## RedLoader and its mods
 
