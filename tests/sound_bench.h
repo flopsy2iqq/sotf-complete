@@ -105,6 +105,20 @@ public:
         }
     }
     void Settle() { bench.Settle(); }
+    // Keeps the recordings of an event in memory. The bench runs many times
+    // faster than the disk: a short sound would be over before it is read.
+    void Preload(const char* path) {
+        const sc::fmod::Instance i = sc::fmod::Find(path).Create();
+        REQUIRE(i);
+        i.SetVolume(0);
+        i.Start();
+        i.SetPaused(true);
+        for (int n = 0; n < 3; ++n) {
+            bench.Settle();
+            Sleep(30);
+        }
+        // Left paused: it goes with the system.
+    }
 
     // The loudness of the next seconds.
     Levels Listen(float seconds) {
@@ -199,7 +213,7 @@ private:
     }
 
     // Power in each band. A stream the bench read too late clicks: blocks far
-    // above the usual are left out.
+    // above the usual are left out, unless silence is the usual.
     static Levels Analyse(const std::vector<float>& x) {
         constexpr size_t kSize = 4096;
         std::vector<std::array<double, 4>> blocks;
@@ -220,7 +234,7 @@ private:
         for (const auto& p : blocks) total.push_back(p[0] + p[1] + p[2] + p[3]);
         std::vector<double> sorted = total;
         std::sort(sorted.begin(), sorted.end());
-        const double limit = sorted.empty() ? 0 : sorted[sorted.size() / 2] * 30 + 1e-12;
+        const double limit = sorted.empty() || sorted[sorted.size() / 2] < 1e-9 ? 1e9 : sorted[sorted.size() / 2] * 30;
         std::array<double, 4> sum{};
         double count = 0;
         for (size_t i = 0; i < blocks.size(); ++i) {
