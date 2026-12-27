@@ -61,6 +61,7 @@ void Apply(const IniFile& ini) {
     know(Get());
     for (Feature* f : Feature::All()) {
         know(*f);
+        if (f->Info().fixed) continue;
         known[f->Section()].insert(f->Id());
         Mode mode = f->Info().mode;
         const auto value = ini.Get(f->Section(), f->Id());
@@ -215,11 +216,13 @@ bool Poll(double now) {
 }
 
 Mode ModeOf(const Feature& feature) {
+    if (feature.Info().fixed) return Mode::kOn;
     const auto it = S().modes.find(&feature);
     return it == S().modes.end() ? feature.Info().mode : it->second;
 }
 
 void SetMode(Feature& feature, Mode mode) {
+    if (feature.Info().fixed) return;
     S().modes[&feature] = mode;
     Later(feature.Section(), feature.Id(), ModeText(mode));
 }
@@ -260,7 +263,7 @@ std::string DefaultIni() {
     WriteOptions(&out, Get());
     const char* section = "";
     for (const Feature* f : Feature::All()) {
-        if (f->Info().hidden) continue;
+        if (f->Info().hidden || f->Info().fixed) continue;
         if (std::strcmp(section, f->Section()) != 0) {
             section = f->Section();
             out += std::string("\n[") + section + "]\n";
