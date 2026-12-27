@@ -8,13 +8,19 @@
 // feature moves them with the hour, the season, the rain and the wind. It costs
 // nothing, because the shader does the same work with other numbers.
 //
-// The map leaves out the first 60 m, so a thin haze is added there through the
-// ordinary fog of the volumes. That is the fog in which the sun draws its shafts
-// between the trees, and the game thins it out at sunrise, when they would be at
-// their best. The haze is added to the game's fog and never replaces it: without
-// mist nothing of the feature is left in the picture.
+// The map leaves out the first 60 m. What the game has there is an even haze,
+// which swallows the sun: a grey veil and no light in it. In its place comes a
+// layer: dense at the bottom of the valley, gone at the height of the treetops.
+// The sun shines into it from above, and so it draws its shafts between the
+// trees, and mist lies on the lakes with clear mountains behind. The bottom of
+// the valley is looked up in the terrain, so on a mountain one stands above the
+// mist and does not carry it along. At night there is none: it would catch the
+// moonlight, and the nights are to stay dark.
 #include "feature.h"
 #include "light_look.h"
+
+#include <algorithm>
+#include <cmath>
 
 namespace sc {
 namespace {
@@ -23,6 +29,14 @@ SC_BINDINGS("ground_fog");
 SC_CLASS(Fog, "UnityEngine.Rendering.HighDefinition", "Fog");
 SC_FIELD(MeanFreePath, Fog, "UnityEngine.Rendering.MinFloatParameter meanFreePath", Obj*);
 SC_FIELD(DepthExtent, Fog, "UnityEngine.Rendering.MinFloatParameter depthExtent", Obj*);
+SC_FIELD(BaseHeight, Fog, "UnityEngine.Rendering.FloatParameter baseHeight", Obj*);
+SC_FIELD(TopHeight, Fog, "UnityEngine.Rendering.FloatParameter maximumHeight", Obj*);
+SC_FIELD(Anisotropy, Fog, "UnityEngine.Rendering.ClampedFloatParameter anisotropy", Obj*);
+SC_FIELD(SkyShare, Fog, "UnityEngine.Rendering.ClampedFloatParameter globalLightProbeDimmer", Obj*);
+SC_CLASS(Terrain, "UnityEngine", "Terrain");
+SC_METHOD(ActiveTerrain, Terrain, "static UnityEngine.Terrain get_activeTerrain()", Obj*());
+SC_METHOD(SampleHeight, Terrain, "System.Single SampleHeight(UnityEngine.Vector3)", float(Obj*, Vec3));
+SC_METHOD(TerrainPosition, Terrain, "UnityEngine.Vector3 GetPosition()", Vec3(Obj*));
 
 // Above the volumes of the hour (-10 to -7), below the menu's colour grades: one
 // of them has fog of its own.
@@ -35,6 +49,23 @@ float OfHour(float hour) {
     const float evening = std::min(InverseLerp(18.5f, 21.0f, hour), 1 - InverseLerp(22.5f, 24.0f, hour));
     return std::max(SmoothStep(morning), 0.4f * SmoothStep(evening));
 }
+
+// The same for the layer around the player: it stays a little by day, so that
+// there is air between the trees, and comes back when the sun is low.
+constexpr float kDay = 0.22f;
+float LayerOfHour(float hour) {
+    if (hour < 3.5f || hour > 21) return 0;
+    if (hour < 6) return SmoothStep(InverseLerp(3.5f, 6, hour));
+    if (hour < 11) return Lerp(1, kDay, SmoothStep(InverseLerp(8.3f, 11, hour)));
+    if (hour < 19) return Lerp(kDay, 0.55f, SmoothStep(InverseLerp(16, 18.5f, hour)));
+    return Lerp(0.55f, 0, SmoothStep(InverseLerp(19.5f, 21, hour)));
+}
+
+// The layer at full strength, in metres. HDRP lets fog thin out by a factor of
+// 1000 between the base and the top.
+constexpr float kNear = 50;     // the mean free path at the bottom
+constexpr float kHeight = 90;   // from the bottom to the top
+constexpr float kShafts = 120;  // how far from the camera light shafts are drawn
 
 float OfSeason(Season season) {
     switch (season) {
@@ -60,7 +91,7 @@ public:
                    .yields = {compat::kRealFog, compat::kRealWeather}}) {}
 
     Option<float> amount{this, "amount", 1, 0, 2, {"Amount of fog", "Сколько тумана"}, 0.1f};
-    Option<float> haze{this, "haze", 1, 0, 2, {"Thin haze close to you", "Лёгкая дымка вблизи"}, 0.1f};
+    Option<float> haze{this, "haze", 1, 0, 2, {"Mist and sun shafts around you", "Дымка и лучи солнца вокруг вас"}, 0.1f};
 
     bool Resolve(std::string*) override {
         ids_[kDensity] = unity::PropertyId("_HeightBasedFogIntensity");
@@ -73,7 +104,8 @@ public:
         const float wanted = Mist(frame);
         // Fog comes and goes over a minute or two, but it is there when the
         // player arrives in the world.
-        mist_ = started_ && !leap_.Happened(frame) ? MoveTowards(mist_, wanted, frame.dt / 90) : wanted;
+        const bool arrived = leap_.Happened(frame) || !started_;
+        mist_ = arrived ? wanted : MoveTowards(mist_, wanted, frame.dt / 90);
         started_ = true;
         const float m = mist_ * amount;
 
@@ -89,7 +121,9 @@ public:
                 LOGW("ground_fog: this version of the game has no valley fog; only the haze is left");
         }
 
-        Haze(frame.inOutsideWorld && !frame.inCave ? mist_ * haze : 0, frame);
+        const float layer = LayerNow(frame);
+        layer_ = arrived ? layer : MoveTowards(layer_, layer, frame.dt / 45);
+        Haze(frame.inOutsideWorld && !frame.inCave && !frame.underwater ? layer_ * haze : 0, frame);
     }
 
     void Reset() override {
@@ -98,8 +132,10 @@ public:
                 base_[i].Restore(unity::GetGlobalFloat(ids_[i]), [&](float v) { unity::SetGlobalFloat(ids_[i], v); });
         volume_.Destroy();
         distance_.Reset();
-        extent_.Reset();
+        for (ManagedRef* p : {&extent_, &bottom_, &top_, &forward_, &sky_}) p->Reset();
         look_.Reset();
+        valleyAt_ = 0;
+        layer_ = 0;
         shown_ = 0;
         lookAt_ = 0;
         started_ = false;
@@ -120,6 +156,15 @@ private:
         return mist < 0.02f ? 0 : mist;  // a clear noon is the game's
     }
 
+    static float LayerNow(const Frame& f) {
+        // Falling rain and snow have fog of the game's own. Wet ground steams
+        // afterwards, as long as the sun is up.
+        if (f.rain != Rain::kNone || f.snowing) return 0;
+        const float hour = LayerOfHour(f.hour);
+        const float wet = 0.45f * SmoothStep(InverseLerp(0.3f, 0.9f, f.wetness)) * std::min(hour / kDay, 1.0f);
+        return Clamp01((hour + wet) * OfSeason(f.season)) * (1 - 0.6f * Clamp01(f.wind));
+    }
+
     // Fog adds up by its density, one divided by the mean free path.
     void Haze(float strength, const Frame& frame) {
         // In and out of a cave within a second and a half.
@@ -130,6 +175,10 @@ private:
                 Obj* fog = volume_.Add(Fog);
                 distance_.Set(MeanFreePath.Get(fog));
                 extent_.Set(DepthExtent.Get(fog));
+                bottom_.Set(BaseHeight.Get(fog));
+                top_.Set(TopHeight.Get(fog));
+                forward_.Set(Anisotropy.Get(fog));
+                sky_.Set(SkyShare.Get(fog));
             }
         }
         if (!volume_) return;
@@ -138,15 +187,55 @@ private:
         if (frame.now >= lookAt_) {
             lookAt_ = frame.now + 0.5;
             look_.Update(frame.now);
-            game_ = std::max(look_.Below(kPriority, Fog, MeanFreePath, 2000.0f), 1.0f);
-            gameExtent_ = look_.Below(kPriority, Fog, DepthExtent, 36.0f);
+            game_.distance = std::max(look_.Below(kPriority, Fog, MeanFreePath, 2000.0f), 1.0f);
+            game_.extent = look_.Below(kPriority, Fog, DepthExtent, 36.0f);
+            game_.bottom = look_.Below(kPriority, Fog, BaseHeight, 0.0f);
+            game_.top = look_.Below(kPriority, Fog, TopHeight, 50.0f);
+            game_.forward = look_.Below(kPriority, Fog, Anisotropy, 0.0f);
+            game_.sky = look_.Below(kPriority, Fog, SkyShare, 1.0f);
         }
-        const bool fast = frame.tier == Tier::kHigh;
-        hdrp::Override(distance_.Get(), 1 / (1 / game_ + shown_ / (fast ? 700.0f : 1000.0f)));
+        FollowValley(frame);
+        // The game's haze turns into the layer while the first fifth of it comes.
+        const float ours = Clamp01(shown_ * 5);
+        // A low sun is right in the picture, with fog that throws its light
+        // forward it burns out. In the evening it is always low.
+        const float evening = InverseLerp(15, 18, frame.hour);
+        hdrp::Override(distance_.Get(), 1 / ((1 - ours) / game_.distance + shown_ / kNear));
+        hdrp::Override(bottom_.Get(), Lerp(game_.bottom, valley_, ours));
+        hdrp::Override(top_.Get(), Lerp(game_.top, valley_ + kHeight, ours));
+        hdrp::Override(forward_.Get(), Lerp(game_.forward, Lerp(0.5f, 0.2f, evening), ours));
+        hdrp::Override(sky_.Get(), Lerp(game_.sky, std::min(game_.sky, 0.5f), ours));
         // Light shafts exist only this far from the camera. The number of cells
         // stays the same, they get longer.
-        if (fast) hdrp::Override(extent_.Get(), std::max(gameExtent_, Lerp(gameExtent_, 72.0f, shown_)));
+        if (frame.tier != Tier::kLow)
+            hdrp::Override(extent_.Get(), std::max(game_.extent, Lerp(game_.extent, kShafts, ours)));
         else hdrp::ClearOverride(extent_.Get());
+    }
+
+    // The bottom of the valley: the height that a quarter of the ground around
+    // lies below. Never far below the player, and never above their feet.
+    void FollowValley(const Frame& frame) {
+        if (frame.now >= valleyAt_) {
+            const bool first = valleyAt_ == 0;
+            valleyAt_ = frame.now + 1;
+            const float feet = frame.playerPos.y;
+            float wanted = feet - 2;
+            if (Obj* terrain = ActiveTerrain()) {
+                const float ground = TerrainPosition(terrain).y;
+                float heights[16];
+                for (int i = 0; i < 16; ++i) {
+                    const float angle = static_cast<float>(i) * 0.3926991f, away = i % 2 ? 70.0f : 150.0f;
+                    heights[i] = ground + SampleHeight(terrain, frame.playerPos + Vec3{std::cos(angle) * away, 0,
+                                                                                      std::sin(angle) * away});
+                }
+                std::nth_element(heights, heights + 4, heights + 16);
+                wanted = std::clamp(heights[4], feet - 45, feet - 2);
+            }
+            valleyTo_ = wanted;
+            if (first) valley_ = wanted;
+        }
+        // A teleport takes the layer along at once, a walk slowly.
+        valley_ = std::fabs(valleyTo_ - valley_) > 60 ? valleyTo_ : MoveTowards(valley_, valleyTo_, frame.dt * 2);
     }
 
     void Global(int which, float factor) {
@@ -159,10 +248,13 @@ private:
     hdrp::OwnVolume volume_;
     light::GameLook look_;
     light::Leap leap_;
-    ManagedRef distance_, extent_;
-    float mist_ = 0, shown_ = 0;
-    float game_ = 2000, gameExtent_ = 36;  // the game's fog at this hour, in metres
-    double retry_ = 0, lookAt_ = 0;
+    ManagedRef distance_, extent_, bottom_, top_, forward_, sky_;
+    float mist_ = 0, layer_ = 0, shown_ = 0;
+    struct {  // the game's fog at this hour, in metres
+        float distance = 2000, extent = 36, bottom = 0, top = 50, forward = 0, sky = 1;
+    } game_;
+    float valley_ = 0, valleyTo_ = 0;
+    double retry_ = 0, lookAt_ = 0, valleyAt_ = 0;
     bool started_ = false, told_ = false;
 };
 SC_FEATURE(GroundFog);

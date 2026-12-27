@@ -20,10 +20,19 @@ struct FogWorld : LightWorld {
         Look({Fog(2000)});
         sunrise = NewVolume("SunUpToDownBalancePostEffects", -8, {Fog(5000)}, 0);
     }
+    // Ground of this height at a place; the terrain itself lies at y = 10.
+    void Ground(std::function<float(sc::Vec3)> height) {
+        Obj* terrain = game.Component(game.NewGameObject("Terrain", {"UnityEngine.Terrain"}), "UnityEngine.Terrain");
+        game.On("UnityEngine.Terrain::get_activeTerrain", [terrain](Call& c) { c.Return(terrain); });
+        game.On("UnityEngine.Terrain::GetPosition", [](Call& c) { c.Return(sc::Vec3{0, 10, 0}); });
+        game.On("UnityEngine.Terrain::SampleHeight", [height](Call& c) { c.Return(height(c.Arg<sc::Vec3>(0)) - 10); });
+    }
     Obj* Fog(float distance) {
         Obj* c = NewComponent("Fog");
         Param(c, "meanFreePath", kRp + "MinFloatParameter", distance);
         Param(c, "depthExtent", kRp + "MinFloatParameter", 36.0f);
+        Param(c, "baseHeight", kRp + "FloatParameter", 0.0f);
+        Param(c, "maximumHeight", kRp + "FloatParameter", 400.0f);
         return c;
     }
 };
@@ -40,30 +49,50 @@ TEST(GroundFog_LiesInTheValleysInTheMorning) {
     CHECK(About(w.globals[w.top], 170.8f * 1.4f, 0.1f));
 }
 
-TEST(GroundFog_TheHazeIsAddedToTheGamesFog) {
+TEST(GroundFog_AMorningLayerLiesOnTheBottomOfTheValley) {
     FogWorld w;
     w.Air();
-    w.game.frame.hour = 6.5f;
+    w.Ground([](sc::Vec3 at) { return at.x > 0 ? 130.0f : 90.0f; });  // a slope to one side
+    w.game.frame.playerPos = {0, 100, 0};
+    w.game.frame.hour = 7;
     w.game.Ticks(30, 0.1f);
     CHECK_EQ(w.Weight("sotf-complete haze"), 1.0f);
-    CHECK(About(1000 / w.Value("Fog", "meanFreePath"), 1000 / 2000.0f + 1000 / 700.0f));
-    CHECK(About(w.Value("Fog", "depthExtent"), 72));  // light shafts further away
-    w.game.Field<float>(w.sunrise, "weight") = 1;
-    w.game.Ticks(10, 0.1f);
-    CHECK(About(1000 / w.Value("Fog", "meanFreePath"), 1000 / 5000.0f + 1000 / 700.0f));
+    CHECK(About(w.Value("Fog", "meanFreePath"), 50, 0.1f));
+    CHECK(About(w.Value("Fog", "baseHeight"), 90, 0.1f));
+    CHECK(About(w.Value("Fog", "maximumHeight"), 180, 0.1f));
+    CHECK(About(w.Value("Fog", "depthExtent"), 120));  // light shafts further away
 }
 
-TEST(GroundFog_LessHazeAndNoLongShaftsOnASlowerComputer) {
+TEST(GroundFog_OnAMountainTheMistStaysBelow) {
     FogWorld w;
     w.Air();
-    w.game.frame.tier = sc::Tier::kMedium;
-    w.game.frame.hour = 6.5f;
+    w.Ground([](sc::Vec3) { return 100.0f; });
+    w.game.frame.playerPos = {0, 400, 0};
+    w.game.frame.hour = 7;
     w.game.Ticks(30, 0.1f);
-    CHECK(About(1000 / w.Value("Fog", "meanFreePath"), 1000 / 2000.0f + 1000 / 1000.0f));
+    CHECK(About(w.Value("Fog", "baseHeight"), 355, 0.1f));
+}
+
+TEST(GroundFog_WithoutATerrainTheLayerIsAtTheFeet) {
+    FogWorld w;
+    w.Air();
+    w.game.frame.playerPos = {0, 100, 0};
+    w.game.frame.hour = 7;
+    w.game.Ticks(30, 0.1f);
+    CHECK(About(w.Value("Fog", "baseHeight"), 98, 0.1f));
+}
+
+TEST(GroundFog_NoLongShaftsOnASlowComputer) {
+    FogWorld w;
+    w.Air();
+    w.game.frame.tier = sc::Tier::kLow;
+    w.game.frame.hour = 7;
+    w.game.Ticks(30, 0.1f);
+    CHECK(About(w.Value("Fog", "meanFreePath"), 50, 0.1f));
     CHECK(!w.Overrides("Fog", "depthExtent"));
 }
 
-TEST(GroundFog_NothingIsLeftOfTheMorningAtNoon) {
+TEST(GroundFog_AThinLayerIsLeftAtNoon) {
     FogWorld w;
     w.Air();
     w.game.frame.hour = 6.5f;
@@ -71,15 +100,44 @@ TEST(GroundFog_NothingIsLeftOfTheMorningAtNoon) {
     w.game.frame.hour = 12;  // the player slept, or a console changed the hour
     w.game.frame.wetness = 0.25f;
     w.game.Ticks(30, 0.1f);
-    CHECK(About(w.globals[w.density], 0.6f, 1e-4f));
-    CHECK_EQ(w.Weight("sotf-complete haze"), 0.0f);
+    CHECK(About(w.globals[w.density], 0.6f, 1e-4f));  // the valley's is the game's again
+    CHECK(About(w.Value("Fog", "meanFreePath"), 50 / 0.22f, 1.0f));
 }
 
-TEST(GroundFog_NoonIsTheGames) {
+TEST(GroundFog_TheNightHasNoLayer) {
     FogWorld w;
+    w.Air();
+    for (float hour : {21.5f, 0.0f, 3.0f}) {
+        w.game.frame.hour = hour;
+        w.game.Ticks(30, 0.1f);
+        CHECK_EQ(w.Weight("sotf-complete haze"), -1.0f);
+    }
+}
+
+TEST(GroundFog_RainAndSnowHaveTheGamesFog) {
+    FogWorld w;
+    w.Air();
+    w.game.frame.hour = 7;
+    w.game.frame.snowing = true;
     w.game.Ticks(5, 0.1f);
-    CHECK(About(w.globals[w.density], 0.6f, 0.001f));
     CHECK_EQ(w.Weight("sotf-complete haze"), -1.0f);
+}
+
+TEST(GroundFog_TheGamesHazeTurnsIntoTheLayerWithoutAJump) {
+    FogWorld w;
+    w.Air();
+    w.game.frame.hour = 3.4f;
+    w.game.Ticks(3, 0.1f);
+    float before = 1000 / 2000.0f, most = 0;
+    for (int i = 0; i < 900; ++i) {
+        w.game.frame.hour += 0.003f;
+        w.game.Ticks(1, 0.1f);
+        if (w.Weight("sotf-complete haze") != 1.0f) continue;
+        const float now = 1000 / w.Value("Fog", "meanFreePath");
+        most = std::max(most, std::fabs(now - before));
+        before = now;
+    }
+    CHECK(before > 14 && most < 0.35f);
 }
 
 TEST(GroundFog_WindDrivesItAway) {
@@ -96,6 +154,8 @@ TEST(GroundFog_WetGroundSteams) {
     w.game.frame.hour = 13;
     w.game.Ticks(5, 0.1f);
     CHECK(w.globals[w.density] > 0.7f && w.globals[w.density] < 0.9f);
+    w.game.Ticks(20, 0.1f);
+    CHECK(w.Value("Fog", "meanFreePath") < 50 / 0.4f);  // more than on a dry day
 }
 
 TEST(GroundFog_ChangesSlowly) {

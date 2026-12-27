@@ -78,6 +78,7 @@ const char* ParameterValue(const std::string& cls) {
     if (cls.ends_with(".ColorParameter") || cls.find("InterpColor") != cls.npos) return "UnityEngine.Color";
     if (cls.find("Vector2") != cls.npos) return "UnityEngine.Vector2";
     if (cls.find("Vector3") != cls.npos) return "UnityEngine.Vector3";
+    if (cls.find("Cubemap") != cls.npos) return "UnityEngine.Texture";
     if (cls.find("Vector4") != cls.npos) return "UnityEngine.Vector4";
     if (cls.find("Cascade") != cls.npos) return "System.Single";  // shares and borders of shadow cascades
     if (cls.find("AnimationCurve") != cls.npos) return "UnityEngine.AnimationCurve";
@@ -86,7 +87,7 @@ const char* ParameterValue(const std::string& cls) {
 int SizeOfValue(const std::string& type) {
     return type == "System.Boolean" ? 1 : type == "UnityEngine.Vector2" ? 8 : type == "UnityEngine.Vector3" ? 12
            : type == "UnityEngine.Color" || type == "UnityEngine.Vector4" ? 16
-           : type == "UnityEngine.AnimationCurve" ? 8 : 4;
+           : type == "UnityEngine.AnimationCurve" || type == "UnityEngine.Texture" ? 8 : 4;
 }
 bool IsParameter(const std::string& type) {
     return type.starts_with("UnityEngine.Rendering.") && type.ends_with("Parameter");

@@ -7,6 +7,7 @@
 //   volume off                     all of them away
 //   stack CLASS FIELD              what the camera gets for it, all volumes together
 //   field CLASS FIELD VALUE|?|off  a number of the nearest object of a class, held at that
+//   places                         the game's own list of places, with positions; seconds of the held keys
 #include <cstring>
 #include <deque>
 #include <vector>
@@ -29,6 +30,18 @@ SC_METHOD(TheManager, VolumeManager, "static UnityEngine.Rendering.VolumeManager
 SC_METHOD(StackOf, VolumeManager, "UnityEngine.Rendering.VolumeStack get_stack()", Obj*(Obj*));
 SC_CLASS(VolumeStack, "UnityEngine.Rendering", "VolumeStack");
 SC_METHOD(OfStack, VolumeStack, "UnityEngine.Rendering.VolumeComponent GetComponent(System.Type)", Obj*(Obj*, Obj*));
+
+SC_CLASS(GotoManager, "Sons.World", "GotoManager");
+SC_FIELD(Managers, GotoManager, "static System.Collections.Generic.List<Sons.World.GotoManager> _managers", Obj*);
+SC_FIELD(Locations, GotoManager, "System.Collections.Generic.List<Sons.World.GotoManager.Location> _locations", Obj*);
+SC_CLASS(Location, "Sons.World", "GotoManager.Location");
+SC_FIELD(PlaceId, Location, "System.String _id", Obj*);
+SC_FIELD(PlacePosition, Location, "UnityEngine.Vector3 _position", Vec3);
+SC_CLASS(Input, "UnityEngine.InputSystem", "InputSystem");
+SC_METHOD(Settings, Input, "static UnityEngine.InputSystem.InputSettings get_settings()", Obj*());
+SC_CLASS(InputSettings, "UnityEngine.InputSystem", "InputSettings");
+SC_FIELD(HoldTime, InputSettings, "System.Single m_DefaultHoldTime", float);
+SC_FIELD(SlowTapTime, InputSettings, "System.Single m_DefaultSlowTapTime", float);
 
 struct Held {
     std::string name;
@@ -217,6 +230,18 @@ bool Field(const Args& a, const Frame& f, const Step&) {
     return true;
 }
 
+bool Places(const Args&, const Frame&, const Step&) {
+    for (Obj* manager : unity::ListItems(Managers.Get()))
+        for (Obj* place : unity::ListItems(Locations.Get(manager))) {
+            const Vec3 at = PlacePosition.Get(place);
+            LOGI("autopilot:   place %s %.1f %.1f %.1f", Il2CppApi::Get().StringText(PlaceId.Get(place)).c_str(), at.x, at.y,
+                 at.z);
+        }
+    if (Obj* s = Settings())
+        LOGI("autopilot:   a held key counts after %.2f s, a slow tap after %.2f s", HoldTime.Get(s), SlowTapTime.Get(s));
+    return true;
+}
+
 }  // namespace
 
 bool LabReady(std::string* error) { return sc_bindings.Resolve(error); }
@@ -226,6 +251,7 @@ std::vector<MoreCommand> LabCommands() {
         {"global", 1, 5, 5, false, &Global, "global NAME ?|off|X [Y Z W]"},
         {"volume", 1, 6, 10, true, &Volume, "volume CLASS FIELD VALUE..., volume off"},
         {"stack", 2, 20, 5, true, &Stack, "stack CLASS FIELD..."},
+        {"places", 0, 0, 5, true, &Places, "places"},
         {"field", 3, 3, 10, true, &Field, "field CLASS FIELD ?|off|VALUE"},
     };
 }
