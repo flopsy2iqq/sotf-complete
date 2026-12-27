@@ -147,6 +147,7 @@ public:
                             "what is in the way",
                             "Пара слов под прицелом, когда деталь не ставится, и красный контур вокруг того, что "
                             "мешает"},
+                   .everyFrame = true,
                    .bindings = &sc_bindings,
                    .needs = {build::StateReady, build::AimReady, build::ChecksReady, build::OutlineReady,
                              build::TextReady}}) {}
@@ -155,7 +156,6 @@ public:
     bool Resolve(std::string* error) override { return build::PlaceChecks(error); }
 
     void Tick(const Frame& frame) override {
-        build::NewTick(frame.number);
         build::NewFrame(frame);
         build::SetWatching(true);
         if (!said_) LOGI("build_reason: ready, a red preview is explained after %.2f s", kPatience);

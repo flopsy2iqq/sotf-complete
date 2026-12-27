@@ -1,6 +1,7 @@
 // The words under the crosshair, and when there are none.
 #include "../src/features/build_checks.h"
 #include "build_world.h"
+#include "clock.h"
 #include "runner.h"
 
 using namespace sc_test;
@@ -217,6 +218,51 @@ TEST(BuildReason_LogsOnTheGround) {
     CHECK(sc::build::LastRefusal().collider == w.game.Component(other[0], "UnityEngine.Collider"));
     CHECK_EQ(w.Lines(), 1u);
 }
+
+// When it is run less often, ticks of the game pass between two of its own.
+TEST(BuildReason_KnowsWhatWasInTheWayAlsoWhenItTicksRarely) {
+    World w;
+    w.RedLog(w.stagedModule);
+    std::vector<sc::Obj*> other;
+    w.Building("other", 1, &other);
+    w.game.On(kGround + "::<CheckForInvalidPlacement>g__CheckForStructureProximity|23_1", [](Call& c) { c.Return(true); });
+    w.game.On("UnityEngine.Physics::OverlapBoxNonAlloc", [&](Call& c) {
+        reinterpret_cast<sc::Obj**>(sc::Il2CppApi::Get().ArrayData(c.Arg<sc::Obj*>(2)))[0] =
+            w.game.Component(other[0], "UnityEngine.Collider");
+        c.Return(1);
+    });
+    for (int i = 0; i < 20; ++i) {
+        w.game.Ticks(1, 0.1f);
+        w.game.frame.number += 5;
+        CHECK(TooClose(w.stagedModule, w.target, {}, sc::kIdentity, {1, 1, 1}));
+    }
+    w.game.Ticks(1, 0.1f);
+    CHECK_EQ(w.Says(), "Too close to another building");
+}
+
+TEST(BuildReason_ForgetsARefusalOfLongAgo) {
+    static double now = 0;
+    now = 500;
+    World w;
+    sc::SetRealSecondsForTest([] { return now; });
+    w.RedLog(w.stagedModule);
+    std::vector<sc::Obj*> other;
+    w.Building("other", 1, &other);
+    w.game.On(kGround + "::<CheckForInvalidPlacement>g__CheckForStructureProximity|23_1", [](Call& c) { c.Return(true); });
+    w.game.On("UnityEngine.Physics::OverlapBoxNonAlloc", [&](Call& c) {
+        reinterpret_cast<sc::Obj**>(sc::Il2CppApi::Get().ArrayData(c.Arg<sc::Obj*>(2)))[0] =
+            w.game.Component(other[0], "UnityEngine.Collider");
+        c.Return(1);
+    });
+    w.game.Ticks(1);
+    CHECK(TooClose(w.stagedModule, w.target, {}, sc::kIdentity, {1, 1, 1}));
+    now += 0.1;  // ten frames per second
+    CHECK(sc::build::LastRefusal().what == sc::build::InTheWay::kBuilding);
+    now += 0.4;  // the feature has not ticked meanwhile
+    CHECK(sc::build::LastRefusal().what == sc::build::InTheWay::kNothing);
+}
+
+TEST(BuildReason_IsNeverRunLessOften) { CHECK(sc::Feature::Find("build_reason")->Info().everyFrame); }
 
 TEST(BuildReason_ALogWithNothingToHoldIt) {
     World w;
