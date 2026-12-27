@@ -10,8 +10,9 @@ namespace sc::world {
 bool Ready(std::string* error);
 
 // Fills everything except tier. Each group (player, room, weather, time,
-// network) is guarded on its own: when one keeps failing it keeps its defaults,
-// and the log says so once.
+// network) is guarded on its own: when one keeps failing it goes back to its
+// defaults, and the log says so once. The default of the role is kClient, so
+// that nothing is changed for the others when nobody knows who is the host.
 void Fill(Frame* frame);
 
 // The player left the world, or the mod is switched off.

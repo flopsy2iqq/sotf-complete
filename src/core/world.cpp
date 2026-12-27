@@ -1,9 +1,8 @@
 #include "world.h"
 
-#include <windows.h>
-
 #include <cmath>
 
+#include "clock.h"
 #include "guard.h"
 #include "log.h"
 #include "unity.h"
@@ -91,8 +90,15 @@ SC_METHOD(IsClient, BoltNetwork, "static System.Boolean get_isClient()", bool())
 SC_METHOD(IsSinglePlayer, BoltNetwork, "static System.Boolean get_IsSinglePlayer()", bool());
 }  // namespace net
 
-// A part of the frame that is read every so often, and dropped when it keeps
-// failing: features then see its default values.
+constexpr double kRest = 5;     // seconds after a C# exception
+constexpr double kLongRest = 60;
+constexpr int kStrikes = 3;     // exceptions in a row
+
+// A part of the frame that is read every so often. A read that throws leaves
+// what was known; three in a row, a crash, or names that are not there put
+// everything back to `forget`, the defaults that features then see. After
+// exceptions it is asked again once a minute, for the game may have been in the
+// middle of something; after the other two never.
 struct Group {
     const char* name;
     BindTable* table;
@@ -101,8 +107,8 @@ struct Group {
     int state = 0;  // 0 not looked up, 1 fine, -1 given up
     int strikes = 0;
 
-    template <class F>
-    void Run(double now, F&& read) {
+    template <class F, class D>
+    void Run(double now, F&& read, D&& forget) {
         if (state < 0 || now < next) return;
         next = now + every;
         if (state == 0) {
@@ -110,38 +116,58 @@ struct Group {
             state = table->Resolve(&why) ? 1 : -1;
             if (state < 0) {
                 LOGW("world: %s is not known in this version of the game: %s", name, why.c_str());
+                forget();
                 return;
             }
         }
-        LARGE_INTEGER before, after, perSecond;
-        QueryPerformanceCounter(&before);
+        const double before = RealSeconds();
         const GuardResult r = Guarded(read);
-        QueryPerformanceCounter(&after);
-        QueryPerformanceFrequency(&perSecond);
-        const double ms = static_cast<double>(after.QuadPart - before.QuadPart) * 1000 / static_cast<double>(perSecond.QuadPart);
+        const double ms = (RealSeconds() - before) * 1000;
         if (ms > 20) LOG_LIMITED(Info, 10, "world: %s took %.0f ms to read", name, ms);
-        if (r) return;
-        LOGW("world: %s: %s", name, r.what.c_str());
-        next = now + 5;
-        if (r.fault == Fault::kCrash || ++strikes >= 3) {
+        if (r) {
+            if (strikes >= kStrikes) LOGI("world: %s can be read again", name);
+            strikes = 0;
+            return;
+        }
+        LOG_LIMITED(Warn, 30, "world: %s: %s", name, r.what.c_str());
+        next = now + kRest;
+        if (r.fault == Fault::kCrash) {
             state = -1;
             LOGE("world: %s is read no more", name);
+            forget();
+        } else if (++strikes >= kStrikes) {
+            next = now + kLongRest;
+            if (strikes == kStrikes) LOGE("world: %s keeps failing, the mod does without", name);
+            forget();
         }
     }
 };
 
-constexpr double kBlackScreen = 2;  // seconds after a world is entered in which nothing is seen yet
+// Seconds after a world is entered in which nothing is seen yet, counted in
+// Frame::dt: the first frame takes three seconds, and the screen is black after it too.
+constexpr double kBlackScreen = 2;
 constexpr int kRays = 48;
 constexpr int kRaysPerTick = 2;
 constexpr float kRayLength = 14;
 
+struct Sky {
+    Rain rain = Rain::kNone;
+    bool snowing = false;
+    float wetness = 0, wind = 0;
+    Season season = Season::kSummer;
+};
+struct Time {
+    float hour = 12;
+    bool night = false;
+};
+
 struct State {
-    LARGE_INTEGER start{}, last{};
+    double start = -1, last = 0;  // RealSeconds
     uint64_t number = 0;
-    // The world: its LocalPlayer, and when it was entered (-1: still loading).
+    // The world: its LocalPlayer, and how long one is in it (-1: still loading).
     uint32_t world = 1;
     ManagedRef local;
-    double enteredAt = -1;
+    double inWorld = -1;
     Group rooms{"the room", &room::sc_bindings, 0.25};
     Group rays{"openness", &sc_bindings, 0};
     Group weather{"the weather", &weather::sc_bindings, 0.25};
@@ -156,11 +182,10 @@ struct State {
     int nextRay = 0;
     bool filled = false;
     float openness = 1;
-    Rain rain = Rain::kNone;
-    bool snowing = false, night = false;
-    float wetness = 0, wind = 0, hour = 12;
-    Season season = Season::kSummer;
-    Role role = Role::kSingle;
+    Sky sky;
+    Time time;
+    // Whoever does not know is a guest: a guest changes nothing for the others.
+    Role role = Role::kClient;
 };
 State& S() {
     static auto* s = new State();
@@ -234,7 +259,10 @@ void FillPlayer(Frame* f) {
 
 void FillOpenness(Frame* f) {
     State& s = S();
-    s.rays.Run(f->now, [&] { CastRays(*f); });
+    s.rays.Run(f->now, [&] { CastRays(*f); }, [&] {
+        s.nextRay = 0;
+        s.filled = false;
+    });
     int free = 0;
     const int known = s.filled ? kRays : s.nextRay;
     for (int i = 0; i < known; ++i) free += s.free[i];
@@ -270,36 +298,36 @@ bool Ready(std::string* error) { return sc_bindings.Resolve(error); }
 
 void Fill(Frame* f) {
     State& s = S();
-    LARGE_INTEGER t, perSecond;
-    QueryPerformanceCounter(&t);
-    QueryPerformanceFrequency(&perSecond);
-    if (s.start.QuadPart == 0) s.start = s.last = t;
-    const auto seconds = [&](LARGE_INTEGER from) {
-        return static_cast<double>(t.QuadPart - from.QuadPart) / static_cast<double>(perSecond.QuadPart);
-    };
+    const double t = RealSeconds();
+    if (s.start < 0) s.start = s.last = t;
     f->number = ++s.number;
-    f->now = seconds(s.start);
-    f->dt = static_cast<float>(std::min(seconds(s.last), 0.1));
+    f->now = t - s.start;
+    f->dt = static_cast<float>(std::min(t - s.last, 0.1));
     s.last = t;
     f->gameDt = unity::DeltaTime();
-
-    s.net.Run(f->now, [&] {
-        s.role = !net::IsRunning() || net::IsSinglePlayer() ? Role::kSingle
-                 : net::IsClient()                          ? Role::kClient
-                                                            : Role::kServer;
-    });
-    f->role = s.role;
 
     f->place = Place::kMenu;
     Obj* local = unity::OrNull(PlayerInstance.Get());
     if (local != s.local.Get()) {
         s.local.Set(local);
-        s.enteredAt = -1;
+        s.inWorld = -1;
         ++s.world;
+        s.net.next = std::min(s.net.next, f->now);
     }
     f->world = s.world;
+
+    // While Bolt shuts down it still "runs", and IsSinglePlayer throws, for its
+    // socket is gone. IsClient does not throw, so a guest is asked for first.
+    s.net.Run(f->now, [&] {
+        s.role = !net::IsRunning()       ? Role::kSingle
+                 : net::IsClient()       ? Role::kClient
+                 : net::IsSinglePlayer() ? Role::kSingle
+                                         : Role::kServer;
+    }, [&] { s.role = Role::kClient; });
+    f->role = s.role;
+
     if (!local) return;
-    f->unseen = s.enteredAt < 0;
+    f->unseen = s.inWorld < 0;
     const int32_t view = CurrentView();
     if (view == kViewPlaneCrash || view == kViewLoading) {
         f->place = Place::kLoading;
@@ -309,36 +337,37 @@ void Fill(Frame* f) {
     f->place = Place::kWorld;
     FillPlayer(f);
     if (!f->InWorld()) return;
-    if (s.enteredAt < 0) s.enteredAt = f->now;
-    f->unseen = f->now - s.enteredAt < kBlackScreen;
+    s.inWorld = s.inWorld < 0 ? 0 : s.inWorld + f->dt;
+    f->unseen = s.inWorld < kBlackScreen;
 
-    s.rooms.Run(f->now, [&] { s.room = FindRoom(Lerp(f->playerPos, f->cameraPos, 0.6f), f->now); });
+    s.rooms.Run(f->now, [&] { s.room = FindRoom(Lerp(f->playerPos, f->cameraPos, 0.6f), f->now); },
+                [&] { s.room = Room::kNone; });
     f->room = f->inCave ? Room::kNone : s.room;
     FillOpenness(f);
 
     s.weather.Run(f->now, [&] {
         if (Obj* w = weather::Instance.Get(); unity::Alive(w)) {
-            s.rain = static_cast<Rain>(std::clamp(weather::RainKind.Get(w), 0, weather::kHeavy));
-            s.snowing = weather::Snowing.Get(w);
-            s.wetness = Clamp01(weather::Wetness.Get(w));
-            s.wind = Clamp01(weather::Wind.Get(w));
+            s.sky.rain = static_cast<Rain>(std::clamp(weather::RainKind.Get(w), 0, weather::kHeavy));
+            s.sky.snowing = weather::Snowing.Get(w);
+            s.sky.wetness = Clamp01(weather::Wetness.Get(w));
+            s.sky.wind = Clamp01(weather::Wind.Get(w));
         }
-        if (unity::Alive(weather::SeasonsInstance())) s.season = SeasonOf(weather::ActiveSeason());
-    });
-    f->rain = s.rain;
-    f->snowing = s.snowing;
-    f->wetness = s.wetness;
-    f->wind = s.wind;
-    f->season = s.season;
+        if (unity::Alive(weather::SeasonsInstance())) s.sky.season = SeasonOf(weather::ActiveSeason());
+    }, [&] { s.sky = {}; });
+    f->rain = s.sky.rain;
+    f->snowing = s.sky.snowing;
+    f->wetness = s.sky.wetness;
+    f->wind = s.sky.wind;
+    f->season = s.sky.season;
 
     s.clock.Run(f->now, [&] {
         constexpr int64_t kHour = 36000000000;  // a tick is 100 ns
         const int64_t ofDay = clock::GetTimeOfDay().ticks % (24 * kHour);
-        s.hour = static_cast<float>(static_cast<double>(ofDay) / static_cast<double>(kHour));
-        s.night = clock::IsNight();
-    });
-    f->hour = s.hour;
-    f->night = s.night;
+        s.time.hour = static_cast<float>(static_cast<double>(ofDay) / static_cast<double>(kHour));
+        s.time.night = clock::IsNight();
+    }, [&] { s.time = {}; });
+    f->hour = s.time.hour;
+    f->night = s.time.night;
 }
 
 void Reset() {

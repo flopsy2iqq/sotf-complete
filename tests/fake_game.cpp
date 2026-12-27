@@ -8,6 +8,7 @@
 #include "bind.h"
 #include "compat.h"
 #include "quality.h"
+#include "clock.h"
 #include "runner.h"
 #include "test_framework.h"
 #include "world.h"
@@ -136,6 +137,7 @@ FakeGame::FakeGame(std::vector<std::string> omit) {
 
 FakeGame::~FakeGame() {
     runner::ForgetForTest();
+    SetRealSecondsForTest(nullptr);
     // Work takes no time here, or a slow computer would have features slowed down in the middle of a test.
     runner::SetClockForTest([] { return 0.0; });
     world::ForgetForTest();
@@ -674,7 +676,7 @@ void FakeGame::EnterWorld(Vec3 at) {
     SetStatic("UnityEngine.Time", "timeScale", 1.0f);
     SetStatic("UnityEngine.Time", "deltaTime", frame.dt);
 
-    enteredAt_ = frame.now;
+    inWorld_ = 0;
     frame.world = ++g_worlds;
     frame.unseen = true;
     frame.place = Place::kWorld;
@@ -711,7 +713,7 @@ Feature& FakeGame::Only(const char* id) {
 
 void FakeGame::CheckPlaysWithoutSearching() {
     const Feature& feature = *Feature::Find(chosen_);
-    Ticks(20, 0.1f);  // the world comes up
+    Ticks(25, 0.1f);  // the world comes up
     const int before = scriptSearches;
     Ticks(1200, 0.1f);
     CHECK_EQ(scriptSearches, before);
@@ -723,7 +725,8 @@ void FakeGame::Ticks(int count, float dt) {
         frame.now += dt;
         frame.dt = frame.gameDt = dt;
         ++frame.number;
-        frame.unseen = frame.InWorld() && frame.now - enteredAt_ < 2;
+        inWorld_ += std::min(dt, 0.1f);
+        frame.unseen = frame.InWorld() && inWorld_ < 2;
         ticking_ = true;
         runner::Tick(frame);
         ticking_ = false;
