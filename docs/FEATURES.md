@@ -35,13 +35,13 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | Feature | What it does | In co-op | Cost | Status |
 |---|---|---|---|---|
 | `cave_eyes` | Eyes adapt in caves within seconds: what is close can be made out without a lamp, and caves stay dark. Off by default until it has been seen to work in the game. | you | not measured | written |
-| `night_mood` | Moonlit nights in which trees, water and the ground around you can be made out; darker without a moon or in a storm. | you | not measured | written |
+| `night_mood` | Moonlit nights in which trees, water and the ground around you can be made out; darker without a moon or in a storm. Off by default: the nights of the game are dark, and they stay so. | you | not measured | written |
 | `better_lighter` | Lighter, torch and flashlight reach further and end softly; the lighter's violet light shows colours again. | you | not measured | written |
 | `living_fire` | Fires duck and sway in the wind, and campfires light more of the ground around them. On fast computers the nearest fire casts shadows in the dark. | you | not measured | written |
 | `soft_shadows` | On fast computers the shadows of sun and moon reach 1.5 times further, and close ones stay as sharp. | you | not measured | written |
 | `ground_fog` | Mist in the morning, in the evening and after rain: in valleys, and between the trees, where the low sun draws light shafts. Nothing of it on a clear noon. | you | not measured | written |
 | `storm_light` | The light changes when a storm comes, and with clouds on LOW the blue sky closes. | you | not measured | written |
-| `color_grade` | Slight colour changes by time of day and weather, and shade you can see into, on top of whatever colour grade the player has. | you | not measured | written |
+| `color_grade` | Slight colour changes by time of day and weather, and shade you can see into, on top of whatever colour grade the player has. Nights are left as they are. | you | not measured | written |
 | `clean_picture` | Film grain, dark corners and colour fringes are reduced. What the game's menu switches off stays off. | you | not measured | written |
 | `texture_detail` | Sharper textures at a flat angle and at a distance, except on slow computers. | you | not measured | written |
 

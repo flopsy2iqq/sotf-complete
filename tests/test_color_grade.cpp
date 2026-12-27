@@ -46,6 +46,20 @@ TEST(ColorGrade_FollowsTheGamesVolumesOfTheHour) {
     CHECK(About(w.Contrast(), 28));
 }
 
+// A night is as dark as the game makes it: that is what makes it one.
+TEST(ColorGrade_NightsAreTheGamesAlsoInTheRain) {
+    GradeWorld w;
+    w.game.frame.night = true;
+    for (const sc::Rain rain : {sc::Rain::kNone, sc::Rain::kHeavy}) {
+        w.game.frame.rain = rain;
+        w.game.Ticks(300, 0.1f);
+        CHECK(About(w.Contrast(), 30));
+        CHECK(About(w.Saturation(), -8));
+        CHECK(About(w.Shade(), -0.4f, 0.001f));
+        CHECK(About(w.Highlights().r, 0.5f, 0.001f) && About(w.Highlights().b, 0.5f, 0.001f));
+    }
+}
+
 TEST(ColorGrade_LowSunIsWarmAndNightIsNot) {
     GradeWorld w;
     w.Sun(3);
@@ -53,8 +67,7 @@ TEST(ColorGrade_LowSunIsWarmAndNightIsNot) {
     CHECK(w.Highlights().r > 0.53f && w.Highlights().b < 0.47f);
     w.game.frame.night = true;
     w.game.Ticks(300, 0.1f);
-    CHECK(w.Highlights().r < 0.5f && w.Highlights().b > 0.5f);
-    CHECK(w.Shade() > -0.34f && w.Contrast() < 30);  // softer than the game
+    CHECK(w.Highlights().r < 0.501f && w.Highlights().b > 0.499f);
 }
 
 TEST(ColorGrade_NoTintIsStrong) {

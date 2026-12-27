@@ -31,9 +31,10 @@ struct NightWorld : LightWorld {
 
 }  // namespace
 
-TEST(NightMood_IsOnByDefault) {
+// The game's dark nights are liked; whoever cannot see in them switches this on.
+TEST(NightMood_IsOffByDefault) {
     NightWorld w;
-    CHECK(w.feature.Info().mode == sc::Mode::kAuto);
+    CHECK(w.feature.Info().mode == sc::Mode::kOff);
 }
 
 TEST(NightMood_DaysAreTheGames) {

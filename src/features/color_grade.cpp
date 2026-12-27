@@ -1,9 +1,9 @@
 // Colours that follow the hour and the weather.
 //
 // The game has one look for the whole day. This adds small steps on top of it:
-// clear colours by day, warm light while the sun is low, softer contrast and cool
-// shadows at night, paler colours in the rain, and a little light in the deepest
-// shade, which the game darkens by 40 %. The steps are added to the values the game's
+// clear colours by day, warm light while the sun is low, paler colours in the rain,
+// and a little light in the deepest shade, which the game darkens by 40 %. Nights
+// are the game's own: dark. The steps are added to the values the game's
 // volumes give at this hour, and small enough to look like light and not like a
 // filter.
 //
@@ -38,7 +38,7 @@ struct Mood {
 };
 constexpr Mood kDay{8, 7, 0.08f, {-0.006f, 0, 0.012f}, {0.010f, 0.004f, -0.008f}};
 constexpr Mood kLowSun{6, 9, 0.16f, {-0.012f, -0.002f, 0.022f}, {0.045f, 0.008f, -0.045f}};
-constexpr Mood kNight{-6, 0, 0.12f, {-0.012f, 0, 0.022f}, {-0.004f, 0, 0.008f}};
+constexpr Mood kNight{};
 constexpr Mood kRain{2, -4, 0.08f, {-0.006f, 0, 0.010f}, {-0.006f, 0.001f, 0.006f}};
 
 Mood Mix(const Mood& a, const Mood& b, float t) {
@@ -52,10 +52,10 @@ public:
         : Feature({.id = "color_grade",
                    .section = "light",
                    .title = {"Colours of the hour", "Цвета времени суток"},
-                   .help = {"Clearer colours by day, warmer light while the sun is low, cooler nights, and shade you can "
-                            "see into. Works on top of the colour grade from the game's menu.",
-                            "Чище краски днём, теплее свет низкого солнца, холоднее ночи, а в тени что-то видно. "
-                            "Работает поверх цветокоррекции из меню игры."},
+                   .help = {"Clearer colours by day, warmer light while the sun is low, and shade you can see into. "
+                            "Nights stay as dark as they are. Works on top of the colour grade from the game's menu.",
+                            "Чище краски днём, теплее свет низкого солнца, а в тени что-то видно. "
+                            "Ночи остаются такими же тёмными. Работает поверх цветокоррекции из меню игры."},
                    .interval = 0.1f,
                    .bindings = &sc_bindings,
                    .needs = {light::LookReady}}) {}
@@ -115,12 +115,10 @@ public:
 
 private:
     static Mood MoodOf(const Frame& frame) {
-        Mood mood = kNight;
-        if (!frame.night) {
-            // 0 at the horizon, 1 from 25 degrees up.
-            const float high = SmoothStep(InverseLerp(4, 25, light::LightElevation()));
-            mood = Mix(kLowSun, kDay, high);
-        }
+        if (frame.night) return kNight;
+        // 0 at the horizon, 1 from 25 degrees up.
+        const float high = SmoothStep(InverseLerp(4, 25, light::LightElevation()));
+        Mood mood = Mix(kLowSun, kDay, high);
         if (frame.rain != Rain::kNone || frame.snowing) mood = Mix(mood, kRain, frame.rain == Rain::kLight ? 0.5f : 0.9f);
         return mood;
     }
