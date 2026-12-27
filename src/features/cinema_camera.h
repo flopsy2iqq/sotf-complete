@@ -58,12 +58,13 @@ Pose CurrentPose();
 void ForgetHistory(Obj* camera);
 
 // The player's body, hands and everything they hold and wear: not drawn while
-// hidden. What they pick up meanwhile is found within half a second.
+// hidden. What they pick up meanwhile is found within a tenth of a second.
 class PlayerHide {
 public:
     void Update(double now);  // every tick while they are to stay hidden
     void Restore();
     bool Active() const { return active_; }
+    size_t Count() const { return hidden_.size(); }
 
 private:
     bool active_ = false;

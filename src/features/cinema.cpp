@@ -13,6 +13,7 @@
 // because the host's creatures live around the host's camera.
 #include "cinema.h"
 
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -139,8 +140,13 @@ private:
         return *key;
     }
 
+    static double Milliseconds() {
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
+
     void Enter(const Frame& frame) {
         std::string why;
+        const double start = Milliseconds();
         const Pose now = CurrentPose();
         if (!hold_.Take(frame.role == Role::kSingle, &why)) {
             LOGI("cinema: not now: %s", why.c_str());
@@ -157,7 +163,7 @@ private:
         fov_ = wantedFov_ = now.fov;
         velocity_ = {};
         flying_ = false;
-        LOGI("cinema: the camera is out");
+        LOGI("cinema: the camera is out, in %.1f ms", Milliseconds() - start);
     }
 
     void Leave(const char* why) {
@@ -188,7 +194,11 @@ private:
             stopped_ = !stopped_;
             SetTimeScale(stopped_ ? 0.0f : 1.0f);
         }
-        if (hidePlayer) {
+        if (hidePlayer && !player_.Active()) {
+            const double start = Milliseconds();
+            player_.Update(frame.now);
+            LOGI("cinema: %zu parts of the player hidden, in %.1f ms", player_.Count(), Milliseconds() - start);
+        } else if (hidePlayer) {
             player_.Update(frame.now);
         } else if (player_.Active()) {
             player_.Restore();

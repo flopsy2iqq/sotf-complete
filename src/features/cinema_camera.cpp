@@ -162,10 +162,12 @@ void CameraHold::Release() {
 void PlayerHide::Update(double now) {
     if (active_ && now < next_) return;
     active_ = true;
-    next_ = now + 0.5;
+    next_ = now + 0.1;
     Obj* player = unity::OrNull(PlayerObject());
     if (!player) return;
-    for (Obj* r : unity::GetComponentsInChildren(player, Renderer, true)) {
+    // Only what is switched on: under the player hangs everything they could
+    // hold or wear, and each thing asked for the first time needs an object.
+    for (Obj* r : unity::GetComponentsInChildren(player, Renderer, false)) {
         if (!unity::Alive(r) || RenderingOff(r)) continue;
         SetRenderingOff(r, true);
         hidden_.push_back(unity::InstanceId(r));
