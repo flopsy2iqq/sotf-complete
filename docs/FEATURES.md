@@ -53,7 +53,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `roof_drips` | Water drips from the edges of roofs in the rain and for a while after it. | you | under 0.01 ms | runs |
 | `rain_splash` | Drops splash where rain hits the ground, logs and roofs. | you | 0.03 ms | runs |
 | `fire_embers` | Embers rise from a fire and drift with the wind. | you | under 0.01 ms | works |
-| `breath_cold` | Breath is visible in cold air, thicker the colder it is. | you | under 0.01 ms | runs |
+| `breath_cold` | Breath is visible in cold air, thicker the colder it is. | you | under 0.01 ms | works |
 | `dust_motes` | Dust floats in the light inside your buildings. | you | under 0.01 ms | runs |
 | `leaf_fall` | Leaves fall from the trees. The game does it already: nearly every tree near the player drops leaves, in the colours of the season. | you | none | dropped |
 | `fireflies` | Fireflies on warm nights. The game has them already, with light of their own, in 186 places. | you | none | dropped |

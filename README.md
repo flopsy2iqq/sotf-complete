@@ -11,7 +11,7 @@ One mod for the rough edges of **Sons Of The Forest**: sound, light, weather, sm
 </div>
 
 > [!IMPORTANT]
-> **In development, not released yet.** There is nothing to download so far. Every feature runs in the real game; the effect of about half of them has been checked there closely, the rest follow. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
+> **In development, not released yet.** There is nothing to download so far. Of its 52 features, 23 have been seen, heard or measured at work in the real game, 28 run there without errors but still need a close look, and one has not been tried. Co-op has not been tried yet either. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
 
 <!-- The gameplay trailer goes here once it has been recorded in the game. -->
 

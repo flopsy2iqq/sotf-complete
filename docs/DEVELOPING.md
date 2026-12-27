@@ -109,8 +109,9 @@ refuses to write outside of a `.work` folder.
 
 The unit tests run on a fake `GameAssembly.dll`. They show that a feature finds its objects, changes the right values
 and puts them back, and that a fault in it harms nothing else. The binding check shows that the names and types are
-those of the real game. Neither shows how it looks, sounds or feels: that takes the game itself, and until somebody has
-tried it, a feature is described as "not yet tried in the game" in `docs/FEATURES.md`.
+those of the real game. Neither shows how it looks, sounds or feels: that takes the game itself. `docs/FEATURES.md` keeps
+the three apart: "written" has only passed the tests, "runs" has run in the game without errors, and "works" is said only
+of what somebody has seen, heard or measured there.
 
 The build on GitHub has no dump and no game, so it skips the binding check and the sound tests. Run them locally before
 you propose a change.
