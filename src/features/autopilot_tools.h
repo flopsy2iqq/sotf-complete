@@ -3,6 +3,7 @@
 //   autopilot_input.cpp   look, key, menu
 //   autopilot_build.cpp   build beam, build wall, plan
 //   autopilot_lab.cpp     global, volume, stack, field
+//   autopilot_film.cpp    canvas, and the pictures of "record" while there is one
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -56,6 +57,15 @@ bool LabReady(std::string* error);
 std::vector<MoreCommand> LabCommands();
 void KeepLab();    // every tick
 void ForgetLab();  // what the game writes itself comes back with its next write
+
+// ---- autopilot_film.cpp
+bool FilmReady(std::string* error);
+std::vector<MoreCommand> FilmCommands();
+bool HasCanvas();
+void StartFilm(const std::string& name, float rate);
+void FilmPicture();  // every tick between the two
+void EndFilm();
+void ForgetFilm();  // the camera draws on the screen again
 
 // ---- autopilot.cpp
 

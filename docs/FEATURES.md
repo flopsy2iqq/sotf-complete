@@ -40,7 +40,8 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `better_lighter` | Lighter, torch and flashlight reach further and end softly; the lighter's violet light shows colours again. | you | under 0.01 ms | runs |
 | `living_fire` | Fires duck and sway in the wind, and campfires light more of the ground around them. On fast computers the nearest fire casts shadows in the dark. | you | 0.02 ms | works |
 | `soft_shadows` | On fast computers the shadows of sun and moon reach 1.5 times further, and close ones stay as sharp. | you | under 0.01 ms | works |
-| `ground_fog` | Mist in the morning, in the evening and after rain: in valleys, and between the trees, where the low sun draws light shafts. Nothing of it on a clear noon. | you | under 0.01 ms | works |
+| `ground_fog` | A layer of mist that lies on the bottom of the valley at dawn, thins out in the sun and comes back in the evening and after rain. The low sun draws light shafts through it. Hardly any at noon and at the coast, none at night. | you | under 0.01 ms | works |
+| `starry_sky` | A clear night shows the Milky Way and thousands of stars. The ground stays as dark as it is. | you | under 0.01 ms | works |
 | `storm_light` | The light changes when a storm comes, and with clouds on LOW the blue sky closes. | you | under 0.01 ms | works |
 | `color_grade` | Slight colour changes by time of day and weather, and shade you can see into, on top of whatever colour grade the player has. Nights are left as they are. | you | under 0.01 ms | works |
 | `clean_picture` | Film grain, dark corners and colour fringes are reduced; at night the corners stay dark. What the game's menu switches off stays off. | you | under 0.01 ms | works |
@@ -59,6 +60,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `fireflies` | Fireflies on warm nights. The game has them already, with light of their own, in 186 places. | you | none | dropped |
 | `hit_dust` | A log, plank or stone set into a building raises a little dust. Tool hits already raise dust in the game. | you | under 0.01 ms | runs |
 | `log_weight` | A falling log raises dust and chips, and a log or tree that lands near you is felt. | you | 0.07 ms | runs |
+| `puddles` | Rain leaves puddles on flat ground under the open sky. They mirror what is around them and dry up afterwards. | you | under 0.01 ms | works |
 
 ## World
 
@@ -71,6 +73,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `companion_unstuck` | A companion who has been stuck for 20 seconds gets onto free ground nearby as soon as no player can see it. | host | under 0.01 ms | runs |
 | `warm_home` | A burning fire warms the whole closed room, not only the spot next to it. | you | under 0.01 ms | runs |
 | `hot_food` | Cooked food and stews keep you warm for a few minutes. | you | under 0.01 ms | runs |
+| `handful` | Take one stick, stone or arrow, and the others of its kind that lie beside it follow. | you | under 0.01 ms | runs |
 | `season_matters` | Seasons make more of a difference. | host | not measured | dropped: the game already changes temperature, berries, spawning, rain, snow and wind with the season; anything stronger would make it harder, which this mod does not do |
 
 ## Building

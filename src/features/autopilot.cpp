@@ -360,7 +360,7 @@ public:
                    .always = true,
                    .hidden = true,
                    .bindings = &sc_bindings,
-                   .needs = {cinema::CameraReady, InputReady, BuildReady, LabReady}}) {}
+                   .needs = {cinema::CameraReady, InputReady, BuildReady, LabReady, FilmReady}}) {}
 
     bool SetFromText(std::string_view text) override {
         const std::string name(text);
@@ -558,7 +558,10 @@ private:
             for (const int32_t cls : {kCannibal, kCreepy})
                 if (ActiveOfClass(cls) > 0) RemoveOfClass(cls);
         }
-        if (recordStep_ > 0) {
+        if (recordStep_ > 0 && HasCanvas()) {
+            ++recorded_;
+            FilmPicture();
+        } else if (recordStep_ > 0) {
             char number[24];
             std::snprintf(number, sizeof(number), "\\%06d.png", ++recorded_);
             Capture(Str(ToUtf8(recordFolder_) + number), 1);
@@ -573,6 +576,7 @@ private:
         flying_ = false;
         part("the keys", [&] { LetGo(); });
         part("the plan in hand", [&] { ForgetBuilding(); });
+        part("the film", [&] { ForgetFilm(); });
         part("the lab", [&] { ForgetLab(); });
         part("the camera", [&] { camera_.Release(); });
         part("the hands", [&] {
@@ -621,7 +625,7 @@ private:
     bool More(const Args& a, const Frame& f) {
         const std::string& name = commands_[next_].words[0];
         if (name == "look" && camera_.Held()) Fail("the film camera has the view; \"cam off\" comes first");
-        for (const auto& list : {InputCommands(), BuildCommands(), LabCommands()})
+        for (const auto& list : {InputCommands(), BuildCommands(), LabCommands(), FilmCommands()})
             for (const MoreCommand& m : list)
                 if (name == m.name) return m.run(a, f, Now());
         Fail("nobody knows the command " + name);
@@ -1108,9 +1112,11 @@ private:
             if (recordStep_ > 0) LOGI("autopilot:   %d pictures", recorded_);
             recordStep_ = 0;
             Film(0);
+            EndFilm();
             return true;
         }
         const float fps = std::clamp(a.size() > 1 ? Number(a[1]) : 60.0f, 10.0f, 240.0f);
+        if (HasCanvas()) StartFilm(a[0], fps);
         recordFolder_ = ShotPath(a[0] + "\\x");
         recordFolder_.resize(recordFolder_.size() - 2);
         recorded_ = 0;
@@ -1231,7 +1237,7 @@ const std::vector<Autopilot::Entry>& Autopilot::Table() {
         {"quit", 0, 0, 10, false, &A::Quit, "quit"},
     };
     static const bool more = [] {
-        for (const auto& list : {InputCommands(), BuildCommands(), LabCommands()})
+        for (const auto& list : {InputCommands(), BuildCommands(), LabCommands(), FilmCommands()})
             for (const MoreCommand& m : list) table->push_back({m.name, m.least, m.most, m.limit, m.world, &A::More, m.usage});
         return true;
     }();

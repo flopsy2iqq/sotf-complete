@@ -112,6 +112,19 @@ quit
 `ground` works for Y wherever `teleport` takes it. For a log that lies about, look at the ground a little ahead and use
 `console spawnitem 78`.
 
+### The lab
+
+For trying out what a change would look like before anybody writes a feature for it. `release` and the end of the game
+put everything back.
+
+| Command | What it does |
+|---|---|
+| `global NAME ?`, `global NAME X [Y Z W]`, `global NAME off` | Reads a shader variable, or holds it at a value. |
+| `volume CLASS FIELD VALUE...`, `volume off` | Overrides a parameter of a volume component, above the game's own volumes. |
+| `field CLASS FIELD ?`, `field CLASS FIELD VALUE`, `field CLASS FIELD off` | The same for a number in the nearest object of a class. |
+| `resolution W H`, `resolution off` | A window of that size, also one larger than the screen, for films. The game saves the size when it closes, so end with `off`. |
+| `places` | The game's own list of places, and the times of the keys that are held. |
+
 ### Keys
 
 `a` to `z`, `0` to `9`, `f1` to `f12`, `space`, `enter`, `tab`, `shift`, `ctrl`, `escape`, `backspace`, the arrows `left`,
