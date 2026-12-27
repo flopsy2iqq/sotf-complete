@@ -1,0 +1,77 @@
+#pragma once
+// What the light features share: the look the game itself sets, and two tools
+// for places that are too dark to see.
+//
+// How the game builds its picture (main scene, volumes by priority):
+//   -10        the base: exposure, fog, bloom, grain, vignette
+//   -9, -8     dusk, night, sunrise, weighted by the height of the sun
+//   0          the colour grade the player chose in the menu
+//   0 .. 2     caves, cellars, bunkers; low health 1, drowning 2, brightness 2
+//   10, 100    pause menu; fades to black
+// A volume of the mod sits between those, so that the game's own effects for
+// low health, drowning, cutscenes and menus stay on top.
+//
+// Exposure is the mode "curve mapping": the metered brightness goes through a
+// curve, and the result is held between two more curves, limitMinCurveMap and
+// limitMaxCurveMap. The base volume holds the lower one at EV 4 everywhere,
+// which is why everything below a certain light is black: the eyes of the game
+// stop adapting there.
+#include <string>
+
+#include "frame.h"
+#include "hdrp.h"
+#include "unity.h"
+
+namespace sc::light {
+
+bool LookReady(std::string* error);  // for FeatureInfo::needs
+
+// The volume with the game's base look, and the one of the colour grade that
+// is chosen in the menu. nullptr while there is none.
+Obj* BaseVolume();
+Obj* GradeVolume();
+// The player has not chosen another grade than "Default" in the menu.
+bool DefaultGrade();
+
+// The component of this class in a volume's profile: nullptr when the profile
+// has none, or when it is switched off there. The menu's switches (film grain,
+// chromatic aberration, bloom...) switch the component of the base volume off.
+Obj* ActiveComponent(Obj* volume, const ClassRef& component);
+
+// The height of the sun above the horizon in degrees, negative below it; the
+// moon's when the game has switched to it.
+float LightElevation();
+
+// How dark it may get before the picture stops getting brighter: overrides the
+// lower limit of the exposure.
+class ExposureFloor {
+public:
+    bool Create(const char* name, float priority, Obj* camera);
+    explicit operator bool() const { return static_cast<bool>(volume_); }
+    float GameFloor() const { return game_; }  // the game's own limit, in EV
+    void Set(float ev);                        // off when it is the game's own
+    void Destroy();
+
+private:
+    hdrp::OwnVolume volume_;
+    ManagedRef curve_;
+    float game_ = 4, ev_ = -100;
+};
+
+// A faint light that belongs to the eyes and not to the world: it shows shapes
+// around the player where the game has no light at all. It stands behind and
+// above the head, so that a wall right ahead is not much brighter than one a
+// few steps away. No shadows, no reflections, no effect on fog.
+class EyeLight {
+public:
+    void Follow(const Frame& frame, float candela, Color color);  // every frame; 0 is off
+    void Destroy();
+
+private:
+    unity::OwnObject object_;
+    ManagedRef data_;
+    float candela_ = -1;
+    bool on_ = true;
+};
+
+}  // namespace sc::light
