@@ -12,7 +12,7 @@ std::vector<Feature*>& List() {
 }
 
 int SectionRank(const char* section) {
-    constexpr const char* kOrder[] = {"sound", "light", "particles", "world", "interface", "speed", "cinema"};
+    constexpr const char* kOrder[] = {"sound", "light", "particles", "world", "building", "interface", "speed", "cinema"};
     for (size_t i = 0; i < std::size(kOrder); ++i)
         if (std::strcmp(section, kOrder[i]) == 0) return static_cast<int>(i);
     return static_cast<int>(std::size(kOrder));
