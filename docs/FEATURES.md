@@ -34,16 +34,16 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 
 | Feature | What it does | In co-op | Cost | Status |
 |---|---|---|---|---|
-| `cave_eyes` | Eyes adapt in caves: neither pitch black nor grey. | you | not measured | planned |
-| `night_mood` | Nights are dark and still readable. | you | not measured | planned |
-| `better_lighter` | Lighter, torch and flashlight reach further and fade more softly. | you | not measured | planned |
-| `living_fire` | Fires flicker with the wind and give warmer light. | you | not measured | planned |
-| `soft_shadows` | Shadow distance and softness follow the quality setting. | you | not measured | planned |
-| `ground_fog` | Fog lies in valleys, in the morning and after rain. | you | not measured | planned |
-| `storm_light` | The light changes when a storm comes. | you | not measured | planned |
-| `color_grade` | Slight colour changes by time of day and weather. | you | not measured | planned |
-| `clean_picture` | Film grain, dark corners and colour fringes can be reduced. | you | not measured | planned |
-| `texture_detail` | Sharper textures at a distance, as far as the video memory allows. | you | not measured | planned |
+| `cave_eyes` | Eyes adapt in caves within seconds: what is close can be made out without a lamp, and caves stay dark. | you | not measured | written |
+| `night_mood` | Nights are dark and still readable. | you | not measured | written |
+| `better_lighter` | Lighter, torch and flashlight reach further and end softly; the lighter's violet light shows colours again. | you | not measured | written |
+| `living_fire` | Fires duck and sway in the wind. On fast computers the nearest fire casts shadows in the dark. | you | not measured | written |
+| `soft_shadows` | On fast computers the shadows of sun and moon reach 1.5 times further, and close ones stay as sharp. | you | not measured | written |
+| `ground_fog` | Fog lies in valleys, in the morning and after rain. | you | not measured | written |
+| `storm_light` | The light changes when a storm comes. | you | not measured | written |
+| `color_grade` | Slight colour changes by time of day and weather, only with the game's default colour grade. | you | not measured | written |
+| `clean_picture` | Film grain, dark corners and colour fringes are reduced. What the game's menu switches off stays off. | you | not measured | written |
+| `texture_detail` | Sharper textures at a flat angle and at a distance, except on slow computers. | you | not measured | written |
 
 ## Small life
 
