@@ -17,6 +17,7 @@
 // which is why everything below a certain light is black: the eyes of the game
 // stop adapting there.
 #include <string>
+#include <vector>
 
 #include "frame.h"
 #include "hdrp.h"
@@ -27,11 +28,12 @@ namespace sc::light {
 bool LookReady(std::string* error);  // for FeatureInfo::needs
 
 // The volume with the game's base look, and the one of the colour grade that
-// is chosen in the menu. nullptr while there is none.
+// is chosen in the menu. The menu's "Default" is no grade: the game knows eleven
+// others by name, and with "Default" none of them is active. The scene has a
+// volume called "Default" as well, but nothing ever switches it on. So nullptr
+// here is the normal case.
 Obj* BaseVolume();
 Obj* GradeVolume();
-// The player has not chosen another grade than "Default" in the menu.
-bool DefaultGrade();
 
 // The component of this class in a volume's profile: nullptr when the profile
 // has none, or when it is switched off there. The menu's switches (film grain,
@@ -41,6 +43,54 @@ Obj* ActiveComponent(Obj* volume, const ClassRef& component);
 // The height of the sun above the horizon in degrees, negative below it; the
 // moon's when the game has switched to it.
 float LightElevation();
+
+// What the game's volumes make of a parameter together: the base, dusk, night
+// and sunrise by their weights, and the chosen colour grade. A volume of the mod
+// that wants "a little more than the game" has to know it, because a volume
+// replaces what is below it. The blended result of the camera is no help there:
+// it contains the mod's own volumes.
+class GameLook {
+public:
+    void Update(double now);  // reads the weights; now and then before questions, not every frame
+    // Counts volumes below this priority. T is float or Vec4; none is the
+    // answer when no volume sets the parameter.
+    template <class T>
+    T Below(float priority, const ClassRef& component, const Field<Obj*, false>& parameter, T none) const {
+        for (const Layer& l : layers_) {
+            if (l.weight <= 0 || l.priority >= priority) continue;
+            Obj* c = ActiveComponent(l.volume.Get(), component);
+            Obj* p = c ? parameter.Get(c) : nullptr;
+            if (hdrp::Overridden(p)) none = Mix(none, hdrp::Value<T>(p), l.weight);
+        }
+        return none;
+    }
+    void Reset();
+
+private:
+    struct Layer {
+        ManagedRef volume;
+        float priority = 0, weight = 0;
+    };
+    static float Mix(float a, float b, float t) { return Lerp(a, b, t); }
+    static Vec4 Mix(Vec4 a, Vec4 b, float t) {
+        return {Lerp(a.x, b.x, t), Lerp(a.y, b.y, t), Lerp(a.z, b.z, t), Lerp(a.w, b.w, t)};
+    }
+
+    std::vector<Layer> layers_;  // by priority, the lowest first
+    int32_t base_ = 0;
+    double again_ = 0;
+};
+
+// The hour has made a leap: the player slept, loaded a save or used a console.
+// What follows the hour slowly must not creep after it then.
+class Leap {
+public:
+    bool Happened(const Frame& frame);  // and for a second after it, until sun and weather have followed
+
+private:
+    float hour_ = -1;
+    double until_ = 0;
+};
 
 // How dark it may get before the picture stops getting brighter: overrides the
 // lower limit of the exposure.

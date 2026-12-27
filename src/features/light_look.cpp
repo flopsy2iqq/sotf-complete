@@ -1,7 +1,7 @@
 #include "light_look.h"
 
+#include <algorithm>
 #include <cmath>
-#include <cstring>
 #include <stdexcept>
 
 namespace sc {
@@ -22,11 +22,12 @@ SC_CLASS(Manager, "Sons.PostProcessing", "PostProcessingManager");
 SC_FIELD(ManagerInstance, Manager, "static Sons.PostProcessing.PostProcessingManager _instance", Obj*);
 SC_FIELD(BaseTarget, Manager, "UnityEngine.Rendering.Volume _volumeTarget", Obj*);
 SC_FIELD(ActiveGrade, Manager, "static UnityEngine.GameObject _activeColorGradeObject", Obj*);
-SC_METHOD(GradeName, Manager, "static System.String GetColorGradeValue()", Obj*());
 
 SC_CLASS(Volume, "UnityEngine.Rendering", "Volume");
 SC_FIELD(OwnProfile, Volume, "UnityEngine.Rendering.VolumeProfile m_InternalProfile", Obj*);
 SC_FIELD(SharedProfile, Volume, "UnityEngine.Rendering.VolumeProfile sharedProfile", Obj*);
+SC_FIELD(Priority, Volume, "System.Single priority", float);
+SC_FIELD(Weight, Volume, "System.Single weight", float);
 SC_CLASS(Profile, "UnityEngine.Rendering", "VolumeProfile");
 SC_FIELD(Components, Profile,
          "System.Collections.Generic.List<UnityEngine.Rendering.VolumeComponent> components", Obj*);
@@ -80,11 +81,6 @@ Obj* GradeVolume() {
     return grade && unity::IsActive(grade) ? unity::GetComponent(grade, Volume) : nullptr;
 }
 
-bool DefaultGrade() {
-    Obj* name = GradeName();
-    return name && _stricmp(Il2CppApi::Get().StringText(name).c_str(), "Default") == 0;
-}
-
 Obj* ActiveComponent(Obj* volume, const ClassRef& component) {
     if (!unity::Alive(volume)) return nullptr;
     // The game's menus change the volume's own copy; without one it uses the asset.
@@ -101,6 +97,49 @@ float LightElevation() {
     if (!sun) return 0;
     const Vec3 down = Forward(unity::Rotation(unity::TransformOf(sun)));
     return std::asin(std::clamp(-down.y, -1.0f, 1.0f)) * 57.29578f;
+}
+
+// ---- GameLook
+
+void GameLook::Update(double now) {
+    Obj* base = BaseVolume();
+    const int32_t id = unity::InstanceId(base);
+    // All of them are children of the base volume and there from the start; the
+    // second look is for a scene that was still being built at the first.
+    if (id != base_ || now >= again_) {
+        base_ = id;
+        again_ = now + 30;
+        layers_.clear();
+        if (!base) return;
+        for (Obj* v : unity::GetComponentsInChildren(base, Volume, true)) {
+            Layer& l = layers_.emplace_back();
+            l.volume.Set(v);
+            l.priority = Priority.Get(v);
+        }
+        std::stable_sort(layers_.begin(), layers_.end(),
+                         [](const Layer& a, const Layer& b) { return a.priority < b.priority; });
+    }
+    for (Layer& l : layers_) {
+        Obj* v = l.volume.Get();
+        const float weight = unity::Alive(v) ? Clamp01(Weight.Get(v)) : 0;
+        l.weight = weight > 0 && unity::Enabled(v) && unity::IsActive(v) ? weight : 0;
+    }
+}
+
+void GameLook::Reset() {
+    layers_.clear();
+    base_ = 0;
+    again_ = 0;
+}
+
+// ---- Leap
+
+bool Leap::Happened(const Frame& frame) {
+    const float before = hour_;
+    hour_ = frame.hour;
+    const float gone = before < 0 ? 0 : std::fabs(frame.hour - before);
+    if (std::min(gone, 24 - gone) > 0.2f) until_ = frame.now + 1;
+    return frame.now < until_;
 }
 
 // ---- ExposureFloor
