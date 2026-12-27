@@ -51,6 +51,34 @@ TEST(NightMood_GivesWayInACave) {
     CHECK(!w.EyeLight());
 }
 
+// What a script does in the real game: the mod off, the mod on, and night at once.
+TEST(NightMood_OffAndOnAtNight) {
+    NightWorld w;
+    w.game.Ticks(210, 0.1f);
+    for (int i = 0; i < 3; ++i) {
+        sc::runner::Suspend(true);
+        w.game.Ticks(20, 0.1f);
+        CHECK_EQ(w.Weight("sotf-complete night"), -1.0f);
+        CHECK(!w.EyeLight());
+        sc::runner::Suspend(false);
+        w.game.Ticks(210, 0.1f);
+        CHECK(w.Runs());
+        CHECK(About(w.Floor(), 3.3f));
+    }
+}
+
+TEST(NightMood_ALeapOfTheClockIsFollowedAtOnce) {
+    NightWorld w;
+    w.game.frame.night = false;
+    w.game.frame.hour = 12;
+    w.game.Ticks(5, 0.1f);
+    w.game.frame.hour = 23;
+    w.game.Ticks(2, 0.1f);
+    w.game.frame.night = true;
+    w.game.Ticks(2, 0.1f);
+    CHECK(About(w.Floor(), 3.3f));
+}
+
 TEST(NightMood_LeavesNothingBehind) {
     NightWorld w;
     w.LeavesNothing();
