@@ -12,7 +12,7 @@ One file and one folder, no mod loader. The other players do not need it.
 </div>
 
 > [!IMPORTANT]
-> **In development, not released yet.** There is nothing to download so far. Of its 56 features, 25 have been seen, heard or measured at work in the real game, 30 run there without errors but still need a close look, and one has not been tried. Co-op has not been tried yet either. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
+> **In development, not released yet.** There is nothing to download so far. Of its 56 features, 26 have been seen, heard or measured at work in the real game, 29 run there without errors but still need a close look, and one has not been tried. Co-op has not been tried yet either. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
 
 <!-- TRAILER -->
 

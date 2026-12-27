@@ -123,6 +123,7 @@ put everything back.
 | `volume CLASS FIELD VALUE...`, `volume off` | Overrides a parameter of a volume component, above the game's own volumes. |
 | `field CLASS FIELD ?`, `field CLASS FIELD VALUE`, `field CLASS FIELD off` | The same for a number in the nearest object of a class. |
 | `resolution W H`, `resolution off` | A window of that size, also one larger than the screen, for films. The game saves the size when it closes, so end with `off`. |
+| `canvas window W H` | Leaves the camera alone and films the window as it is, with the interface. The window has to have that size: `resolution W H` first. A PNG in 4K takes most of a second, and the game then no longer notices a held key. |
 | `canvas W H`, `canvas off` | The camera draws into a picture of that size instead of onto the screen, without the interface. For films in 4K: see [A film in 4K](#a-film-in-4k). |
 | `places` | The game's own list of places, and the times of the keys that are held. |
 

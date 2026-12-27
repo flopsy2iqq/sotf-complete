@@ -74,7 +74,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `companion_unstuck` | A companion who has been stuck for 20 seconds gets onto free ground nearby as soon as no player can see it. | host | under 0.01 ms | runs |
 | `warm_home` | A burning fire warms the whole closed room, not only the spot next to it. | you | under 0.01 ms | runs |
 | `hot_food` | Cooked food and stews keep you warm for a few minutes. | you | under 0.01 ms | runs |
-| `handful` | Take one stick, stone or arrow, and the others of its kind that lie beside it follow. | you | under 0.01 ms | runs |
+| `handful` | Take one stick, stone or arrow, and the others of its kind that lie beside it follow. | you | under 0.01 ms | works |
 | `season_matters` | Seasons make more of a difference. | host | not measured | dropped: the game already changes temperature, berries, spawning, rain, snow and wind with the season; anything stronger would make it harder, which this mod does not do |
 
 ## Building
