@@ -129,8 +129,9 @@ MinMaxCurve Between(float min, float max) {
 }
 MinMaxGradient Between(Color min, Color max) { return {kTwoColors, nullptr, nullptr, min, max}; }
 
-// White whose alpha goes 0, 1, 1, 0 over the life of a particle.
-Obj* FadeGradient(float share, ManagedRef* keep) {
+// White whose alpha goes 0, 1, 1, 0 over the life of a particle; in and out are
+// the shares of its life that takes.
+Obj* FadeGradient(float in, float out, ManagedRef* keep) {
     const Il2CppApi& api = Il2CppApi::Get();
     keep->Set(api.NewObject(Gradient.Get()));
     GradientCtor(keep->Get());
@@ -142,8 +143,8 @@ Obj* FadeGradient(float share, ManagedRef* keep) {
     c[0] = {{1, 1, 1, 1}, 0};
     c[1] = {{1, 1, 1, 1}, 1};
     a[0] = {0, 0};
-    a[1] = {1, share};
-    a[2] = {1, 1 - share};
+    a[1] = {1, in};
+    a[2] = {1, 1 - out};
     a[3] = {0, 1};
     GradientKeys(keep->Get(), colors.Get(), alphas.Get());
     return keep->Get();
@@ -177,8 +178,10 @@ bool OwnParticles::Create(const Look& look, Obj* parentTransform) {
     SetBox(look.box);
     SetRate(look.rate);
     if (look.fade > 0) {
+        const float in = std::min(look.fade, 0.49f);
+        const float out = look.fadeOut < 0 ? in : std::min(look.fadeOut, 0.99f - in);
         ManagedRef gradient;
-        MinMaxGradient fade{kGradient, nullptr, FadeGradient(std::min(look.fade, 0.49f), &gradient), {}, {}};
+        MinMaxGradient fade{kGradient, nullptr, FadeGradient(in, out, &gradient), {}, {}};
         CoColor(&module, fade);
         CoEnabled(&module, true);
     }

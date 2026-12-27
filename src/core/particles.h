@@ -25,6 +25,7 @@ struct Look {
     Vec3 box{8, 4, 8};         // they appear anywhere in this box around the transform
     float turbulence = 0, turbulenceScale = 0.5f;  // strength in m/s and frequency of the noise
     float fade = 0.2f;         // share of the life spent fading in, and again fading out
+    float fadeOut = -1;        // when fading out takes another share; below 0: the same
     bool worldSpace = true;    // stay where they are when the transform moves
     float stretch = 0;         // above 0: streaks this many times their size, along the movement
 };
