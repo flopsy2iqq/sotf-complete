@@ -635,20 +635,24 @@ void FakeGame::AddUnity() {
         if (Obj* light = Component(c.self, "UnityEngine.Light")) Set(light, "intensity", c.Arg<float>(0));
     });
     On("UnityEngine.Rendering.VolumeProfile::Add", [this, type](Call& c) {
-        FakeClass* cls = type(c, 0);
-        Obj* made = New(g_fake->className(cls));
-        // Its parameters, as the constructor of the real one makes them.
-        for (const BindTable* t = BindTable::All(); t; t = t->Next())
-            for (const Binding* b = t->First(); b; b = b->Next()) {
-                const auto* f = dynamic_cast<const FieldBase*>(b);
-                if (!f) continue;
-                std::string owner;
-                SplitClass(f->Class().Namespace(), f->Class().Name(), &owner);
-                const Signature s = ParseSignature(f->Literal());
-                if (owner == g_fake->className(cls) && IsParameter(S(s.type)))
-                    Field<Obj*>(made, S(s.name).c_str()) = Make(ClassNamed(S(s.type)));
-            }
-        c.Return(made);
+        // With its parameters, as the constructor of the real one makes them, also
+        // those in an object of a class of its own (CloudLayer.CloudMap).
+        const std::function<Obj*(const std::string&)> make = [&](const std::string& cls) {
+            Obj* made = New(cls);
+            for (const BindTable* t = BindTable::All(); t; t = t->Next())
+                for (const Binding* b = t->First(); b; b = b->Next()) {
+                    const auto* f = dynamic_cast<const FieldBase*>(b);
+                    if (!f) continue;
+                    std::string owner;
+                    SplitClass(f->Class().Namespace(), f->Class().Name(), &owner);
+                    const Signature s = ParseSignature(f->Literal());
+                    if (owner != cls) continue;
+                    if (IsParameter(S(s.type))) Field<Obj*>(made, S(s.name).c_str()) = Make(ClassNamed(S(s.type)));
+                    else if (S(s.type).starts_with(cls + ".")) Field<Obj*>(made, S(s.name).c_str()) = make(S(s.type));
+                }
+            return made;
+        };
+        c.Return(make(g_fake->className(type(c, 0))));
     });
 }
 
