@@ -1,0 +1,25 @@
+# The mod in the main menu: the word under the title of the game, and the mod's
+# page in the options. Start it in the main menu; about 20 seconds. Pictures:
+# shots\menu_*.png.
+
+wait 3
+mark the main menu
+screenshot menu_main
+mark the options
+menu options
+wait 1
+screenshot menu_options
+mark the page of the mod
+menu tab mod
+wait 1
+screenshot menu_mod_page
+menu tab graphics            # another page and back: the mod's page must go and come
+wait 1
+screenshot menu_graphics_page
+menu tab mod
+wait 1
+screenshot menu_mod_page_again
+menu back
+wait 1
+screenshot menu_main_again
+mark the end

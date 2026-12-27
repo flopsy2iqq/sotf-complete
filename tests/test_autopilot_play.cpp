@@ -292,6 +292,18 @@ TEST(AutopilotLook_AtTheMiddleOfAnObject) {
     CHECK(p.Logged("there are not that many near by"));
 }
 
+TEST(AutopilotLook_AtTheGroundInFront) {
+    Eyes p;
+    p.game.ray = [](Vec3 o, Vec3, float, RaycastHit* hit) {
+        hit->point = {o.x, 5, o.z};
+        return true;
+    };
+    p.Turn({90, 30, 0});  // looks east and up; ahead is measured level
+    CHECK(p.Play("look at here 2 -1"));
+    CHECK(p.OffFrom({12, 5, 21}) < 0.25f);
+    CHECK(!p.PlayNext("look at here"));
+}
+
 TEST(AutopilotLook_SaysWhenTheHeadDoesNotFollow) {
     Pilot p;
     CHECK(!p.Play("within 3 look 90 0"));
@@ -402,6 +414,9 @@ TEST(AutopilotBuild_LooksAtWhatItBuilt) {
     CHECK(p.PlayNext("look at built 2"));
     CHECK(std::abs(yaw) < 0.3f);
     CHECK(pitch < 0);
+    const float level = pitch;
+    CHECK(p.PlayNext("look at built 2 0.5"));  // that much above the middle of its side
+    CHECK(pitch > level + 3);
     CHECK(!p.PlayNext("look at built 3"));
 }
 
@@ -421,6 +436,16 @@ TEST(AutopilotBuild_AimsAtTheSideOfALogUnderAnother) {
 TEST(AutopilotBuild_ExpectsWhatTheScriptSays) {
     Carpenter p;
     CHECK(p.Play("build wall here 2 0 1\nexpect logs 2\nexpect plan off"));
+    const auto ray = p.game.ray;
+    p.game.ray = [](Vec3 o, Vec3, float distance, RaycastHit* hit) {  // open and flat
+        hit->point = {o.x, 5, o.z};
+        return distance > 100;
+    };
+    p.game.On("TheForest.Utils.PlayerTeleportUtil::GotoPosition", [&](Call& c) { p.game.frame.playerPos = c.Arg<Vec3>(0); });
+    CHECK(p.PlayNext("clearing\nexpect logs 0"));  // a new site
+    p.game.ray = ray;
+    p.logs.clear();
+    CHECK(p.PlayNext("build wall here 2 0 1\nexpect logs 2"));
     p.game.Set(p.logs.begin()->second[0], "activeInHierarchy", false);  // one was taken away
     CHECK(p.PlayNext("expect logs 1"));
     CHECK(!p.PlayNext("expect logs 2"));
@@ -496,4 +521,23 @@ TEST(AutopilotBuild_APlaceForAWholeBuilding) {
     CHECK(p.game.Get<bool>(place, "InPlacementMode"));  // it stays for the next script
     p.feature->Reset();
     CHECK(!p.game.Get<bool>(place, "InPlacementMode"));
+}
+
+// The scripts in tools/autopilot: every line is a command there is, with the
+// right number of words. That is looked at before the first one runs.
+TEST(AutopilotScripts_AllLinesAreCommands) {
+    Pilot p;
+    const auto folder = std::filesystem::path(SC_SOURCE_DIR) / L"tools" / L"autopilot";
+    std::vector<std::string> names;
+    for (const auto& file : std::filesystem::directory_iterator(folder)) {
+        std::filesystem::copy_file(file.path(), p.dir.Path() / file.path().filename());
+        names.push_back(file.path().filename().string());
+    }
+    CHECK(names.size() >= 4);
+    for (const std::string& name : names) {
+        LogOpen(p.dir.Str() + L"\\log.txt", LogLevel::Info);
+        CHECK(p.feature->SetFromText(name));
+        p.game.Ticks(3, 0.05f);
+        CHECK(p.Logged(("==== " + name).c_str()));  // else the log has the line and what is wrong with it
+    }
 }
