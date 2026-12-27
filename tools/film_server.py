@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 from ctypes import wintypes
 
 PIPE = r"\\.\pipe\sotf-complete-film"
@@ -51,8 +52,12 @@ def take(pipe, ffmpeg, folder, codec):
             view = view[run.stdin.write(view):]
         size += len(part)
     run.stdin.close()
-    run.wait()
-    print(f"{name}: {size // (int(width) * int(height) * 4)} pictures", flush=True)
+
+    def finish():  # the disk may need a while, and the next recording does not wait
+        bad = run.wait()
+        print(f"{name}: {size // (int(width) * int(height) * 4)} pictures{' FAILED' if bad else ''}", flush=True)
+
+    threading.Thread(target=finish).start()
     return name
 
 

@@ -142,7 +142,7 @@ bool NeverSlower(const Feature& f) { return f.Info().always || f.Info().everyFra
 
 // Runs a feature so rarely that it comes to targetMs per frame.
 void SlowDown(const Feature& f, Slot& s, float targetMs, double frameSeconds) {
-    if (NeverSlower(f)) return;
+    if (NeverSlower(f) || targetMs <= 0) return;  // what takes no time gains none
     const float wanted = std::min(static_cast<float>(frameSeconds * s.tickMs / targetMs), 1.0f);
     if (wanted <= std::max(s.slowdown, f.Info().interval)) return;
     s.slowdown = wanted;
@@ -351,7 +351,8 @@ Status StatusOf(const Feature& feature) {
 
 float TotalMs() {
     float sum = 0;
-    for (const auto& [f, s] : R().slots) sum += s.averageMs;
+    for (const auto& [f, s] : R().slots)
+        if (!f->Info().tool) sum += s.averageMs;
     return sum;
 }
 

@@ -6,6 +6,10 @@
 // feature takes the same factor, so it starts when the clouds do: less direct
 // sun, a slightly darker exposure, a cooler and paler picture.
 //
+// Heavy rain also hangs a veil in front of the distance: the far shore goes
+// first, then the forest. The clouds above it lose light, so they look as heavy
+// as they are. In a snowstorm the veil is closer and the clouds stay lighter.
+//
 // Only by day. Nights are dark enough in the rain.
 //
 // With the clouds of the menu on LOW there are no clouds that could thicken, and
@@ -43,6 +47,14 @@ SC_CLASS(WhiteBalance, "UnityEngine.Rendering.HighDefinition", "WhiteBalance");
 SC_FIELD(Temperature, WhiteBalance, "UnityEngine.Rendering.ClampedFloatParameter temperature", Obj*);
 SC_CLASS(Colors, "UnityEngine.Rendering.HighDefinition", "ColorAdjustments");
 SC_FIELD(Saturation, Colors, "UnityEngine.Rendering.ClampedFloatParameter saturation", Obj*);
+SC_FIELD(Contrast, Colors, "UnityEngine.Rendering.ClampedFloatParameter contrast", Obj*);
+SC_CLASS(Fog, "UnityEngine.Rendering.HighDefinition", "Fog");
+SC_FIELD(MeanFreePath, Fog, "UnityEngine.Rendering.MinFloatParameter meanFreePath", Obj*);
+SC_FIELD(BaseHeight, Fog, "UnityEngine.Rendering.FloatParameter baseHeight", Obj*);
+SC_FIELD(TopHeight, Fog, "UnityEngine.Rendering.FloatParameter maximumHeight", Obj*);
+SC_CLASS(ThickClouds, "UnityEngine.Rendering.HighDefinition", "VolumetricClouds");
+SC_FIELD(CloudsFromSky, ThickClouds, "UnityEngine.Rendering.ClampedFloatParameter ambientLightProbeDimmer", Obj*);
+SC_FIELD(CloudsFromSun, ThickClouds, "UnityEngine.Rendering.ClampedFloatParameter sunLightDimmer", Obj*);
 
 // The closed sky over the clouds of LOW.
 SC_CLASS(Environment, "UnityEngine.Rendering.HighDefinition", "VisualEnvironment");
@@ -136,21 +148,25 @@ private:
     double lookAt_ = 0, retry_ = 0, stepAt_ = 0;
 };
 
+// Metres in which the veil takes about two thirds of the light.
+constexpr float kRainVeil = 170, kSnowVeil = 110;
+
 class StormLight final : public Feature {
 public:
     StormLight()
         : Feature({.id = "storm_light",
                    .section = "light",
                    .title = {"Storm light", "Свет перед бурей"},
-                   .help = {"Before and during a storm the day gets darker and cooler. With clouds on LOW the blue "
-                            "sky closes too.",
-                            "Перед бурей и во время неё день становится темнее и холоднее. При облаках на LOW "
-                            "затягивает и синее небо."},
+                   .help = {"Before and during a storm the day gets darker and cooler, the clouds heavier, and the rain "
+                            "hides the distance.",
+                            "Перед бурей и во время неё день темнее и холоднее, тучи тяжелее, а даль скрывает "
+                            "дождь."},
                    .bindings = &sc_bindings,
                    .needs = {light::LookReady},
                    .yields = {compat::kRealWeather}}) {}
 
     Option<float> strength{this, "strength", 1, 0, 1.5f, {"Strength", "Сила"}, 0.1f};
+    Option<float> veil{this, "veil", 1, 0, 1.5f, {"How much the rain hides the distance", "Насколько дождь скрывает даль"}, 0.1f};
     Option<float> overcast{this, "overcast", 1, 0, 1,
                            {"Clouds on LOW: how far a storm closes the sky", "Облака на LOW: насколько буря затягивает небо"},
                            0.1f};
@@ -187,7 +203,9 @@ public:
             // Paler than the grade the player chose, and never more colourful.
             lookAt_ = frame.now + 1;
             look_.Update(frame.now);
-            hdrp::Override(saturation_.Get(), std::max(look_.Below(0.7f, Colors, Saturation, 0.0f) - 8, -100.0f));
+            hdrp::Override(saturation_.Get(), std::max(look_.Below(kPriority, Colors, Saturation, 0.0f) - 14, -100.0f));
+            hdrp::Override(contrast_.Get(), std::min(look_.Below(kPriority, Colors, Contrast, 0.0f) + 10, 100.0f));
+            Veil(frame);
         }
         volume_.SetWeight(weight);
     }
@@ -197,7 +215,7 @@ public:
         sky_.Destroy();
         volume_.Destroy();
         compensation_.Reset();
-        saturation_.Reset();
+        for (ManagedRef* r : {&saturation_, &contrast_, &distance_, &bottom_, &top_, &fromSky_, &fromSun_}) r->Reset();
         look_.Reset();
         lookAt_ = 0;
         storm_ = seen_ = 0;
@@ -206,13 +224,39 @@ public:
     }
 
 private:
+    static constexpr float kPriority = 0.7f;  // above the colour grade (0), below the caves' and the player's states
+
+    void Veil(const Frame& frame) {
+        const float share = std::min(veil * strength, 1.5f);
+        const float light = 1 - (frame.snowing ? 0.2f : 0.65f) * std::min(share, 1.3f);
+        hdrp::Override(fromSky_.Get(), look_.Below(kPriority, ThickClouds, CloudsFromSky, 1.0f) * light);
+        hdrp::Override(fromSun_.Get(), look_.Below(kPriority, ThickClouds, CloudsFromSun, 1.0f) * light);
+        if (share <= 0) {
+            for (ManagedRef* r : {&distance_, &bottom_, &top_}) hdrp::ClearOverride(r->Get());
+            return;
+        }
+        const float games = look_.Below(kPriority, Fog, MeanFreePath, 2000.0f);
+        hdrp::Override(distance_.Get(), std::min(games, (frame.snowing ? kSnowVeil : kRainVeil) / share));
+        // Rain falls everywhere, so this air is not only in the valley.
+        hdrp::Override(bottom_.Get(), frame.playerPos.y + 30);
+        hdrp::Override(top_.Get(), frame.playerPos.y + 280);
+    }
+
     void Start(const Frame& frame) {
         retry_ = frame.now + 5;
-        // Above the colour grade (0), below the caves' and the player's states.
-        if (!volume_.Create("sotf-complete storm", 0.7f, frame.camera)) return;
+        if (!volume_.Create("sotf-complete storm", kPriority, frame.camera)) return;
         compensation_.Set(Compensation.Get(volume_.Add(Exposure)));
-        hdrp::Override(Temperature.Get(volume_.Add(WhiteBalance)), -10.0f);
-        saturation_.Set(Saturation.Get(volume_.Add(Colors)));
+        hdrp::Override(Temperature.Get(volume_.Add(WhiteBalance)), -14.0f);
+        Obj* colors = volume_.Add(Colors);
+        saturation_.Set(Saturation.Get(colors));
+        contrast_.Set(Contrast.Get(colors));
+        Obj* fog = volume_.Add(Fog);
+        distance_.Set(MeanFreePath.Get(fog));
+        bottom_.Set(BaseHeight.Get(fog));
+        top_.Set(TopHeight.Get(fog));
+        Obj* clouds = volume_.Add(ThickClouds);
+        fromSky_.Set(CloudsFromSky.Get(clouds));
+        fromSun_.Set(CloudsFromSun.Get(clouds));
         lookAt_ = 0;
         set_ = -1;
         if (!told_) {
@@ -274,7 +318,9 @@ private:
 
     hdrp::OwnVolume volume_;
     light::GameLook look_;
-    ManagedRef compensation_, saturation_, sun_;
+    ManagedRef compensation_, saturation_, contrast_, sun_;
+    ManagedRef distance_, bottom_, top_;  // of the veil
+    ManagedRef fromSky_, fromSun_;        // the light of the clouds
     int32_t sunId_ = 0;
     Borrowed<float> dimmer_;
     Tint disk_, halo_;

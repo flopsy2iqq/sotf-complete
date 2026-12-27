@@ -67,6 +67,7 @@ struct FeatureInfo {
     // as pressed in one frame only.
     bool everyFrame = false;
     bool hidden = false;        // for developers: not in the shipped ini, not on the settings page
+    bool tool = false;          // for developers: its time is not the mod's, and nobody gives way to it
     bool fixed = false;         // no switch and no key: runs whenever the whole mod is on
     bool evenWhenOff = false;   // runs also while the whole mod is off: the page that turns it on again
     BindTable* bindings = nullptr;                    // &sc_bindings of the file

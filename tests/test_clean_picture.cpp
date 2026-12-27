@@ -1,4 +1,6 @@
 #include "light_world.h"
+#include "runner.h"
+#include "settings.h"
 
 using namespace sc_test;
 
@@ -18,6 +20,12 @@ struct PictureWorld : LightWorld {
         return c;
     }
 };
+
+void SwitchOff() {
+    for (sc::Feature* f : sc::Feature::All())
+        if (std::string(f->Id()) == "clean_picture") sc::settings::SetMode(*f, sc::Mode::kOff);
+    sc::runner::SettingsChanged();
+}
 
 }  // namespace
 
@@ -86,4 +94,26 @@ TEST(CleanPicture_StaysOffWhenTheSwitchesCannotBeRead) {
     LightWorld w("clean_picture", {"UnityEngine.Rendering.VolumeComponent::active"});
     w.game.Ticks(5, 0.1f);
     CHECK(w.State() == sc::runner::State::kUnavailable);
+}
+
+TEST(CleanPicture_ABrokenPixelCannotTurnTheScreenBlack) {
+    PictureWorld w;
+    Obj* data = w.game.Component(w.game.frame.camera, kHd + "HDAdditionalCameraData");
+    const auto guarded = [&] { return w.game.Field<bool>(data, "stopNaNs"); };
+    CHECK(!guarded());
+    w.game.Ticks(10, 0.1f);
+    CHECK(guarded());
+    SwitchOff();
+    w.game.Ticks(1, 0.1f);
+    CHECK(!guarded());  // as the game had it
+}
+
+TEST(CleanPicture_AGuardOfTheGamesOwnStays) {
+    PictureWorld w;
+    Obj* data = w.game.Component(w.game.frame.camera, kHd + "HDAdditionalCameraData");
+    w.game.Field<bool>(data, "stopNaNs") = true;
+    w.game.Ticks(10, 0.1f);
+    SwitchOff();
+    w.game.Ticks(1, 0.1f);
+    CHECK(w.game.Field<bool>(data, "stopNaNs"));
 }

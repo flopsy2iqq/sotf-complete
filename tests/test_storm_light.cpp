@@ -65,6 +65,31 @@ TEST(StormLight_AHeavyStormTakesTheSun) {
     CHECK(w.Overrides("WhiteBalance", "temperature"));
 }
 
+TEST(StormLight_HeavyRainHidesTheDistance) {
+    StormWorld w;
+    w.Storm(0.7f);
+    w.game.frame.playerPos = {0, 100, 0};
+    w.game.Ticks(130, 0.1f);
+    CHECK(About(w.Value("Fog", "meanFreePath"), 170, 0.1f));
+    CHECK(About(w.Value("Fog", "baseHeight"), 130, 0.1f));  // not only in the valley
+    CHECK(About(w.Value("VolumetricClouds", "sunLightDimmer"), 0.35f));
+    CHECK(About(w.Value("VolumetricClouds", "ambientLightProbeDimmer"), 0.35f));
+    w.game.frame.snowing = true;  // closer, under lighter clouds
+    w.game.Ticks(15, 0.1f);
+    CHECK(About(w.Value("Fog", "meanFreePath"), 110, 0.1f));
+    CHECK(About(w.Value("VolumetricClouds", "sunLightDimmer"), 0.8f));
+}
+
+TEST(StormLight_ThickerFogOfTheGameStays) {
+    StormWorld w;
+    Obj* fog = w.NewComponent("Fog");
+    w.Param(fog, "meanFreePath", kRp + "MinFloatParameter", 40.0f);
+    w.Look({fog});
+    w.Storm(0.7f);
+    w.game.Ticks(130, 0.1f);
+    CHECK(About(w.Value("Fog", "meanFreePath"), 40, 0.1f));
+}
+
 TEST(StormLight_NeverMoreColourfulThanTheGame) {
     StormWorld w;
     const auto colours = [&](float saturation) {
@@ -75,7 +100,7 @@ TEST(StormLight_NeverMoreColourfulThanTheGame) {
     w.Look({colours(-8)});
     w.Storm(0.7f);
     w.game.Ticks(110, 0.1f);
-    CHECK(About(w.Value("ColorAdjustments", "saturation"), -16));
+    CHECK(About(w.Value("ColorAdjustments", "saturation"), -22));
     w.Grade({colours(-100)});  // black and white
     w.game.Ticks(400, 0.1f);
     CHECK(About(w.Value("ColorAdjustments", "saturation"), -100));

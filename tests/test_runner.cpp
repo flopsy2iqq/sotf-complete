@@ -22,6 +22,8 @@ Probe g_hostProbe({.id = "test_host", .section = "test", .kind = sc::Kind::kHost
 Probe g_menuProbe({.id = "test_menu", .section = "test", .mode = sc::Mode::kOff, .interval = 1, .inMenu = true,
                    .always = true, .hidden = true});
 Probe g_keyProbe({.id = "test_keys", .section = "test", .mode = sc::Mode::kOff, .everyFrame = true, .hidden = true});
+Probe g_toolProbe({.id = "test_tool", .section = "test", .mode = sc::Mode::kOff, .always = true, .hidden = true,
+                   .tool = true});
 }  // namespace sc_test
 
 using namespace sc;
@@ -34,7 +36,7 @@ double g_clock = 0;
 struct Setup {
     FakeGame game;
     explicit Setup(const char* only) {
-        for (Probe* p : {&g_probe, &g_hostProbe, &g_menuProbe, &g_keyProbe}) p->Clear();
+        for (Probe* p : {&g_probe, &g_hostProbe, &g_menuProbe, &g_keyProbe, &g_toolProbe}) p->Clear();
         g_clock = 1000;
         runner::SetClockForTest([] { return g_clock; });
         game.Only(only);
@@ -373,6 +375,28 @@ TEST(Runner_WhoStaysDearStaysSlow) {
         Play(s, 5);
         CHECK(IntervalOf(g_probe) > 0.03f);
     }
+}
+
+TEST(Runner_NobodyIsSlowedDownWhoTakesNoTime) {
+    Setup s("test_keys");
+    settings::SetMode(g_probe, Mode::kOn);
+    s.game.EnterWorld();
+    g_keyProbe.onTick = Takes(2);  // over the budget, and it cannot give way
+    Play(s, 12);
+    for (const Feature* f : Feature::All()) CHECK_EQ(IntervalOf(*f), f->Info().interval);
+    CHECK_EQ(g_probe.ticks, g_keyProbe.ticks);
+}
+
+TEST(Runner_ADevelopersToolIsNoCostOfTheMod) {
+    Setup s("test_tool");
+    settings::SetMode(g_probe, Mode::kOn);
+    s.game.EnterWorld();
+    g_toolProbe.onTick = Takes(20);
+    g_probe.onTick = Takes(0.02);
+    Play(s, 12);
+    CHECK(runner::TotalMs() < 0.03f);
+    CHECK_EQ(IntervalOf(g_probe), 0.0f);
+    CHECK_EQ(g_probe.ticks, g_toolProbe.ticks);
 }
 
 TEST(Runner_ANewWorldStartsAtFullSpeed) {

@@ -359,6 +359,7 @@ public:
                    .inMenu = true,
                    .always = true,
                    .hidden = true,
+                   .tool = true,
                    .bindings = &sc_bindings,
                    .needs = {cinema::CameraReady, InputReady, BuildReady, LabReady, FilmReady}}) {}
 
