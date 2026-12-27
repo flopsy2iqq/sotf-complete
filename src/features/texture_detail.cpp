@@ -38,7 +38,7 @@ public:
                    .bindings = &sc_bindings}) {}
 
     Choice level{this, "level", 0, {"auto", "2", "4", "8", "16"},
-                 {"Level; auto is 4, or 8 on a fast computer", "Уровень; auto — 4, на быстром компьютере 8"}};
+                 {"Level; auto is 4, or 8 on a fast computer", "Уровень; авто: 4, на быстром компьютере 8"}};
 
     void Tick(const Frame& frame) override {
         const int32_t wanted = level > 0             ? 1 << level

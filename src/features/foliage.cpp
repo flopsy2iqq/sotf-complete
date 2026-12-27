@@ -125,7 +125,7 @@ public:
                    .help = {"Trees become flat pictures closer to you, bushes and grass reach less far. "
                             "Auto does this only when the quality is low; the other levels do it always",
                             "Деревья ближе становятся плоскими картинками, кусты и трава видны не так далеко. "
-                            "Auto включает это только при низком качестве, остальные уровни действуют всегда"},
+                            "Авто включает это только при низком качестве, остальные уровни действуют всегда"},
                    .interval = 0.5f,
                    .bindings = &sc_bindings}) {}
 
