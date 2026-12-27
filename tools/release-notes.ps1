@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Writes the GitHub release notes of a version: its CHANGELOG.md section, the
-  checksum of the zip, and how to check where the zip was built.
+  checksums of the packages, and how to check where they were built.
 
 .DESCRIPTION
   Without -Zip it only checks that the section exists and is not empty, and prints
@@ -9,6 +9,9 @@
   section has to carry a date instead of "unreleased".
 
   Exit code 0 on success; 1 on any failure, and then nothing is written.
+
+.PARAMETER Linux
+  The tar.gz for Linux, which gets a line of its own. Optional.
 
 .PARAMETER Version
   Default: the project VERSION in CMakeLists.txt.
@@ -20,6 +23,7 @@ param(
     [string]$Version,
     [string]$Tag,
     [string]$Zip,
+    [string]$Linux,
     [string]$OutFile,
     [string]$Changelog
 )
@@ -55,6 +59,15 @@ try {
     $name = "sotf-complete-$Version.zip"
     if ((Split-Path -Leaf $Zip) -ne $name) { throw "the zip has to be $name" }
     $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $Zip).Hash.ToLowerInvariant()
+    $linuxRow = ''
+    $linuxHelp = ''
+    if ($Linux) {
+        $linuxName = "sotf-complete-$Version-linux.tar.gz"
+        if ((Split-Path -Leaf $Linux) -ne $linuxName) { throw "the package for Linux has to be $linuxName" }
+        $linuxSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $Linux).Hash.ToLowerInvariant()
+        $linuxRow = "`n| ``$linuxName`` | ``$linuxSha`` |"
+        $linuxHelp = "`n`n**Linux:** take ``$linuxName``. [How to install it](https://github.com/flopsy2iqq/sotf-complete/blob/main/docs/INSTALL.md#linux). On Linux, ``sha256sum`` shows the checksum."
+    }
     $notes = @"
 $section
 
@@ -62,9 +75,9 @@ $section
 
 | File | SHA-256 |
 |---|---|
-| ``$name`` | ``$sha`` |
+| ``$name`` | ``$sha`` |$linuxRow
 
-In PowerShell: ``Get-FileHash $name``. GitHub Actions built the zip from this repository and attests it: ``gh attestation verify $name --repo flopsy2iqq/sotf-complete``.
+In PowerShell: ``Get-FileHash $name``. GitHub Actions built it from this repository and attests it: ``gh attestation verify $name --repo flopsy2iqq/sotf-complete``.$linuxHelp
 
 Windows may warn about ``sotf-complete-setup.exe``, because it is not signed. [What that means, and how to install by hand](https://github.com/flopsy2iqq/sotf-complete/blob/main/docs/INSTALL.md#windows-warns-about-the-program).
 

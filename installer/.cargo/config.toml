@@ -1,0 +1,8 @@
+# For the program for Linux, on top of ..\..\.cargo\config.toml. Cargo reads this file
+# when it is started in installer\.
+
+[target.x86_64-unknown-linux-musl]
+# The target links the C library in, so the program runs on every distribution. It is a
+# plain program and not a position-independent one, which file managers may take for a
+# library and then not start by a double click. tools\make-linux-package.py checks both.
+rustflags = ["-C", "relocation-model=static"]
