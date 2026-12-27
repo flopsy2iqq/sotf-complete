@@ -2,8 +2,7 @@
 
 mod support;
 
-use std::fs::{self, OpenOptions};
-use std::os::windows::fs::OpenOptionsExt;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use setup::app::{self, Env};
@@ -20,8 +19,8 @@ fn installed(temp: &Temp, game: &Path) -> Env {
     let env = env(temp, &package_v1(temp).exe);
     let mut ui = Script::silent();
     assert_eq!(app::run(&args(Action::Install, game), &env, &mut ui), 0, "{}", ui.said);
-    write(&game.join("sotf-complete\\logs\\sotf-complete.log"), "a log line");
-    write(&game.join("sotf-complete\\sotf-complete.log"), "a log line");
+    write(&within(&game, "sotf-complete\\logs\\sotf-complete.log"), "a log line");
+    write(&within(&game, "sotf-complete\\sotf-complete.log"), "a log line");
     env
 }
 
@@ -29,6 +28,19 @@ fn uninstall(env: &Env, game: &Path, keys: &str) -> (i32, Script) {
     let mut ui = Script::new(keys);
     let code = app::run(&Args { yes: false, ..args(Action::Uninstall, game) }, env, &mut ui);
     (code, ui)
+}
+
+/// Another program holds the file and lets others read it only. Linux has no such thing.
+#[cfg(windows)]
+fn hold(path: &Path) -> fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    fs::OpenOptions::new().read(true).share_mode(1).open(path).unwrap()
+}
+
+/// What an uninstall names: the paths as this system writes them.
+#[track_caller]
+fn heard_path(ui: &Script, path: &str) {
+    ui.heard(&setup::paths::local(path));
 }
 
 #[test]
@@ -51,7 +63,7 @@ fn settings_and_logs_stay_unless_the_user_says_otherwise() {
         let temp = Temp::new("keep");
         let game = fake_game(&temp);
         let env = installed(&temp, &game);
-        fs::write(game.join(setup::INI), "[general]\r\nquality=high\r\n").unwrap();
+        fs::write(within(&game, setup::INI), "[general]\r\nquality=high\r\n").unwrap();
         let (code, _) = uninstall(&env, &game, keys);
         assert_eq!(code, 0);
         assert_eq!(names(&game.join("sotf-complete")), ["logs\\sotf-complete.log", "sotf-complete.ini", "sotf-complete.log"]);
@@ -65,7 +77,7 @@ fn the_switch_yes_keeps_the_settings() {
     let game = fake_game(&temp);
     let env = installed(&temp, &game);
     assert_eq!(app::run(&args(Action::Uninstall, &game), &env, &mut Script::silent()), 0);
-    assert!(game.join(setup::INI).exists());
+    assert!(within(&game, setup::INI).exists());
     assert!(!game.join("hid.dll").exists());
 }
 
@@ -75,10 +87,10 @@ fn settings_that_were_kept_are_used_by_the_next_install() {
     let game = fake_game(&temp);
     let env = installed(&temp, &game);
     let mine = "[general]\r\nquality=high\r\nlog_level=warn\r\n";
-    fs::write(game.join(setup::INI), mine).unwrap();
+    fs::write(within(&game, setup::INI), mine).unwrap();
     assert_eq!(uninstall(&env, &game, "y").0, 0);
     assert_eq!(app::run(&args(Action::Install, &game), &env, &mut Script::silent()), 0);
-    assert_eq!(read(&game.join(setup::INI)), mine);
+    assert_eq!(read(&within(&game, setup::INI)), mine);
 }
 
 #[test]
@@ -86,13 +98,13 @@ fn a_file_the_user_changed_stays() {
     let temp = Temp::new("changed");
     let game = fake_game(&temp);
     let env = installed(&temp, &game);
-    fs::write(game.join("sotf-complete\\texts\\ru.txt"), "my text").unwrap();
-    write(&game.join("sotf-complete\\mine.txt"), "not from the installer");
+    fs::write(within(&game, "sotf-complete\\texts\\ru.txt"), "my text").unwrap();
+    write(&within(&game, "sotf-complete\\mine.txt"), "not from the installer");
     let (code, ui) = uninstall(&env, &game, "n");
     assert_eq!(code, 0);
     assert_eq!(names(&game.join("sotf-complete")), ["mine.txt", "texts\\ru.txt"]);
-    ui.heard("sotf-complete\\texts\\ru.txt");
-    ui.heard("sotf-complete\\mine.txt");
+    heard_path(&ui, "sotf-complete\\texts\\ru.txt");
+    heard_path(&ui, "sotf-complete\\mine.txt");
 }
 
 #[test]
@@ -101,21 +113,23 @@ fn without_the_settings_the_hints_go_too_and_the_players_flight_points_are_named
     let game = fake_game(&temp);
     let before = snapshot(&game);
     let env = installed(&temp, &game);
-    write(&game.join("sotf-complete\\hints_seen.txt"), "energy\r\n");
+    write(&within(&game, "sotf-complete\\hints_seen.txt"), "energy\r\n");
     let (code, ui) = uninstall(&env, &game, "n");
     assert_eq!(code, 0, "{}", ui.said);
     assert_eq!(snapshot(&game), before);
     assert!(!game.join("sotf-complete").exists());
 
     installed(&temp, &game);
-    write(&game.join("sotf-complete\\hints_seen.txt"), "energy\r\n");
-    write(&game.join("sotf-complete\\camera.txt"), "1 2 3");
-    let own = game.join(setup::SETUP);
-    let _running = OpenOptions::new().read(true).share_mode(1).open(&own).unwrap();
+    write(&within(&game, "sotf-complete\\hints_seen.txt"), "energy\r\n");
+    write(&within(&game, "sotf-complete\\camera.txt"), "1 2 3");
+    let own = within(&game, setup::SETUP);
+    #[cfg(windows)]
+    let _running = hold(&own);
     let mut ui = Script::new("n");
     assert_eq!(app::run(&Args { yes: false, ..args(Action::Uninstall, &game) }, &support::env(&temp, &own), &mut ui), 0);
-    assert_eq!(names(&game.join("sotf-complete")), ["camera.txt", "sotf-complete-setup.exe"]);
-    ui.heard("\n  sotf-complete\\camera.txt");
+    let left: &[&str] = if cfg!(windows) { &["camera.txt", setup::PROGRAM] } else { &["camera.txt"] };
+    assert_eq!(names(&game.join("sotf-complete")), left);
+    heard_path(&ui, "\n  sotf-complete\\camera.txt");
     // Whoever follows the advice at the end must not lose them.
     ui.not_heard("Only this program is left");
     ui.not_heard("delete the folder");
@@ -126,10 +140,10 @@ fn kept_settings_include_the_hints_and_the_flight_points() {
     let temp = Temp::new("kept hints");
     let game = fake_game(&temp);
     let env = installed(&temp, &game);
-    fs::remove_file(game.join(setup::INI)).unwrap();
-    fs::remove_dir_all(game.join("sotf-complete\\logs")).unwrap();
-    fs::remove_file(game.join("sotf-complete\\sotf-complete.log")).unwrap();
-    write(&game.join("sotf-complete\\hints_seen.txt"), "energy\r\n");
+    fs::remove_file(within(&game, setup::INI)).unwrap();
+    fs::remove_dir_all(within(&game, "sotf-complete\\logs")).unwrap();
+    fs::remove_file(within(&game, "sotf-complete\\sotf-complete.log")).unwrap();
+    write(&within(&game, "sotf-complete\\hints_seen.txt"), "energy\r\n");
     let (code, ui) = uninstall(&env, &game, "y");
     assert_eq!(code, 0);
     ui.heard("Keep your settings");
@@ -182,8 +196,8 @@ fn a_hid_dll_that_replaced_ours_is_not_touched() {
     let (code, ui) = uninstall(&env, &game, "n");
     assert_eq!(code, 1, "hid.dll is still there");
     assert_eq!(read(&game.join("hid.dll")), "a third program");
-    assert_eq!(fs::read(game.join(&backup)).unwrap(), foreign, "the only copy is never deleted");
-    ui.heard(&backup);
+    assert_eq!(fs::read(within(&game, &backup)).unwrap(), foreign, "the only copy is never deleted");
+    heard_path(&ui, &backup);
     ui.heard("hid.dll");
     ui.not_heard("Removed.");
     ui.not_heard("already runs without the mod");
@@ -204,12 +218,12 @@ fn a_backup_that_changed_is_not_put_back() {
     let temp = Temp::new("backup changed");
     let (game, env, _) = with_backup(&temp);
     let backup = Manifest::load(&game).unwrap().unwrap().backups[0].path.clone();
-    fs::write(game.join(&backup), "tampered with").unwrap();
+    fs::write(within(&game, &backup), "tampered with").unwrap();
     let (code, ui) = uninstall(&env, &game, "n");
     assert_eq!(code, 0);
     assert!(!game.join("hid.dll").exists());
-    assert!(game.join(&backup).exists());
-    ui.heard(&backup);
+    assert!(within(&game, &backup).exists());
+    heard_path(&ui, &backup);
 }
 
 #[test]
@@ -217,15 +231,21 @@ fn started_from_the_game_folder_it_knows_the_game_and_leaves_only_itself() {
     let temp = Temp::new("own copy");
     let game = fake_game(&temp);
     installed(&temp, &game);
-    let own = game.join(setup::SETUP);
-    // A running program cannot be deleted.
-    let _running = OpenOptions::new().read(true).share_mode(1).open(&own).unwrap();
+    let own = within(&game, setup::SETUP);
+    // On Windows a running program cannot be deleted.
+    #[cfg(windows)]
+    let _running = hold(&own);
     let mut ui = Script::new("n");
     let args = Args { action: Action::Uninstall, game: None, quality: None, yes: false };
     assert_eq!(app::run(&args, &env(&temp, &own), &mut ui), 0, "{}", ui.said);
-    assert_eq!(names(&game.join("sotf-complete")), ["sotf-complete-setup.exe"]);
     assert!(!game.join("hid.dll").exists());
-    ui.heard("delete the folder");
+    if cfg!(windows) {
+        assert_eq!(names(&game.join("sotf-complete")), [setup::PROGRAM]);
+        ui.heard("delete the folder");
+    } else {
+        assert!(!game.join("sotf-complete").exists());
+        ui.not_heard("delete the folder");
+    }
 }
 
 #[test]
@@ -251,9 +271,9 @@ fn a_manifest_that_names_the_games_files_is_not_followed() {
     let temp = Temp::new("evil");
     let game = fake_game(&temp);
     let env = installed(&temp, &game);
-    let hash = setup::win32::sha256(&fs::read(game.join("GameAssembly.dll")).unwrap());
-    let text = format!("{}file={hash} sotf-complete\\..\\GameAssembly.dll\r\n", read(&game.join(setup::MANIFEST)));
-    fs::write(game.join(setup::MANIFEST), text).unwrap();
+    let hash = os::sha256(&fs::read(game.join("GameAssembly.dll")).unwrap());
+    let text = format!("{}file={hash} sotf-complete\\..\\GameAssembly.dll\r\n", read(&within(&game, setup::MANIFEST)));
+    fs::write(within(&game, setup::MANIFEST), text).unwrap();
     let before = snapshot(&game);
     let (code, ui) = uninstall(&env, &game, "n");
     assert_eq!(code, 1);
@@ -267,8 +287,9 @@ fn nothing_happens_while_the_game_runs_or_holds_the_dll() {
     let game = fake_game(&temp);
     let mut env = installed(&temp, &game);
     let before = snapshot(&game);
+    #[cfg(windows)]
     {
-        let _held = OpenOptions::new().read(true).share_mode(1).open(game.join("hid.dll")).unwrap();
+        let _held = hold(&game.join("hid.dll"));
         let (code, ui) = uninstall(&env, &game, "n");
         assert_eq!(code, 1);
         ui.heard("hid.dll");
@@ -282,6 +303,7 @@ fn nothing_happens_while_the_game_runs_or_holds_the_dll() {
     assert_eq!(snapshot(&game), before);
 }
 
+#[cfg(windows)]
 #[test]
 fn what_could_not_be_removed_can_be_removed_later() {
     let temp = Temp::new("later");
@@ -289,7 +311,7 @@ fn what_could_not_be_removed_can_be_removed_later() {
     let before = snapshot(&game);
     let env = installed(&temp, &game);
     {
-        let _held = OpenOptions::new().read(true).share_mode(1).open(game.join("sotf-complete\\old.txt")).unwrap();
+        let _held = hold(&within(&game, "sotf-complete\\old.txt"));
         let (code, ui) = uninstall(&env, &game, "n");
         assert_eq!(code, 1);
         ui.heard("sotf-complete\\old.txt");

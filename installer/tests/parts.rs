@@ -5,18 +5,15 @@ mod support;
 
 use std::ffi::OsString;
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
-use std::time::Duration;
+use std::path::PathBuf;
 
 use setup::cli::{self, Action};
 use setup::ini::{self, Quality};
 use setup::manifest::{self, Entry, Manifest};
 use setup::privacy::Scrubber;
+use setup::proton::Written;
 use setup::ui::{ask, Lang};
-use setup::{package, pe, steam, win32, zip};
+use setup::{package, pe, steam, zip};
 use support::*;
 
 // ---- questions
@@ -178,11 +175,21 @@ fn exports_and_imports_of_a_dll_are_read() {
 }
 
 #[test]
-fn the_real_windows_hid_dll_is_read() {
-    let bytes = fs::read(win32::system_dir().join("hid.dll")).unwrap();
-    let exports = pe::exports(&bytes).unwrap();
+fn the_hid_dll_of_windows_has_what_the_game_needs() {
+    let exports = pe::exports(&windows_hid()).unwrap();
     for name in HID_IMPORTS {
         assert!(exports.iter().any(|e| e == name), "{name}");
+    }
+}
+
+#[test]
+fn the_version_of_a_dll_is_read_without_windows() {
+    let info = pe::version(&versioned("x", [1, 2, 3, 40000], "Чужой мод")).unwrap();
+    assert_eq!((info.version.as_str(), info.product.as_str()), ("1.2.3.40000", "Чужой мод"));
+    assert_eq!(pe::version(&dll("x", &["A"], &[])), None);
+    let whole = versioned("x", [1, 2, 3, 4], "mod");
+    for cut in 0..whole.len() {
+        let _ = pe::version(&whole[..cut]);
     }
 }
 
@@ -222,10 +229,10 @@ fn the_game_is_found_in_another_steam_library() {
     let temp = Temp::new("steam");
     let game = fake_game(&temp);
     let library = temp.join("SteamLibrary");
-    write(&library.join("steamapps\\appmanifest_1326470.acf"), acf("Sons Of The Forest"));
+    write(&within(&library, "steamapps\\appmanifest_1326470.acf"), acf("Sons Of The Forest"));
     let root = temp.join("Steam");
     let vdf = format!("\"libraryfolders\"\n{{\n\"0\"\n{{\n\"path\" \"Q:\\\\gone\"\n}}\n\"1\"\n{{\n\"path\" \"{}\"\n}}\n}}\n", library.display().to_string().replace('\\', "\\\\"));
-    write(&root.join("steamapps\\libraryfolders.vdf"), vdf);
+    write(&within(&root, "steamapps\\libraryfolders.vdf"), vdf);
     assert_eq!(steam::find_game(&[temp.join("no such Steam"), root]), Some(game.clone()));
     assert_eq!(steam::build_id(&game).as_deref(), Some("20260910"));
 }
@@ -237,95 +244,19 @@ fn no_steam_means_no_game() {
     assert_eq!(steam::find_game(&[temp.path().to_path_buf()]), None);
 }
 
-// ---- Windows
+// ---- the system
 
 #[test]
 fn sha256_matches_the_published_test_vectors() {
-    assert_eq!(win32::sha256(b""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
-    assert_eq!(win32::sha256(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    assert_eq!(os::sha256(b""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    assert_eq!(os::sha256(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
 }
 
 #[test]
 fn a_running_program_is_seen_by_its_name() {
     let own = std::env::current_exe().unwrap().file_name().unwrap().to_string_lossy().to_uppercase();
-    assert!(win32::process_running(&own));
-    assert!(!win32::process_running("sotf-complete-no-such-program.exe"));
-}
-
-#[test]
-fn arguments_survive_the_way_through_a_windows_command_line() {
-    let args: Vec<OsString> = ["--install", "", "D:\\Игры [1] & co\\", "a \"b\" c", "back\\\\\"slash", "x\\"].iter().map(OsString::from).collect();
-    let line = win32::command_line(&args);
-    assert_eq!(win32::split_command_line(&line), args);
-}
-
-#[test]
-fn the_version_of_a_windows_dll_is_read() {
-    let info = win32::file_version(&win32::system_dir().join("hid.dll")).unwrap();
-    // Windows tells a program without a manifest, such as this test, 6.2 instead of 10.0.
-    let parts: Vec<u32> = info.version.split('.').map(|p| p.parse().unwrap()).collect();
-    assert!(parts.len() == 4 && parts[2] > 10000, "{}", info.version);
-    assert!(info.product.contains("Windows"), "{}", info.product);
-    let temp = Temp::new("no version");
-    write(&temp.join("a.dll"), "nothing");
-    assert!(win32::file_version(&temp.join("a.dll")).is_none());
-}
-
-#[test]
-fn the_folder_window_can_be_prepared() {
-    // Everything but showing it: a wrong place in the COM table would fail here.
-    let temp = Temp::new("dialog");
-    assert_eq!(setup::dialog::prepare_only("title", Some(temp.path())).unwrap(), temp.path());
-}
-
-/// Shows the real window for a moment and presses its buttons. Run it by hand after
-/// a change in dialog.rs: cargo test --test parts -- --ignored
-#[test]
-#[ignore = "shows a window on the desktop"]
-fn the_folder_window_opens_and_answers() {
-    #[link(name = "user32")]
-    extern "system" {
-        fn FindWindowW(class: *const u16, title: *const u16) -> win32::Handle;
-        fn GetDlgItem(window: win32::Handle, id: i32) -> win32::Handle;
-        fn PostMessageW(window: win32::Handle, message: u32, wide: usize, long: isize) -> i32;
-    }
-    const COMMAND: u32 = 0x111;
-    const OK: usize = 1;
-    const CANCEL: usize = 2;
-    let temp = Temp::new("window");
-    let game = fake_game(&temp);
-    for (button, answer) in [(CANCEL, None), (OK, Some(game.clone()))] {
-        let title = format!("sotf-complete test {button}");
-        let wide = win32::wide(&title);
-        let answered = Arc::new(AtomicBool::new(false));
-        let done = answered.clone();
-        let press = std::thread::spawn(move || {
-            // Again and again: the window takes a moment to be ready.
-            while !done.load(Ordering::Relaxed) {
-                std::thread::sleep(Duration::from_millis(300));
-                unsafe {
-                    let window = FindWindowW(std::ptr::null(), wide.as_ptr());
-                    if !window.is_null() {
-                        PostMessageW(window, COMMAND, button, GetDlgItem(window, button as i32) as isize);
-                    }
-                }
-            }
-        });
-        let got = setup::dialog::pick_folder(&title, Some(&game));
-        answered.store(true, Ordering::Relaxed);
-        press.join().unwrap();
-        assert_eq!(got.unwrap(), answer);
-    }
-}
-
-/// The start with administrator rights, without the question of Windows.
-#[test]
-#[ignore = "shows a window on the desktop"]
-fn a_second_program_is_started_and_its_exit_code_comes_back() {
-    let args: Vec<OsString> = ["/d", "/c", "exit 7"].iter().map(OsString::from).collect();
-    assert_eq!(win32::run_and_wait("open", &win32::system_dir().join("cmd.exe"), &args).unwrap(), 7);
-    let missing = win32::run_and_wait("open", Path::new("C:\\no such program.exe"), &[]);
-    assert!(missing.is_err());
+    assert!(os::process_running(&own));
+    assert!(!os::process_running("sotf-complete-no-such-program.exe"));
 }
 
 // ---- manifest
@@ -338,13 +269,16 @@ fn sample() -> Manifest {
             Entry { path: "sotf-complete\\texts\\ru [1].txt".into(), sha256: "b".repeat(64) },
         ],
         backups: vec![Entry { path: "sotf-complete\\backup\\hid.dll.cccccccc".into(), sha256: "c".repeat(64) }],
+        proton: None,
     }
 }
 
 #[test]
 fn the_manifest_reads_back_what_it_wrote() {
-    let text = sample().to_text();
-    assert_eq!(Manifest::parse(&text).unwrap(), sample());
+    for proton in [None, Some(Written::Key), Some(Written::Value)] {
+        let manifest = Manifest { proton, ..sample() };
+        assert_eq!(Manifest::parse(&manifest.to_text()).unwrap(), manifest);
+    }
 }
 
 #[test]
@@ -376,9 +310,9 @@ fn a_whole_package_opens_and_a_damaged_one_does_not() {
     assert_eq!(files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(),
         ["hid.dll", "sotf-complete\\old.txt", "sotf-complete\\sotf-complete.ini", "sotf-complete\\texts\\ru.txt"]);
 
-    fs::write(good.dir.join("files\\hid.dll"), "damaged").unwrap();
+    fs::write(within(&good.dir, "files\\hid.dll"), "damaged").unwrap();
     assert_eq!(package::open(&good.dir).unwrap_err(), package::Problem::Changed("files\\hid.dll".into()));
-    fs::remove_file(good.dir.join("files\\hid.dll")).unwrap();
+    fs::remove_file(within(&good.dir, "files\\hid.dll")).unwrap();
     assert_eq!(package::open(&good.dir).unwrap_err(), package::Problem::Missing("files\\hid.dll".into()));
     fs::remove_file(good.dir.join("SHA256SUMS.txt")).unwrap();
     assert_eq!(package::open(&good.dir).unwrap_err(), package::Problem::Missing("SHA256SUMS.txt".into()));
@@ -388,7 +322,7 @@ fn a_whole_package_opens_and_a_damaged_one_does_not() {
 fn a_file_the_checksums_do_not_name_is_refused() {
     let temp = Temp::new("extra");
     let good = package_v1(&temp);
-    write(&good.dir.join("files\\sotf-complete\\extra.dll"), "who put this here");
+    write(&within(&good.dir, "files\\sotf-complete\\extra.dll"), "who put this here");
     assert_eq!(package::open(&good.dir).unwrap_err(), package::Problem::Unknown("files\\sotf-complete\\extra.dll".into()));
 }
 
@@ -433,6 +367,25 @@ fn personal_data_is_replaced() {
 }
 
 #[test]
+fn a_home_folder_of_linux_is_personal_too() {
+    // "ab" is too short to be looked for everywhere.
+    let scrubber = Scrubber::new(&["ab"], "cachyos-pc").with_homes();
+    for (text, clean) in [
+        ("load /home/ab/.local/share/Steam", "load /home/<user>/.local/share/Steam"),
+        ("load Z:\\home\\ab\\x.dll", "load Z:\\home\\<user>\\x.dll"),
+        ("{\"p\":\"Z:\\\\home\\\\ab\\\\x\"}", "{\"p\":\"Z:\\\\home\\\\<user>\\\\x\"}"),
+        ("/home/first.last-1", "/home/<user>"),
+        ("C:\\users\\steamuser\\AppData", "%USERPROFILE%\\AppData"),
+        ("at cachyos-pc", "at <computer>"),
+        ("home/ab, /homes/ab, /home/ and /ab", "home/ab, /homes/ab, /home/ and /ab"),
+    ] {
+        assert_eq!(scrubber.scrub(text), clean);
+    }
+    // On Windows a folder named home is nobody's.
+    assert_eq!(Scrubber::new(&[], "").scrub("D:\\home\\games"), "D:\\home\\games");
+}
+
+#[test]
 fn ordinary_log_text_stays() {
     for text in [
         "12:00:00.123 [1234] INFO sotf-complete 0.1.0 on Windows 10.0.19045.6466",
@@ -451,15 +404,18 @@ fn short_or_empty_names_do_not_shred_the_text() {
 
 #[test]
 fn the_scrubber_of_this_pc_knows_this_user() {
-    let user = std::env::var("USERNAME").unwrap();
-    let clean = Scrubber::of_this_pc().scrub(&format!("x {user} y {}", std::env::var("COMPUTERNAME").unwrap()));
+    #[cfg(windows)]
+    let (user, computer) = (std::env::var("USERNAME").unwrap(), std::env::var("COMPUTERNAME").unwrap());
+    #[cfg(unix)]
+    let (user, computer) = (std::env::var("USER").unwrap(), os::computer_name());
+    let clean = Scrubber::of_this_pc().scrub(&format!("x {user} y {computer}"));
     assert_eq!(clean, "x <user> y <computer>");
 }
 
 // ---- zip
 
 #[test]
-fn the_archive_opens_with_the_tar_of_windows() {
+fn the_archive_opens_with_a_program_of_the_system() {
     let temp = Temp::new("zip");
     let mut archive = zip::Archive::new((2026, 12, 27, 10, 15, 30));
     archive.add("sotf-complete/sotf-complete.log", "строка\r\n".repeat(1000).as_bytes());
@@ -467,13 +423,9 @@ fn the_archive_opens_with_the_tar_of_windows() {
     let path = temp.join("a.zip");
     write(&path, archive.finish());
     let out = temp.join("out");
-    fs::create_dir_all(&out).unwrap();
-    // A relative name, because tar.exe on an English Windows cannot open a path with
-    // Cyrillic letters.
-    let done = Command::new(win32::system_dir().join("tar.exe")).args(["-xf", "../a.zip"]).current_dir(&out).output().unwrap();
-    assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
+    unzip(&path, &out);
     assert_eq!(names(&out), ["empty.txt", "sotf-complete\\sotf-complete.log"]);
-    assert_eq!(read(&out.join("sotf-complete\\sotf-complete.log")), "строка\r\n".repeat(1000));
+    assert_eq!(read(&within(&out, "sotf-complete\\sotf-complete.log")), "строка\r\n".repeat(1000));
 }
 
 #[test]

@@ -43,6 +43,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Args, String> {
                 out.quality = Some(Quality::parse(&value).ok_or(value)?);
                 continue;
             }
+            // Linux only: see `linux::reopened_in_a_terminal`.
+            "--in-window" if cfg!(unix) => continue,
             "--game" => {
                 out.game = Some(folder(args.next().ok_or(text)?));
                 continue;

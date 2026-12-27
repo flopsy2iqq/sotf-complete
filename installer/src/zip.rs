@@ -1,7 +1,7 @@
 //! Writes a zip archive without compression: logs are small, and a format this
 //! simple can be read here in full.
 
-use crate::win32::Time;
+use crate::os::Time;
 
 pub struct Archive {
     time: u32,

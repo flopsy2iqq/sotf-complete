@@ -2,9 +2,8 @@
 
 mod support;
 
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io;
-use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
 
 use setup::app::{self, Env};
@@ -36,7 +35,7 @@ fn a_first_install_adds_the_mod_and_nothing_else() {
     let mut after = snapshot(&game);
     assert_eq!(after["hid.dll"], our_dll("v1"));
     assert_eq!(after["sotf-complete\\sotf-complete.ini"], DEFAULT_INI.as_bytes());
-    assert_eq!(after["sotf-complete\\sotf-complete-setup.exe"], fs::read(&package.exe).unwrap());
+    assert_eq!(after[setup::SETUP], fs::read(&package.exe).unwrap());
     let manifest = Manifest::load(&game).unwrap().unwrap();
     assert_eq!(manifest.version, setup::VERSION);
     assert!(manifest.backups.is_empty());
@@ -46,13 +45,13 @@ fn a_first_install_adds_the_mod_and_nothing_else() {
     assert_eq!(added.len(), 5);
     assert_eq!(manifest.files.len(), 5);
     for (name, bytes) in added {
-        assert_eq!(manifest.hash_of(name), Some(setup::win32::sha256(bytes).as_str()), "{name}");
+        assert_eq!(manifest.hash_of(name), Some(os::sha256(bytes).as_str()), "{name}");
     }
     for (name, bytes) in &before {
         assert_eq!(&after[name], bytes, "{name} of the game changed");
     }
     ui.heard("Installed");
-    ui.heard("sotf-complete-setup.exe");
+    ui.heard(setup::PROGRAM);
 }
 
 #[test]
@@ -63,7 +62,7 @@ fn the_chosen_quality_is_there_at_the_first_start() {
     let mut chosen = args(&game);
     chosen.quality = Some(Quality::Low);
     assert_eq!(app::run(&chosen, &env, &mut Script::silent()), 0);
-    let text = fs::read(game.join(setup::INI)).unwrap();
+    let text = fs::read(within(&game, setup::INI)).unwrap();
     assert_eq!(ini::get(&text, "general", "quality").as_deref(), Some("low"));
     assert_eq!(ini::get(&text, "general", "log_level").as_deref(), Some("info"));
 }
@@ -74,17 +73,17 @@ fn an_update_keeps_the_settings_and_adds_new_options() {
     let game = fake_game(&temp);
     install(&env(&temp, &package_v1(&temp).exe), &game);
     let mine = "; моя заметка\r\n[general]\r\nquality=high\r\nlog_level=debug\r\n";
-    fs::write(game.join(setup::INI), mine).unwrap();
+    fs::write(within(&game, setup::INI), mine).unwrap();
 
     let ui = install(&env(&temp, &package_v2(&temp).exe), &game);
-    let text = read(&game.join(setup::INI));
+    let text = read(&within(&game, setup::INI));
     assert!(text.starts_with(mine), "{text}");
     assert!(text.contains("; new in version 2\r\nlanguage=auto"), "{text}");
     assert!(text.contains("[sound]\r\n; rain on the roof\r\nroof_rain=1"), "{text}");
     ui.heard("language, roof_rain");
 
     assert_eq!(fs::read(game.join("hid.dll")).unwrap(), our_dll("v2"));
-    assert!(!game.join("sotf-complete\\old.txt").exists(), "a file only the old version had is gone");
+    assert!(!within(&game, "sotf-complete\\old.txt").exists(), "a file only the old version had is gone");
     assert_eq!(Manifest::load(&game).unwrap().unwrap().files.len(), 4);
 }
 
@@ -93,7 +92,7 @@ fn an_update_changes_the_quality_only_when_asked_to() {
     let temp = Temp::new("update quality");
     let game = fake_game(&temp);
     let env = env(&temp, &package_v1(&temp).exe);
-    let quality = || ini::get(&fs::read(game.join(setup::INI)).unwrap(), "general", "quality").unwrap();
+    let quality = || ini::get(&fs::read(within(&game, setup::INI)).unwrap(), "general", "quality").unwrap();
     let mut chosen = args(&game);
     chosen.quality = Some(Quality::High);
     assert_eq!(app::run(&chosen, &env, &mut Script::silent()), 0);
@@ -109,9 +108,9 @@ fn an_update_leaves_a_dropped_file_that_the_user_changed() {
     let temp = Temp::new("dropped");
     let game = fake_game(&temp);
     install(&env(&temp, &package_v1(&temp).exe), &game);
-    fs::write(game.join("sotf-complete\\old.txt"), "my own text").unwrap();
+    fs::write(within(&game, "sotf-complete\\old.txt"), "my own text").unwrap();
     install(&env(&temp, &package_v2(&temp).exe), &game);
-    assert_eq!(read(&game.join("sotf-complete\\old.txt")), "my own text");
+    assert_eq!(read(&within(&game, "sotf-complete\\old.txt")), "my own text");
 }
 
 #[test]
@@ -149,8 +148,8 @@ fn folders_that_are_not_the_games_are_refused() {
 
 fn with_foreign_hid(temp: &Temp) -> (std::path::PathBuf, Vec<u8>) {
     let game = fake_game(temp);
-    // The real one of Windows: it carries a version resource that names its product.
-    let foreign = fs::read(setup::win32::system_dir().join("hid.dll")).unwrap();
+    // It carries a version resource that names its product.
+    let foreign = windows_hid();
     fs::write(game.join("hid.dll"), &foreign).unwrap();
     (game, foreign)
 }
@@ -180,9 +179,9 @@ fn a_foreign_hid_dll_is_moved_aside_after_a_yes() {
     assert_eq!(app::run(&args(&game), &env, &mut ui), 0, "{}", ui.said);
     let backups = Manifest::load(&game).unwrap().unwrap().backups;
     assert_eq!(backups.len(), 1);
-    assert_eq!(fs::read(game.join(&backups[0].path)).unwrap(), foreign);
+    assert_eq!(fs::read(within(&game, &backups[0].path)).unwrap(), foreign);
     assert_eq!(fs::read(game.join("hid.dll")).unwrap(), our_dll("v1"));
-    ui.heard(&backups[0].path);
+    ui.heard(&setup::paths::local(&backups[0].path));
     // The next update asks nothing and keeps the record.
     let ui = install(&env, &game);
     ui.not_heard("another program");
@@ -223,7 +222,7 @@ fn a_hid_dll_that_replaced_ours_later_counts_as_foreign() {
     assert_eq!(fs::read(game.join("hid.dll")).unwrap(), second);
     assert_eq!(app::run(&args(&game), &env, &mut Script::new("y")), 0);
     let backups = Manifest::load(&game).unwrap().unwrap().backups;
-    let kept: Vec<_> = backups.iter().map(|b| fs::read(game.join(&b.path)).unwrap()).collect();
+    let kept: Vec<_> = backups.iter().map(|b| fs::read(within(&game, &b.path)).unwrap()).collect();
     assert_eq!(kept, [first, second]);
 }
 
@@ -232,10 +231,10 @@ fn a_copy_installed_by_hand_is_updated_without_a_question() {
     let temp = Temp::new("by hand");
     let game = fake_game(&temp);
     write(&game.join("hid.dll"), our_dll("v0"));
-    write(&game.join(setup::INI), "[general]\r\nquality=low\r\n");
+    write(&within(&game, setup::INI), "[general]\r\nquality=low\r\n");
     let ui = install(&env(&temp, &package_v1(&temp).exe), &game);
     ui.not_heard("another program");
-    assert!(read(&game.join(setup::INI)).starts_with("[general]\r\nquality=low\r\n"));
+    assert!(read(&within(&game, setup::INI)).starts_with("[general]\r\nquality=low\r\n"));
     assert!(Manifest::load(&game).unwrap().unwrap().backups.is_empty());
 }
 
@@ -245,13 +244,21 @@ fn a_damaged_manifest_does_not_block_an_install() {
     let game = fake_game(&temp);
     let env = env(&temp, &package_v1(&temp).exe);
     install(&env, &game);
-    fs::write(game.join(setup::MANIFEST), "?").unwrap();
+    fs::write(within(&game, setup::MANIFEST), "?").unwrap();
     install(&env, &game);
     assert_eq!(Manifest::load(&game).unwrap().unwrap().files.len(), 5);
 }
 
 // ---- things that go wrong
 
+/// Another program holds the file and lets others read it only. Linux has no such thing.
+#[cfg(windows)]
+fn hold(path: &Path) -> fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    fs::OpenOptions::new().read(true).share_mode(1).open(path).unwrap()
+}
+
+#[cfg(windows)]
 #[test]
 fn a_failure_half_way_puts_everything_back() {
     let temp = Temp::new("rollback");
@@ -260,8 +267,7 @@ fn a_failure_half_way_puts_everything_back() {
     let before = snapshot(&game);
     let package = package_v2(&temp);
     for locked in ["hid.dll", "sotf-complete\\texts\\ru.txt", "sotf-complete\\install-manifest.txt"] {
-        // Another program holds the file and lets others read it only.
-        let hold = OpenOptions::new().read(true).share_mode(1).open(game.join(locked)).unwrap();
+        let hold = hold(&game.join(locked));
         let mut ui = Script::silent();
         assert_eq!(app::run(&args(&game), &env(&temp, &package.exe), &mut ui), 1, "{locked}");
         ui.heard(locked);
@@ -272,12 +278,13 @@ fn a_failure_half_way_puts_everything_back() {
     install(&env(&temp, &package.exe), &game);
 }
 
+#[cfg(windows)]
 #[test]
 fn a_failed_first_install_leaves_no_folder_behind() {
     let temp = Temp::new("rollback first");
     let (game, _) = with_foreign_hid(&temp);
     let before = snapshot(&game);
-    let hold = OpenOptions::new().read(true).share_mode(1).open(game.join("hid.dll")).unwrap();
+    let hold = hold(&game.join("hid.dll"));
     let mut ui = Script::new("y");
     assert_eq!(app::run(&args(&game), &env(&temp, &package_v1(&temp).exe), &mut ui), 1);
     drop(hold);
@@ -291,10 +298,10 @@ fn a_damaged_package_changes_nothing() {
     let game = fake_game(&temp);
     let before = snapshot(&game);
     let package = package_v1(&temp);
-    fs::remove_file(package.dir.join("files\\hid.dll")).unwrap();
+    fs::remove_file(within(&package.dir, "files\\hid.dll")).unwrap();
     let mut ui = Script::silent();
     assert_eq!(app::run(&args(&game), &env(&temp, &package.exe), &mut ui), 1);
-    ui.heard("files\\hid.dll");
+    ui.heard("hid.dll");
     ui.heard("antivirus");
     assert_eq!(snapshot(&game), before);
 }
@@ -303,7 +310,7 @@ fn a_damaged_package_changes_nothing() {
 fn the_program_alone_asks_to_unpack_the_whole_zip() {
     let temp = Temp::new("alone");
     let game = fake_game(&temp);
-    let exe = temp.join("Temp1_sotf-complete.zip\\sotf-complete-setup.exe");
+    let exe = temp.join("Temp1_sotf-complete.zip").join(setup::PROGRAM);
     write(&exe, "setup");
     let mut ui = Script::silent();
     assert_eq!(app::run(&args(&game), &env(&temp, &exe), &mut ui), 1);
@@ -330,9 +337,10 @@ fn a_package_unpacked_into_the_mods_own_folder_still_installs() {
     let package = package_v1(&temp);
     let inside = game.join("sotf-complete");
     fs::rename(&package.dir, &inside).unwrap();
-    let exe = inside.join("sotf-complete-setup.exe");
+    let exe = inside.join(setup::PROGRAM);
     // A running program cannot be replaced.
-    let _running = OpenOptions::new().read(true).share_mode(1).open(&exe).unwrap();
+    #[cfg(windows)]
+    let _running = hold(&exe);
     install(&env(&temp, &exe), &game);
     assert_eq!(fs::read(game.join("hid.dll")).unwrap(), our_dll("v1"));
 }
@@ -344,11 +352,11 @@ fn other_mods_are_named_in_one_line_and_left_alone() {
     let temp = Temp::new("neighbours");
     let game = fake_game(&temp);
     write(&game.join("dxgi.dll"), "sotf-dlssg");
-    write(&game.join("sotf-dlssg\\sotf-dlssg.ini"), "x");
+    write(&within(&game, "sotf-dlssg\\sotf-dlssg.ini"), "x");
     write(&game.join("version.dll"), "red");
-    write(&game.join("_RedLoader\\net6\\RedLoader.dll"), "red");
+    write(&within(&game, "_RedLoader\\net6\\RedLoader.dll"), "red");
     write(&game.join("winhttp.dll"), "bep");
-    write(&game.join("BepInEx\\core\\x.dll"), "bep");
+    write(&within(&game, "BepInEx\\core\\x.dll"), "bep");
     let before = snapshot(&game);
     let ui = install(&env(&temp, &package_v1(&temp).exe), &game);
     let line = ui.said.lines().find(|l| l.contains("sotf-dlssg (dxgi.dll)")).expect("one line about the neighbours");
@@ -383,7 +391,7 @@ fn a_protected_folder_is_handed_to_a_run_with_administrator_rights() {
     ui.heard("administrator");
     // The game runs without those rights, so its settings page cannot write there.
     ui.heard("write-protected");
-    ui.heard(setup::INI);
+    ui.heard(&setup::paths::local(setup::INI));
 }
 
 #[test]

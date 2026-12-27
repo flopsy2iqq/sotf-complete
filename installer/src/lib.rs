@@ -6,23 +6,43 @@
 //! `<game>\sotf-complete`, where it uninstalls and collects logs later.
 //! Nothing is downloaded, and nothing outside the game folder is changed, except
 //! that the log archive goes to the desktop.
+//!
+//! On Linux the game runs in Steam's Proton, and one entry in the registry of the
+//! game's Wine prefix is added, which uninstalling takes out again (`proton`).
 
 pub mod app;
 pub mod cli;
+#[cfg(windows)]
 pub mod dialog;
 pub mod game;
 pub mod ini;
 pub mod install;
+#[cfg(unix)]
+pub mod linux;
+pub mod linux_text;
 pub mod logs;
 pub mod manifest;
 pub mod package;
+pub mod paths;
 pub mod pe;
 pub mod privacy;
+pub mod proton;
+pub mod sha256;
 pub mod steam;
 pub mod ui;
 pub mod uninstall;
+#[cfg(windows)]
 pub mod win32;
+pub mod wine_reg;
 pub mod zip;
+
+/// The functions of the system the program runs on: the same names on both.
+pub mod os {
+    #[cfg(unix)]
+    pub use crate::linux::*;
+    #[cfg(windows)]
+    pub use crate::{dialog::pick_folder, win32::*};
+}
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -30,9 +50,11 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const MOD: &str = "sotf-complete";
 /// The mod's DLL. UnityPlayer.dll imports it by this name.
 pub const HID: &str = "hid.dll";
-/// Paths relative to the game folder.
+/// This program's file name.
+pub const PROGRAM: &str = if cfg!(windows) { "sotf-complete-setup.exe" } else { "sotf-complete-setup" };
+/// Paths relative to the game folder; see `paths`.
 pub const INI: &str = "sotf-complete\\sotf-complete.ini";
-pub const SETUP: &str = "sotf-complete\\sotf-complete-setup.exe";
+pub const SETUP: &str = if cfg!(windows) { "sotf-complete\\sotf-complete-setup.exe" } else { "sotf-complete\\sotf-complete-setup" };
 pub const MANIFEST: &str = "sotf-complete\\install-manifest.txt";
 pub const BACKUP_DIR: &str = "sotf-complete\\backup";
 pub const LOG_DIR: &str = "sotf-complete\\logs";

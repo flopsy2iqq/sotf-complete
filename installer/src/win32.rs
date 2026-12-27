@@ -7,6 +7,8 @@ use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 
+use crate::pe::FileVersion;
+
 pub type Handle = *mut c_void;
 
 #[link(name = "kernel32")]
@@ -377,14 +379,6 @@ pub fn sha256(bytes: &[u8]) -> String {
     hash.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FileVersion {
-    /// Four numbers, such as 6.8.0.2155.
-    pub version: String,
-    /// ProductName, or an empty text.
-    pub product: String,
-}
-
 /// The version resource of a DLL or program; `None` without one.
 pub fn file_version(path: &Path) -> Option<FileVersion> {
     let path = wide(path);
@@ -423,18 +417,8 @@ pub fn file_version(path: &Path) -> Option<FileVersion> {
     }
 }
 
-/// Whether this account may create files in `dir`: tried with an empty file.
-pub fn writable(dir: &Path) -> io::Result<bool> {
-    let probe = dir.join(format!(".sotf-complete-write-test-{}.tmp", std::process::id()));
-    match std::fs::write(&probe, b"") {
-        Ok(()) => {
-            std::fs::remove_file(&probe)?;
-            Ok(true)
-        }
-        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => Ok(false),
-        Err(e) => Err(e),
-    }
-}
+/// Windows knows a program by its name.
+pub fn make_executable(_path: &Path) {}
 
 pub fn desktop() -> Option<PathBuf> {
     const DESKTOP: Guid = Guid(0xB4BF_CC3A, 0xDB2C, 0x424C, [0xB0, 0x29, 0x7F, 0xE9, 0x9A, 0x87, 0xC6, 0x41]);

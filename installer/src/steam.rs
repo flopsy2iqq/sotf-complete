@@ -1,14 +1,15 @@
-//! Finds the game through Steam: the registry names the Steam folder, and Steam's
-//! own files name its libraries.
+//! Finds the game through Steam: on Windows the registry names the Steam folder, on
+//! Linux it is one of a few, and Steam's own files name its libraries.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::win32::{registry_text, Root};
 use crate::{GAME, GAME_EXE, SERVER_EXE, STEAM_APP};
 
 /// The Steam folders the registry names, then Steam's default folder.
+#[cfg(windows)]
 pub fn roots() -> Vec<PathBuf> {
+    use crate::win32::{registry_text, Root};
     let mut out: Vec<PathBuf> = [
         registry_text(Root::User, "Software\\Valve\\Steam", "SteamPath"),
         registry_text(Root::Machine, "SOFTWARE\\WOW6432Node\\Valve\\Steam", "InstallPath"),
@@ -20,6 +21,40 @@ pub fn roots() -> Vec<PathBuf> {
     .collect();
     if let Some(programs) = std::env::var_os("ProgramFiles(x86)") {
         out.push(Path::new(&programs).join("Steam"));
+    }
+    out
+}
+
+#[cfg(unix)]
+pub fn roots() -> Vec<PathBuf> {
+    linux_roots(&std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default())
+}
+
+/// The Steam folders in a home folder: of the usual packages, of Debian's own, of
+/// Flatpak and of Snap. Most of them are links to one another.
+pub fn linux_roots(home: &Path) -> Vec<PathBuf> {
+    let places = [
+        ".local/share/Steam",
+        ".steam/steam",
+        ".steam/root",
+        ".steam/debian-installation",
+        ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+        ".var/app/com.valvesoftware.Steam/data/Steam",
+        "snap/steam/common/.local/share/Steam",
+    ];
+    once(places.map(|place| home.join(place)).into_iter().filter(|dir| dir.is_dir()))
+}
+
+/// Every folder once, by its first name, whatever links lead to it.
+fn once(folders: impl IntoIterator<Item = PathBuf>) -> Vec<PathBuf> {
+    let mut real: Vec<PathBuf> = Vec::new();
+    let mut out = Vec::new();
+    for folder in folders {
+        let target = folder.canonicalize().unwrap_or_else(|_| folder.clone());
+        if !real.contains(&target) {
+            real.push(target);
+            out.push(folder);
+        }
     }
     out
 }
@@ -50,7 +85,7 @@ pub fn library_folders(text: &str) -> Vec<PathBuf> {
         .filter_map(|pair| {
             let [key, value] = pair.try_into().ok()?;
             let is_path = key.eq_ignore_ascii_case("path") || key.bytes().all(|b| b.is_ascii_digit());
-            (is_path && value.contains('\\')).then(|| PathBuf::from(value))
+            (is_path && value.contains(['\\', '/'])).then(|| PathBuf::from(value))
         })
         .collect()
 }
@@ -67,16 +102,21 @@ fn app_value(library_apps: &Path, key: &str) -> Option<String> {
     })
 }
 
+/// The libraries of these Steam folders. The first one of each is the Steam folder
+/// itself, which Flatpak's Steam names as it looks from inside of its container.
+pub fn libraries(roots: &[PathBuf]) -> Vec<PathBuf> {
+    once(roots.iter().flat_map(|root| {
+        let mut libraries = vec![root.clone()];
+        libraries.extend(library_folders(&read(&root.join("steamapps").join("libraryfolders.vdf"))));
+        libraries
+    }))
+}
+
 /// The first folder with the game in the libraries of these Steam folders. A
 /// library on a drive that is gone is passed over.
 pub fn find_game(roots: &[PathBuf]) -> Option<PathBuf> {
-    roots
-        .iter()
-        .flat_map(|root| {
-            let mut libraries = vec![root.clone()];
-            libraries.extend(library_folders(&read(&root.join("steamapps\\libraryfolders.vdf"))));
-            libraries
-        })
+    libraries(roots)
+        .into_iter()
         .map(|library| {
             let apps = library.join("steamapps");
             let folder = app_value(&apps, "installdir").unwrap_or_else(|| GAME.into());

@@ -3,7 +3,7 @@
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
-use crate::{dialog, win32};
+use crate::os;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lang {
@@ -41,7 +41,7 @@ pub trait Ui {
     fn clear(&mut self) -> bool;
     /// The next key; `None` when there is nobody to press one.
     fn key(&mut self) -> Option<char>;
-    /// Explorer's folder window; `None` when it was cancelled.
+    /// The system's window for choosing a folder; `None` when it was cancelled.
     fn pick_folder(&mut self, title: &str, start: Option<&Path>) -> Option<PathBuf>;
 }
 
@@ -84,16 +84,16 @@ pub struct Console {
 impl Console {
     pub fn new() -> Console {
         Console {
-            lang: if win32::russian() { Lang::Ru } else { Lang::En },
-            colours: win32::enable_colours(),
-            keyboard: win32::keyboard_attached(),
+            lang: if os::russian() { Lang::Ru } else { Lang::En },
+            colours: os::enable_colours(),
+            keyboard: os::keyboard_attached(),
         }
     }
 
     /// Keeps the window open until a key is pressed, when it would close with the
     /// program.
     pub fn hold(&mut self) {
-        if self.keyboard && win32::owns_console() {
+        if self.keyboard && os::owns_console() {
             self.say(Tone::Plain, "");
             self.say(Tone::Plain, &tr!(self.lang, "Press any key to close this window.", "Нажмите любую клавишу, чтобы закрыть окно."));
             self.key();
@@ -149,7 +149,7 @@ impl Ui for Console {
 
     fn key(&mut self) -> Option<char> {
         if self.keyboard {
-            return win32::read_key();
+            return os::read_key();
         }
         let mut line = String::new();
         match std::io::stdin().lock().read_line(&mut line) {
@@ -160,7 +160,7 @@ impl Ui for Console {
     }
 
     fn pick_folder(&mut self, title: &str, start: Option<&Path>) -> Option<PathBuf> {
-        match dialog::pick_folder(title, start) {
+        match os::pick_folder(title, start) {
             Ok(folder) => folder,
             Err(e) => {
                 let text = tr!(

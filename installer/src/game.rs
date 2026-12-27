@@ -5,8 +5,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::manifest::Manifest;
-use crate::win32::{self, FileVersion};
-use crate::{pe, GAME_EXE, HID, MOD, SERVER_EXE};
+use crate::paths::within;
+use crate::pe::{self, FileVersion};
+use crate::{os, GAME_EXE, HID, MOD, SERVER_EXE};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Wrong {
@@ -48,7 +49,7 @@ pub fn neighbours(game: &Path) -> Vec<&'static str> {
         ("winhttp.dll", "BepInEx", "BepInEx (winhttp.dll)"),
     ]
     .into_iter()
-    .filter(|(dll, folder, _)| game.join(dll).is_file() && game.join(folder).is_dir())
+    .filter(|(dll, folder, _)| within(game, dll).is_file() && within(game, folder).is_dir())
     .map(|(_, _, text)| text)
     .collect()
 }
@@ -64,17 +65,17 @@ pub enum Hid {
 /// Whose hid.dll lies in the game folder. Ours is the one the manifest names, or
 /// one that carries the mod's name (copied by hand, or its manifest was lost).
 pub fn hid(game: &Path, manifest: Option<&Manifest>) -> io::Result<Hid> {
-    let path = game.join(HID);
+    let path = within(game, HID);
     let bytes = match fs::read(&path) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Hid::Absent),
         Err(e) => return Err(e),
     };
-    let recorded = manifest.and_then(|m| m.hash_of(HID)) == Some(win32::sha256(&bytes).as_str());
+    let recorded = manifest.and_then(|m| m.hash_of(HID)) == Some(os::sha256(&bytes).as_str());
     if recorded || carries_our_name(&bytes) {
         return Ok(Hid::Ours);
     }
-    Ok(Hid::Foreign(win32::file_version(&path)))
+    Ok(Hid::Foreign(os::file_version(&path)))
 }
 
 fn carries_our_name(bytes: &[u8]) -> bool {
