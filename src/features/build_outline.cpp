@@ -28,6 +28,7 @@ SC_ENUM(kOnlyShadow, "UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly", 3);
 SC_METHOD(SetMotion, Renderer,
           "System.Void set_motionVectorGenerationMode(UnityEngine.MotionVectorGenerationMode)", void(Obj*, int32_t));
 SC_ENUM(kCameraMotion, "UnityEngine.MotionVectorGenerationMode.Camera", 0);
+SC_METHOD(InStaticBatch, Renderer, "System.Boolean get_isPartOfStaticBatch()", bool(Obj*));
 SC_CLASS(MeshFilter, "UnityEngine", "MeshFilter");
 SC_METHOD(GetMesh, MeshFilter, "UnityEngine.Mesh get_sharedMesh()", Obj*(Obj*));
 SC_METHOD(SetMesh, MeshFilter, "System.Void set_sharedMesh(UnityEngine.Mesh)", void(Obj*, Obj*));
@@ -209,7 +210,8 @@ bool PieceOutline::Set(Obj* piece) {
             }
     }
     for (Obj* renderer : unity::GetComponentsInChildren(root, MeshRenderer))
-        if (RendererEnabled(renderer) && GetShadows(renderer) != kOnlyShadow &&
+        // The mesh of a static batch is that of the whole neighbourhood.
+        if (RendererEnabled(renderer) && GetShadows(renderer) != kOnlyShadow && !InStaticBatch(renderer) &&
             std::find(farther.begin(), farther.end(), renderer) == farther.end())
             Copy(renderer);
     return used_ > 0;

@@ -1,0 +1,29 @@
+#pragma once
+// One short line below the crosshair, in the game's own lettering.
+#include <string>
+
+#include "types.h"
+#include "unity.h"
+
+namespace sc::build {
+
+bool TextReady(std::string* error);  // for FeatureInfo::needs
+
+class CrosshairText {
+public:
+    // alpha 0 hides it. The text is only laid out again when it changes. Makes
+    // the object when the game's interface is there, and tries again later
+    // when it is not; false then.
+    bool Show(const std::string& text, float alpha, double now);
+    void Destroy();  // for Reset
+
+private:
+    bool Create();
+    unity::OwnObject object_;
+    ManagedRef label_;
+    std::string shown_;
+    float alpha_ = -1;
+    double next_ = 0;
+};
+
+}  // namespace sc::build
