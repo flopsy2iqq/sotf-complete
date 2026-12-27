@@ -19,8 +19,17 @@ One file and one folder, no mod loader. The other players do not need it.
 ## See the difference
 
 <img src="docs/media/compare-dawn.webp" alt="Dawn at a lake: with the mod mist lies on the water and the sun draws shafts through the trees" width="100%">
-<img src="docs/media/compare-storm.webp" alt="A storm: with the mod the rain hides the far shore" width="49.6%"> <img src="docs/media/compare-snow.webp" alt="A snowstorm: with the mod thick flakes fall and the mountain disappears" width="49.6%">
-<img src="docs/media/compare-forest.webp" alt="The forest in the morning: with the mod light falls between the trees" width="49.6%"> <img src="docs/media/compare-stars.webp" alt="A clear night: with the mod the Milky Way stands over a ground that is as dark as before" width="49.6%">
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/compare-storm.webp" alt="A storm: with the mod the rain hides the far shore" width="100%"></td>
+<td width="50%"><img src="docs/media/compare-snow.webp" alt="A snowstorm: with the mod thick flakes fall and the mountain disappears" width="100%"></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/media/compare-forest.webp" alt="The forest in the morning: with the mod light falls between the trees" width="100%"></td>
+<td width="50%"><img src="docs/media/compare-stars.webp" alt="A clear night: with the mod the Milky Way stands over a ground that is as dark as before" width="100%"></td>
+</tr>
+</table>
 
 <sub>The line moves over the same place at the same moment. Both sides are the running game, filmed by the mod's own camera; the picture of the night is brightened on both sides, so that it can be seen on a screen by day.</sub>
 

@@ -19,8 +19,17 @@
 ## Разница на глаз
 
 <img src="docs/media/compare-dawn.webp" alt="Рассвет на озере: с модом над водой лежит туман, а солнце светит лучами сквозь деревья" width="100%">
-<img src="docs/media/compare-storm.webp" alt="Гроза: с модом дождь скрывает дальний берег" width="49.6%"> <img src="docs/media/compare-snow.webp" alt="Метель: с модом снег валит густо, и гора исчезает" width="49.6%">
-<img src="docs/media/compare-forest.webp" alt="Утренний лес: с модом между деревьями падает свет" width="49.6%"> <img src="docs/media/compare-stars.webp" alt="Ясная ночь: с модом над землёй, такой же тёмной, как раньше, стоит Млечный Путь" width="49.6%">
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/compare-storm.webp" alt="Гроза: с модом дождь скрывает дальний берег" width="100%"></td>
+<td width="50%"><img src="docs/media/compare-snow.webp" alt="Метель: с модом снег валит густо, и гора исчезает" width="100%"></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/media/compare-forest.webp" alt="Утренний лес: с модом между деревьями падает свет" width="100%"></td>
+<td width="50%"><img src="docs/media/compare-stars.webp" alt="Ясная ночь: с модом над землёй, такой же тёмной, как раньше, стоит Млечный Путь" width="100%"></td>
+</tr>
+</table>
 
 <sub>Линия идёт по одному и тому же месту в одно и то же мгновение. С обеих сторон работающая игра, снятая камерой самого мода; ночной кадр осветлён с обеих сторон, чтобы его было видно на экране днём.</sub>
 
