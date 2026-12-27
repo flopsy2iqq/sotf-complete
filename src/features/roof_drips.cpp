@@ -36,6 +36,8 @@ public:
     Option<float> amount{this, "amount", 1, 0.25f, 3, {"How much it drips", "Насколько сильно капает"}, 0.25f};
 
     void Tick(const Frame& frame) override {
+        drops_.WarmUp(Drops(), frame);
+        splashes_.WarmUp(Splashes(), frame);
         const float flow = Flow(frame) * amount;
         if (frame.gameDt <= 0) return;
         Land(frame);

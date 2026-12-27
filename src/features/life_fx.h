@@ -79,6 +79,11 @@ public:
     // the system is there. False while the game has no material for it (that is
     // logged, and asked again every few seconds).
     bool Make(const Recipe& recipe, double now);
+    // Call it on every tick, also when there is nothing to show. Behind the
+    // black screen it makes the system and draws one invisible particle,
+    // because the first use of an effect takes up to 0.2 s: the game's
+    // materials, the texture, the shader. True when that has just been done.
+    bool WarmUp(const Recipe& recipe, const Frame& frame);
     explicit operator bool() const { return static_cast<bool>(system_); }
     void Put(const Particle& particle) const;
     particles::OwnParticles& System() { return system_; }
@@ -88,7 +93,7 @@ private:
     particles::OwnParticles system_;
     ManagedRef material_, texture_;
     double nextTry_ = -1e9;
-    bool told_ = false, searched_ = false;
+    bool told_ = false;
 };
 
 // The wind as a speed near the ground, m/s: none at frame.wind 0, about 4 in a storm.
@@ -119,6 +124,7 @@ class Dust {
 public:
     // strength 1 is a full log dropped from the shoulder.
     void Burst(const Box& box, float strength, bool chips, bool stone, const Frame& frame);
+    void WarmUp(const Frame& frame);  // as the one of Emitter
     void Destroy();
 
 private:

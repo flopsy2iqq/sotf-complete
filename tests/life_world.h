@@ -28,6 +28,7 @@ struct LifeWorld {
     FakeGame game;
     const char* id;
     std::vector<Emitted> emitted;
+    std::vector<Emitted> warmed;  // invisible ones behind the black screen, for the graphics card only
     std::vector<Obj*> textures;
     Obj* manager = nullptr;
     // Roofs: x and z from..to at a height, 0.1 m thick; sloping by `slope` metres
@@ -62,8 +63,9 @@ struct LifeWorld {
                 return v;
             };
             CHECK(raw[0x84] && raw[0x85] && raw[0x87] && raw[0x89] && raw[0x8A] && raw[0x8C]);
-            emitted.push_back({c.self, {at(0), at(4), at(8)}, {at(0xC), at(0x10), at(0x14)}, at(0x44), at(0x54),
-                               at(0x70), raw[0x63]});
+            auto& list = game.frame.unseen && raw[0x63] == 0 ? warmed : emitted;
+            list.push_back({c.self, {at(0), at(4), at(8)}, {at(0xC), at(0x10), at(0x14)}, at(0x44), at(0x54), at(0x70),
+                            raw[0x63]});
         });
         game.ray = [this](Vec3 from, Vec3 direction, float distance, sc::RaycastHit* hit) {
             ++rays;

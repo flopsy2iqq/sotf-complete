@@ -41,6 +41,7 @@ public:
     Option<float> amount{this, "amount", 1, 0.25f, 2.5f, {"How much dust", "Сколько пыли"}, 0.25f};
 
     void Tick(const Frame& frame) override {
+        dust_.WarmUp(frame);
         const auto list = unity::ListItems(Animating.Get());
         if (list.empty() && falling_.empty()) return;
         if (list.size() > kMostAtOnce) quietUntil_ = frame.now + 1;

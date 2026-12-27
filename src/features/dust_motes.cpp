@@ -9,6 +9,24 @@ namespace {
 
 constexpr float kLife = 9;  // seconds, on average
 
+const life::Recipe kMotes{.look = {.name = "sotf-complete dust motes",
+                                   .maxParticles = 400,
+                                   .rate = 0,
+                                   .lifetimeMin = kLife - 2,
+                                   .lifetimeMax = kLife + 2,
+                                   .speedMax = 0.02f,
+                                   .sizeMin = 0.0035f,
+                                   .sizeMax = 0.0075f,
+                                   .colorMin = {1, 0.96f, 0.88f, 0.25f},
+                                   .colorMax = {1, 0.98f, 0.94f, 0.65f},
+                                   .gravity = 0.0002f,
+                                   .box = {6, 2.8f, 6},
+                                   .turbulence = 0.05f,
+                                   .turbulenceScale = 0.35f,
+                                   .fade = 0.25f},
+                          .nearFrom = 0.25f,
+                          .nearTo = 0.7f};
+
 class DustMotes final : public Feature {
 public:
     DustMotes()
@@ -23,28 +41,12 @@ public:
     Option<float> amount{this, "amount", 1, 0.25f, 3, {"How much dust", "Сколько пыли"}, 0.25f};
 
     void Tick(const Frame& frame) override {
+        motes_.WarmUp(kMotes, frame);
         const bool room = frame.room >= Room::kCeiling && !frame.inCave && !frame.underwater;
         const float count = frame.tier == Tier::kLow ? 12.0f : frame.tier == Tier::kMedium ? 60.0f : 130.0f;
         const float damp = frame.rain != Rain::kNone && !frame.snowing ? 0.4f : 1.0f;
         const float rate = room ? count * damp * amount / kLife : 0;
         if (rate <= 0 && !motes_) return;
-        static const life::Recipe kMotes{.look = {.name = "sotf-complete dust motes",
-                                                  .maxParticles = 400,
-                                                  .rate = 0,
-                                                  .lifetimeMin = kLife - 2,
-                                                  .lifetimeMax = kLife + 2,
-                                                  .speedMax = 0.02f,
-                                                  .sizeMin = 0.0035f,
-                                                  .sizeMax = 0.0075f,
-                                                  .colorMin = {1, 0.96f, 0.88f, 0.25f},
-                                                  .colorMax = {1, 0.98f, 0.94f, 0.65f},
-                                                  .gravity = 0.0002f,
-                                                  .box = {6, 2.8f, 6},
-                                                  .turbulence = 0.05f,
-                                                  .turbulenceScale = 0.35f,
-                                                  .fade = 0.25f},
-                                         .nearFrom = 0.25f,
-                                         .nearTo = 0.7f};
         if (!motes_.Make(kMotes, frame.now)) return;
         if (rate > 0) unity::SetPosition(motes_.System().Transform(), frame.cameraPos + frame.cameraForward * 1.2f);
         if (SameValue(rate, rate_)) return;

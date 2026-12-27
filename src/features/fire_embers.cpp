@@ -20,6 +20,22 @@ constexpr float kFar = 18;         // metres
 constexpr float kLookEvery = 0.5f;  // seconds
 constexpr float kOpen = 8;         // metres above a fire in which a roof matters
 
+const life::Recipe kEmbers{.look = {.name = "sotf-complete embers",
+                                    .maxParticles = 240,
+                                    .rate = 0,
+                                    .gravity = -0.02f,
+                                    .turbulence = 0.7f,
+                                    .turbulenceScale = 0.7f,
+                                    .fade = 0.03f,
+                                    .fadeOut = 0.6f},
+                           .glows = true,
+                           // The colour of the game's own sparks, less than half as bright.
+                           .tint = {85, 32, 2, 1},
+                           .nearFrom = 0.2f,
+                           .nearTo = 0.5f,
+                           .growFrom = 1,
+                           .growTo = 0.5f};
+
 class FireEmbers final : public Feature {
 public:
     FireEmbers()
@@ -34,26 +50,12 @@ public:
     Option<float> amount{this, "amount", 1, 0.25f, 3, {"How many embers", "Сколько искр"}, 0.25f};
 
     void Tick(const Frame& frame) override {
+        embers_.WarmUp(kEmbers, frame);
         if (frame.now >= lookAt_) {
             lookAt_ = frame.now + kLookEvery;
             Look(frame);
         }
         if (fires_.empty() || frame.gameDt <= 0) return;
-        static const life::Recipe kEmbers{.look = {.name = "sotf-complete embers",
-                                                   .maxParticles = 240,
-                                                   .rate = 0,
-                                                   .gravity = -0.02f,
-                                                   .turbulence = 0.7f,
-                                                   .turbulenceScale = 0.7f,
-                                                   .fade = 0.03f,
-                                                   .fadeOut = 0.6f},
-                                          .glows = true,
-                                          // The colour of the game's own sparks, less than half as bright.
-                                          .tint = {85, 32, 2, 1},
-                                          .nearFrom = 0.2f,
-                                          .nearTo = 0.5f,
-                                          .growFrom = 1,
-                                          .growTo = 0.5f};
         if (!embers_.Make(kEmbers, frame.now)) return;
         const float wet = frame.rain == Rain::kNone || frame.snowing ? 1.0f : 0.6f;
         const float rate = 3.5f * (1 + 1.5f * frame.wind) * wet * amount;

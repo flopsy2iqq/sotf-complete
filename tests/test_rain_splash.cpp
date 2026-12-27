@@ -79,3 +79,12 @@ TEST(RainSplash_StaysOffWithoutTheEngineCall) {
     w.game.Ticks(3);
     CHECK(w.Status().state == sc::runner::State::kUnavailable);
 }
+
+TEST(RainSplash_TheWayOfADropIsTriedBehindTheBlackScreen) {
+    Raining w;
+    w.game.frame.rain = sc::Rain::kNone;
+    w.game.Ticks(10, 0.1f);
+    CHECK_EQ(w.rays, 1);
+    CHECK_EQ(w.game.Calls("Sons.Physics.WaterUtilities::IsPointInWaterZone"), 1);
+    CHECK(w.emitted.empty());
+}

@@ -65,6 +65,7 @@ public:
                                 {"Strength of the nudge", "Сила толчка"}, 0.1f};
 
     void Tick(const Frame& frame) override {
+        dust_.WarmUp(frame);
         if (frame.now >= lookAt_) {
             lookAt_ = frame.now + kLookEvery;
             Look(frame);
