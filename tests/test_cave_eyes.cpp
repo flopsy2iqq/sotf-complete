@@ -1,3 +1,4 @@
+#include "child_process.h"
 #include "light_world.h"
 
 using namespace sc_test;
@@ -100,6 +101,20 @@ TEST(CaveEyes_SurviveTheLossOfTheirObjects) {
     CHECK(About(w.Floor(), 2.4f));
     CHECK(w.EyeLight() != nullptr);
 }
+
+// In the game nothing was ever bound before. Whatever is remembered about the
+// game's classes must not take that for "already looked up".
+TEST(Child_CaveEyesInAFreshProcess) {
+    CaveWorld w;
+    w.Enter(true);
+    w.game.Ticks(150, 0.1f);
+    CHECK(w.Runs());
+    CHECK(About(w.Floor(), 2.4f));
+    // The parameter is still an object of its class.
+    Obj* limit = w.game.Field<Obj*>(w.Own("Exposure"), "limitMinCurveMap");
+    CHECK(sc::Il2CppApi::Get().ClassName(sc::Il2CppApi::Get().ClassOf(limit)) == "AnimationCurveParameter");
+}
+TEST(CaveEyes_WorkInAFreshProcess) { CHECK_EQ(RunChildTest("Child_CaveEyesInAFreshProcess"), 0); }
 
 TEST(CaveEyes_LeavesNothingBehind) {
     CaveWorld w;

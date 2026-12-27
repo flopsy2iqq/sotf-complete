@@ -18,6 +18,8 @@ public:
     NightMood()
         : Feature({.id = "night_mood",
                    .section = "light",
+                   // Off until it has been seen to work in the real game.
+                   .mode = Mode::kOff,
                    .title = {"Readable nights", "Читаемые ночи"},
                    .help = {"The forest at night is dark, but no longer a black wall.",
                             "Ночной лес тёмный, но уже не чёрная стена."},

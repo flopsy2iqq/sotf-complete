@@ -25,6 +25,8 @@ public:
     CaveEyes()
         : Feature({.id = "cave_eyes",
                    .section = "light",
+                   // Off until it has been seen to work in the real game.
+                   .mode = Mode::kOff,
                    .title = {"Eyes adapt in caves", "Глаза привыкают к пещерам"},
                    .help = {"After a few seconds in a cave you can make out what is close, even without a lamp. "
                             "Caves stay dark.",

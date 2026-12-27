@@ -52,7 +52,7 @@ constexpr float kCurveFrom = -20, kCurveTo = 20;  // metered brightness, EV
 // a curve is an object.
 Obj** CurveOf(Obj* parameter) {
     static FieldInfo field;
-    static int of = 0;  // the Generation the field belongs to
+    static int of = -1;  // the Generation the field belongs to; none yet
     const Il2CppApi& api = Il2CppApi::Get();
     if (of != api.Generation()) {
         std::string why;
@@ -60,6 +60,9 @@ Obj** CurveOf(Obj* parameter) {
             throw std::runtime_error(why);
         of = api.Generation();
     }
+    // A write to a wrong place in an object ends the game, and not here but at
+    // the next look at that object.
+    if (field.offset < static_cast<int>(sizeof(void*) * 2)) throw std::runtime_error("the curve has no place");
     return reinterpret_cast<Obj**>(reinterpret_cast<uint8_t*>(parameter) + field.offset);
 }
 
