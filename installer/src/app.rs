@@ -199,6 +199,9 @@ fn menu(mut game: PathBuf, args: &Args, env: &Env, ui: &mut dyn Ui) {
         let set = std::fs::read(game.join(INI)).ok().and_then(|text| Quality::parse(&ini::get(&text, "general", "quality")?));
         let mut quality = chosen.or(set).unwrap_or(Quality::Auto);
         let state = match &manifest {
+            Ok(Some(m)) if !matches!(game::hid(&game, Some(m)), Ok(Hid::Ours)) => {
+                tr!(lang, "The mod is there only in part: {HID} is missing or another program's.", "Мод на месте лишь частично: {HID} нет или он от другой программы.")
+            }
             Ok(Some(m)) => {
                 let version = &m.version;
                 tr!(lang, "The mod is installed, version {version}.", "Мод установлен, версия {version}.")
@@ -412,20 +415,20 @@ fn install(game: &Path, quality: Option<Quality>, yes: bool, env: &Env, ui: &mut
         args.push("--yes");
     }
     if let Some(done) = hand_over(game, &args, env, ui) {
-        return done;
-    }
-    match install::install(&Request { game, package: &package, exe: &env.exe, quality, replace_foreign }) {
         if done {
             say_protected(ui, true);
         }
+        return done;
+    }
+    match install::install(&Request { game, package: &package, exe: &env.exe, quality, replace_foreign }) {
         Ok(done) => {
             say_installed(game, done, ui);
-            true
-        }
-        Err(Stop::Foreign) => {
             if env.elevated {
                 say_protected(ui, false);
             }
+            true
+        }
+        Err(Stop::Foreign) => {
             // It appeared after the check above.
             ui.say(Tone::Bad, &tr!(lang, "Another program's hid.dll has just appeared. Run this again.", "Только что появился hid.dll другой программы. Запустите ещё раз."));
             nothing_changed(ui);
@@ -444,9 +447,6 @@ fn install(game: &Path, quality: Option<Quality>, yes: bool, env: &Env, ui: &mut
     }
 }
 
-fn say_installed(game: &Path, done: install::Done, ui: &mut dyn Ui) {
-    let lang = ui.lang();
-    if let Some(backup) = done.backup {
 /// The game runs without administrator rights, so in a protected folder the mod can
 /// write neither its settings nor its log. `sure` when this account was refused.
 fn say_protected(ui: &mut dyn Ui, sure: bool) {
@@ -467,6 +467,9 @@ fn say_protected(ui: &mut dyn Ui, sure: bool) {
     ui.say(Tone::Warn, &text);
 }
 
+fn say_installed(game: &Path, done: install::Done, ui: &mut dyn Ui) {
+    let lang = ui.lang();
+    if let Some(backup) = done.backup {
         ui.say(Tone::Plain, &tr!(lang, "The other hid.dll is kept as {backup}.", "Чужой hid.dll сохранён как {backup}."));
     }
     if !done.added.is_empty() {
@@ -587,7 +590,8 @@ fn uninstall(game: &Path, yes: bool, env: &Env, ui: &mut dyn Ui) -> bool {
     }
 }
 
-/// Whether everything that was to be removed is gone.
+/// Whether everything that was to be removed is gone, and no hid.dll of a third
+/// program keeps the record of the install alive.
 fn say_removed(game: &Path, kept_settings: bool, report: &uninstall::Report, ui: &mut dyn Ui) -> bool {
     let lang = ui.lang();
     if report.restored {
@@ -601,6 +605,27 @@ fn say_removed(game: &Path, kept_settings: bool, report: &uninstall::Report, ui:
         let list = list(&report.backups);
         ui.say(Tone::Warn, &tr!(lang, "Copies of other programs' hid.dll files stay here:{list}", "Копии hid.dll других программ остались здесь:{list}"));
     }
+    if !report.own.is_empty() {
+        let list = list(&report.own);
+        ui.say(
+            Tone::Warn,
+            &tr!(
+                lang,
+                "These files are your own, such as saved points of the camera, and stay:{list}",
+                "Эти файлы ваши, например сохранённые точки камеры, и остались:{list}"
+            ),
+        );
+    }
+    if report.foreign {
+        ui.say(
+            Tone::Bad,
+            &tr!(
+                lang,
+                "{HID} in the game folder is another program's now and stays. The mod no longer runs, but it is not removed completely. If you do not need that file, delete it and uninstall again.",
+                "{HID} в папке игры теперь от другой программы и остаётся. Мод больше не работает, но удалён не полностью. Если этот файл вам не нужен, удалите его и запустите удаление ещё раз."
+            ),
+        );
+    }
     for (path, e) in &report.stuck {
         ui.say(Tone::Bad, &tr!(lang, "{path} could not be removed: {e}", "Не удалось удалить {path}: {e}"));
     }
@@ -613,6 +638,8 @@ fn say_removed(game: &Path, kept_settings: bool, report: &uninstall::Report, ui:
                 "Игра уже работает без мода. Чтобы убрать остальное, запустите удаление ещё раз позже."
             ),
         );
+    }
+    if report.foreign || !report.stuck.is_empty() {
         return false;
     }
     ui.say(Tone::Good, &tr!(lang, "Removed. The game's own files were never changed.", "Удалено. Собственные файлы игры не менялись."));
@@ -624,6 +651,15 @@ fn say_removed(game: &Path, kept_settings: bool, report: &uninstall::Report, ui:
                 lang,
                 "This program stays next to your settings. When you no longer need them, delete the folder {folder}",
                 "Эта программа осталась рядом с настройками. Когда они станут не нужны, удалите папку {folder}"
+            )
+        } else if [&report.own, &report.changed, &report.backups].iter().any(|kept| !kept.is_empty()) {
+            // The folder also holds what was named above.
+            let setup = game.join(SETUP);
+            let setup = setup.display();
+            tr!(
+                lang,
+                "This program cannot delete itself: close the window and delete {setup}",
+                "Сама себя эта программа удалить не может: закройте окно и удалите {setup}"
             )
         } else {
             tr!(

@@ -5,11 +5,14 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+use crate::game::{self, Hid};
 use crate::manifest::{Entry, Manifest};
-use crate::{logs, win32, HID, INI, LOG_DIR, MANIFEST, MOD, SETUP};
+use crate::{logs, win32, HID, HINTS, INI, LOG_DIR, MANIFEST, MOD, SETUP};
 
 #[derive(Debug, Default)]
 pub struct Report {
+    /// The hid.dll in the game folder is another program's now, and stays.
+    pub foreign: bool,
     /// Files that were changed after the install, and stay.
     pub changed: Vec<String>,
     /// Files Windows did not let go of.
@@ -18,21 +21,27 @@ pub struct Report {
     pub restored: bool,
     /// Copies of other programs' hid.dll files that stay in the backup folder.
     pub backups: Vec<String>,
+    /// Files in the mod's folder that are the user's, such as flight points of the
+    /// camera. Empty when the settings were kept.
+    pub own: Vec<String>,
     /// This program runs from the game folder and cannot delete itself.
     pub runs_from_here: bool,
 }
 
 /// Whether there are settings or logs worth asking about.
 pub fn has_settings(game: &Path) -> bool {
-    game.join(INI).is_file() || game.join(LOG_DIR).is_dir() || !logs::log_files(game).is_empty()
+    game.join(INI).is_file() || game.join(HINTS).is_file() || game.join(LOG_DIR).is_dir() || !logs::log_files(game).is_empty()
 }
 
 /// The error means that hid.dll could not be removed; nothing was changed then.
 pub fn uninstall(game: &Path, manifest: &Manifest, keep_settings: bool, exe: &Path) -> io::Result<Report> {
     let mut report = Report::default();
     // hid.dll first: without it the game runs as it did before the install.
-    if let Some(entry) = manifest.files.iter().find(|e| e.path.eq_ignore_ascii_case(HID)) {
-        remove(game, entry, &mut report)?;
+    // It is ours also when it was updated by hand and the record knows an older one.
+    match game::hid(game, Some(manifest))? {
+        Hid::Ours => fs::remove_file(game.join(HID))?,
+        Hid::Foreign(_) => report.foreign = true,
+        Hid::Absent => {}
     }
     put_back(game, &manifest.backups, &mut report);
 
@@ -53,7 +62,7 @@ pub fn uninstall(game: &Path, manifest: &Manifest, keep_settings: bool, exe: &Pa
         // The logs, and whatever else the mod wrote into its log folder.
         let mut paths: BTreeSet<String> = logs::log_files(game).into_iter().collect();
         paths.extend(fs::read_dir(game.join(LOG_DIR)).into_iter().flatten().flatten().map(|e| format!("{LOG_DIR}\\{}", e.file_name().to_string_lossy())));
-        paths.insert(INI.into());
+        paths.extend([INI.into(), HINTS.into()]);
         for path in paths {
             match fs::remove_file(game.join(&path)) {
                 Err(e) if e.kind() != io::ErrorKind::NotFound => report.stuck.push((path, e)),
@@ -61,13 +70,30 @@ pub fn uninstall(game: &Path, manifest: &Manifest, keep_settings: bool, exe: &Pa
             }
         }
     }
-    // What is stuck stays on record, so that the next try finds it.
+    // What is stuck stays on record, so that the next try finds it. So does our
+    // hid.dll while another one lies in its place, with what was moved aside for it.
+    if report.foreign {
+        left.files.extend(manifest.files.iter().filter(|e| e.path.eq_ignore_ascii_case(HID)).cloned());
+        left.backups = manifest.backups.clone();
+    }
     let record = game.join(MANIFEST);
     let done = if left.files.is_empty() { fs::remove_file(&record) } else { fs::write(&record, left.to_text()) };
     if let Err(e) = done {
         report.stuck.push((MANIFEST.into(), e));
     }
     remove_empty_folders(&game.join(MOD));
+    if !keep_settings {
+        let mut named: Vec<&str> = report.changed.iter().chain(&report.backups).chain(report.stuck.iter().map(|(path, _)| path)).map(String::as_str).collect();
+        named.push(MANIFEST);
+        if report.runs_from_here {
+            named.push(SETUP);
+        }
+        let mut own = Vec::new();
+        files(game, MOD, &mut own);
+        own.retain(|path| !named.iter().any(|n| n.eq_ignore_ascii_case(path)));
+        own.sort();
+        report.own = own;
+    }
     Ok(report)
 }
 
@@ -96,6 +122,18 @@ fn put_back(game: &Path, backups: &[Entry], report: &mut Report) {
             report.restored = true;
         } else {
             report.backups.push(backup.path.clone());
+        }
+    }
+}
+
+/// Every file below `folder`, relative to the game folder.
+fn files(game: &Path, folder: &str, out: &mut Vec<String>) {
+    for entry in fs::read_dir(game.join(folder)).into_iter().flatten().flatten() {
+        let path = format!("{folder}\\{}", entry.file_name().to_string_lossy());
+        if entry.file_type().is_ok_and(|t| t.is_dir()) {
+            files(game, &path, out);
+        } else {
+            out.push(path);
         }
     }
 }

@@ -70,7 +70,7 @@ Unpack the new zip and run its `sotf-complete-setup.exe`. Your settings are kept
 2. In Steam, right-click **Sons Of The Forest**, choose **Manage**, then **Browse local files**.
 3. Open the folder `sotf-complete` and double-click `sotf-complete-setup.exe`.
 4. Press **3**. The program asks whether to keep your settings and the logs.
-5. Close the window and delete the folder `sotf-complete`: a running program cannot delete itself.
+5. Close the window and delete the folder `sotf-complete`: a running program cannot delete itself. If the program named files of your own that stay, such as `camera.txt` with your camera points, keep them first.
 
 If another program's `hid.dll` was moved aside during the install, it is back in its place now.
 
