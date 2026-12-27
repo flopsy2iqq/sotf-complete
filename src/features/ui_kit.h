@@ -79,9 +79,13 @@ void SetInteractable(Obj* selectable, bool on);
 
 // An empty rectangle to hang things on.
 Obj* AddGroup(Obj* parentTransform, const char* name);
+// The same, and what hangs in it shows only inside of the rectangle.
+Obj* AddWindow(Obj* parentTransform, const char* name);
 // A picture without a texture of its own: a piece of another one's.
 Obj* AddCutout(Obj* parentTransform, const char* name, Obj* texture, Rect uv, Color tint);
 Obj* ImageSprite(Obj* image);  // nullptr when the image shows none
+// How much of a picture that fills up is there, 0 to 1. A field: for every frame.
+float ImageFill(Obj* image);
 Obj* SpriteTexture(Obj* sprite);
 Rect SpriteRect(Obj* sprite);
 Color GraphicColor(Obj* graphic);
@@ -104,6 +108,9 @@ Obj* GameUi();
 // In a menu: every component of the class on, above or below a canvas that is
 // shown, the sleeping ones too. Some milliseconds: when the scene changes.
 std::vector<Obj*> OnCanvases(const ClassRef& cls);
+// The Transform at this path under a canvas that is shown, "a/b". Far cheaper,
+// for it looks at nothing else. nullptr when no canvas has it.
+Obj* FindOnCanvas(const char* path);
 
 // ---- Around
 

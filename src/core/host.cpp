@@ -194,7 +194,9 @@ void WaitAndAttach() {
 DWORD WINAPI HostThread(void*) {
     try {
         State& s = S();
-        LogOpen(ModDir() + L"\\sotf-complete.log", LogLevel::Info);
+        const std::wstring log = ModDir() + L"\\sotf-complete.log";
+        LogKeep(log, 5);
+        LogOpen(log, LogLevel::Info);
         LOGI("sotf-complete %s, game %s", SC_VERSION, ModuleVersionText(GetModuleHandleW(L"UnityPlayer.dll")).c_str());
         WaitAndAttach();
         (void)s;

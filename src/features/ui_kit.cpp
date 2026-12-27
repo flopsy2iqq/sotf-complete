@@ -64,6 +64,8 @@ SC_VIRTUAL(PutColor_, Graphic, "System.Void set_color(UnityEngine.Color)", void(
 SC_METHOD(PutRaycastTarget, Graphic, "System.Void set_raycastTarget(System.Boolean)", void(Obj*, bool));
 SC_CLASS(Image, "UnityEngine.UI", "Image");
 SC_METHOD(GetSprite, Image, "UnityEngine.Sprite get_sprite()", Obj*(Obj*));
+SC_FIELD(FillAmount, Image, "System.Single m_FillAmount", float);
+SC_CLASS(RectMask, "UnityEngine.UI", "RectMask2D");
 SC_CLASS(Sprite, "UnityEngine", "Sprite");
 SC_METHOD(GetSpriteTexture, Sprite, "UnityEngine.Texture2D get_texture()", Obj*(Obj*));
 SC_METHOD(GetSpriteRect, Sprite, "UnityEngine.Rect get_rect()", Rect(Obj*));
@@ -294,6 +296,11 @@ Obj* AddGroup(Obj* parentTransform, const char* name) {
     return unity::Alive(parentTransform) ? AddObject(parentTransform, name, RectTransform, &rect) : nullptr;
 }
 
+Obj* AddWindow(Obj* parentTransform, const char* name) {
+    Obj* mask = nullptr;  // brings a RectTransform
+    return unity::Alive(parentTransform) ? AddObject(parentTransform, name, RectMask, &mask) : nullptr;
+}
+
 Obj* AddCutout(Obj* parentTransform, const char* name, Obj* texture, Rect uv, Color tint) {
     if (!unity::Alive(parentTransform) || !unity::Alive(texture)) return nullptr;
     Obj* image = nullptr;  // brings a RectTransform and a CanvasRenderer
@@ -305,6 +312,7 @@ Obj* AddCutout(Obj* parentTransform, const char* name, Obj* texture, Rect uv, Co
     return go;
 }
 Obj* ImageSprite(Obj* image) { return unity::Alive(image) ? unity::OrNull(GetSprite(image)) : nullptr; }
+float ImageFill(Obj* image) { return unity::Alive(image) ? FillAmount.Get(image) : 0; }
 Obj* SpriteTexture(Obj* sprite) { return unity::Alive(sprite) ? unity::OrNull(GetSpriteTexture(sprite)) : nullptr; }
 Rect SpriteRect(Obj* sprite) { return unity::Alive(sprite) ? GetSpriteRect(sprite) : Rect{}; }
 Color GraphicColor(Obj* graphic) { return unity::Alive(graphic) ? GetColor_(graphic) : Color{}; }
@@ -381,6 +389,14 @@ std::vector<Obj*> OnCanvases(const ClassRef& cls) {
         for (Obj* component : unity::GetComponentsInChildren(canvas, cls, true)) add(component);
     }
     return found;
+}
+
+Obj* FindOnCanvas(const char* path) {
+    for (Obj* canvas : unity::FindAll(Canvas)) {
+        if (!unity::Alive(canvas)) continue;
+        if (Obj* found = unity::OrNull(unity::FindChild(unity::TransformOf(canvas), path))) return found;
+    }
+    return nullptr;
 }
 
 const ClassRef& ImageClass() { return Image; }

@@ -10,6 +10,10 @@ enum class LogLevel : int { Error = 0, Warn = 1, Info = 2, Debug = 3 };
 // Creates the parent directories, truncates the file and writes nothing else.
 // Calling it again reopens the log at the new path.
 bool LogOpen(const std::wstring& path, LogLevel level);
+// Before LogOpen: the log of the last start becomes "name.1.log", that one
+// "name.2.log" and so on, count of them. So a crash is still on record after
+// the game was started again.
+void LogKeep(const std::wstring& path, int count);
 void LogClose();
 void LogSetLevel(LogLevel level);
 LogLevel LogGetLevel();

@@ -1,4 +1,8 @@
 // "COMPLETE" in the main menu: on, off, in another scene, with another title.
+// And on the loading screen, where it fills with the title.
+#include <algorithm>
+#include <array>
+
 #include "feature.h"
 #include "runner.h"
 #include "settings.h"
@@ -15,10 +19,16 @@ struct Title {
     FakeGame game;
     UiFake ui{game};
     Node *menu = nullptr, *logo = nullptr, *readout = nullptr;
+    Node* screen = nullptr;
+    std::array<Node*, 3> loading{};  // the shadow, the edge, the red one
+    bool laidOut = true;
     Vec2 picture{925, 720};
     Title() {
         game.On("UnityEngine.RectTransform::get_rect", [this](Call& c) {
-            c.Return(logo && c.self == logo->transform ? Rect{-150, -124.5f, 300, 249} : Rect{});
+            const bool loads = std::any_of(loading.begin(), loading.end(), [&](Node* n) { return n && c.self == n->transform; });
+            c.Return(loads && laidOut                    ? Rect{-231.25f, -180, 462.5f, 360}
+                     : logo && c.self == logo->transform ? Rect{-150, -124.5f, 300, 249}
+                                                         : Rect{});
         });
         game.frame.place = Place::kMenu;
         for (Feature* f : Feature::All()) settings::SetMode(*f, Mode::kOff);
@@ -38,6 +48,28 @@ struct Title {
         game.Set(ui.Get(readout, "TMPro.TMP_Text"), "text", game.String("53951"));
         game.Field<Obj*>(ui.Get(root, "Sons.Gui.VersionGui"), "_versionText") = ui.Get(readout, "TMPro.TMP_Text");
     }
+    void Load() {
+        screen = ui.Make("TitleGui", nullptr, {"UnityEngine.Canvas"});
+        constexpr std::array kNames{"GameLogoBackground", "GameLogoLine", "GameLogo"};
+        constexpr std::array kColors{Color{0.07f, 0.1f, 0.11f, 1}, Color{0.96f, 0.57f, 0, 1}, Color{1, 1, 1, 1}};
+        for (size_t i = 0; i < kNames.size(); ++i) {
+            loading[i] = ui.Make(kNames[i], screen, {"UnityEngine.UI.Image"});
+            Obj* image = ui.Get(loading[i], "UnityEngine.UI.Image");
+            Obj* sprite = game.New("UnityEngine.Sprite");
+            game.Set(sprite, "texture", game.New("UnityEngine.Texture2D"));
+            game.Set(sprite, "rect", Rect{0, 0, picture.x, picture.y});
+            game.Set(image, "sprite", sprite);
+            game.Set(image, "color", kColors[i]);
+        }
+        Fill(0, 0);
+    }
+    void Fill(float red, float edge) {
+        game.Field<float>(ui.Get(loading[0], "UnityEngine.UI.Image"), "m_FillAmount") = 1;
+        game.Field<float>(ui.Get(loading[1], "UnityEngine.UI.Image"), "m_FillAmount") = edge;
+        game.Field<float>(ui.Get(loading[2], "UnityEngine.UI.Image"), "m_FillAmount") = red;
+    }
+    Node* Word() { return UiFake::Child(loading[2], "SotfCompleteMark"); }
+    float Shown(size_t layer) { return game.Get<Vec2>(Word()->kids[layer]->transform, "sizeDelta").y; }
     Node* Mark() { return UiFake::Child(logo, "SotfCompleteMark"); }
     Node* Version() { return UiFake::Child(logo, "SotfCompleteText"); }
 };
@@ -133,6 +165,104 @@ TEST(MenuMark_AnotherTitleGetsTheMenusFont) {
 TEST(MenuMark_WithoutATitleItStaysAway) {
     Title t;
     t.menu = t.ui.Make("TitleMenu", nullptr, {"UnityEngine.Canvas", "Sons.Gui.MenuTooltipActivator"});
+    const size_t objects = t.ui.Count();
+    t.game.Ticks(50, 0.1f);
+    CHECK_EQ(t.ui.Count(), objects);
+    CHECK(runner::StatusOf(*Feature::Find("menu_mark")).state == runner::State::kRunning);
+}
+
+TEST(MenuMark_FillsOnTheLoadingScreenAsTheTitleDoes) {
+    Title t;
+    t.Load();
+    t.game.Ticks(3, 0.1f);
+    REQUIRE(t.Word() != nullptr);
+    REQUIRE(t.Word()->kids.size() == 3);
+    const float high = 0.198f * 462.5f;
+    for (size_t layer = 0; layer < 3; ++layer) {
+        Node* window = t.Word()->kids[layer];
+        CHECK(t.ui.Get(window, "UnityEngine.UI.RectMask2D") != nullptr);
+        CHECK_EQ(window->kids.size(), 14u);
+        // Every layer from its own picture, in its own colour.
+        Obj* image = t.ui.Get(t.loading[layer], "UnityEngine.UI.Image");
+        Obj* piece = t.ui.Get(window->kids[0], "UnityEngine.UI.RawImage");
+        CHECK(t.game.Get<Obj*>(piece, "texture") == t.game.Get<Obj*>(t.game.Get<Obj*>(image, "sprite"), "texture"));
+        CHECK(std::fabs(t.game.Get<Color>(piece, "color").b - t.game.Get<Color>(image, "color").b) < 0.001f);
+    }
+    CHECK(std::fabs(t.Shown(0) - high) < 0.01f);  // the shadow is there from the start
+    CHECK_EQ(t.Shown(1), 0.0f);
+    CHECK_EQ(t.Shown(2), 0.0f);
+
+    t.Fill(0.4f, 0.413f);
+    t.game.Ticks(1, 0.01f);
+    CHECK(std::fabs(t.Shown(2) - 0.4f * high) < 0.01f);
+    CHECK(std::fabs(t.Shown(1) - t.Shown(2) - 0.013f * 360) < 0.01f);  // an edge as thick as the title's
+
+    t.game.frame.place = Place::kLoading;  // the player is there, the screen still is too
+    t.Fill(1, 1);
+    t.game.Ticks(1, 0.01f);
+    CHECK(std::fabs(t.Shown(2) - high) < 0.01f);
+    CHECK(std::fabs(t.Shown(1) - high) < 0.01f);
+    t.game.ForgetCalls();
+    t.game.Ticks(5, 0.01f);  // nothing changes: nothing is written
+    CHECK_EQ(t.game.Calls("UnityEngine.RectTransform::set_sizeDelta"), 0);
+}
+
+TEST(MenuMark_LeavesWithTheLoadingScreen) {
+    Title t;
+    t.game.Ticks(3, 0.1f);
+    const int handles = Fake()->handles();
+    const size_t objects = t.ui.Count();
+    for (int i = 0; i < 5; ++i) {
+        ++t.ui.scene;
+        t.game.frame.place = Place::kMenu;
+        t.Load();
+        t.game.Ticks(3, 0.1f);
+        REQUIRE(t.Word() != nullptr);
+        t.game.frame.place = Place::kWorld;
+        t.game.Ticks(2);
+        CHECK(t.Word() != nullptr);  // not a moment before the title
+        t.ui.Remove(t.screen);
+        t.loading = {};
+        t.game.Ticks(2);
+        CHECK_EQ(t.ui.Count(), objects);
+        CHECK_EQ(Fake()->handles(), handles);
+    }
+    // And the main menu has its word again after that.
+    ++t.ui.scene;
+    t.game.frame.place = Place::kMenu;
+    t.Open();
+    t.game.Ticks(3, 0.1f);
+    CHECK(t.Mark() != nullptr);
+}
+
+TEST(MenuMark_TheLoadingScreenGoesWithTheWholeMod) {
+    Title t;
+    t.Load();
+    const size_t objects = t.ui.Count();
+    t.game.Ticks(3, 0.1f);
+    REQUIRE(t.Word() != nullptr);
+    settings::Get().enabled.Set("off");
+    runner::SettingsChanged();
+    t.game.Ticks(1);
+    CHECK_EQ(t.ui.Count(), objects);
+    settings::ForgetForTest();
+}
+
+TEST(MenuMark_WaitsForTheLayoutOfTheLoadingScreen) {
+    Title t;
+    t.laidOut = false;
+    t.Load();
+    t.game.Ticks(3, 0.1f);
+    CHECK(t.Word() == nullptr);
+    t.laidOut = true;
+    t.game.Ticks(2, 0.1f);
+    CHECK(t.Word() != nullptr);
+}
+
+TEST(MenuMark_AnotherLoadingTitleStaysAsItIs) {
+    Title t;
+    t.picture = {1024, 1024};
+    t.Load();
     const size_t objects = t.ui.Count();
     t.game.Ticks(50, 0.1f);
     CHECK_EQ(t.ui.Count(), objects);

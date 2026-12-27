@@ -2,6 +2,13 @@
 
 All notable changes to sotf-complete. The release notes on GitHub are taken from this file.
 
+## [Unreleased]
+
+### Added
+
+- COMPLETE also stands over the title on the loading screen, and fills with it as the world loads.
+- The logs of the last five starts are kept as `sotf-complete.1.log` and so on, so that a crash is still on record after the game was started again.
+
 ## [0.1.0] - 2026-12-27
 
 The first public version, and a beta. **[Watch the trailer](https://youtu.be/8uecoH932PU)** or [compare the scenes yourself](https://flopsy2iqq.github.io/sotf-complete/).

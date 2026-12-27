@@ -67,6 +67,20 @@ bool LogOpen(const std::wstring& path, LogLevel level) {
     }
 }
 
+void LogKeep(const std::wstring& path, int count) {
+    try {
+        const size_t dot = path.find_last_of(L'.');
+        if (dot == std::wstring::npos) return;
+        const auto name = [&](int i) {
+            return i ? path.substr(0, dot) + L"." + std::to_wstring(i) + path.substr(dot) : path;
+        };
+        if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return;
+        for (int i = count; i > 0; --i) MoveFileExW(name(i - 1).c_str(), name(i).c_str(), MOVEFILE_REPLACE_EXISTING);
+    } catch (...) {
+        // Out of memory. Then the old log is written over.
+    }
+}
+
 void LogClose() {
     std::lock_guard<std::mutex> lock(g_mu);
     CloseLocked();
