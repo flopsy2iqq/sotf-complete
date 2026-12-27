@@ -61,7 +61,7 @@ public:
                    .needs = {hdrp::Ready}}) {}
 
     Option<float> wind{this, "wind", 1, 0, 2, {"How much the wind moves fires", "Как сильно ветер колышет огонь"}, 0.1f};
-    Option<float> height{this, "height", 0.8f, 0, 2.5f,
+    Option<float> height{this, "height", 0.5f, 0, 2.5f,
                          {"Raise the light of campfires, in metres: a wider circle on the ground",
                           "Поднять свет костра, в метрах: круг на земле шире"}, 0.1f};
     Option<float> strength{this, "strength", 0, -2, 3,

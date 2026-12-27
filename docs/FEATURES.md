@@ -35,7 +35,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | Feature | What it does | In co-op | Cost | Status |
 |---|---|---|---|---|
 | `cave_eyes` | Eyes adapt in caves within seconds: what is close can be made out without a lamp, and caves stay dark. Off by default until it has been seen to work in the game. | you | not measured | written |
-| `night_mood` | Moonlit nights in which trees, water and the ground around you can be made out; darker without a moon or in a storm. Off by default until it has been seen to work in the game. | you | not measured | written |
+| `night_mood` | Moonlit nights in which trees, water and the ground around you can be made out; darker without a moon or in a storm. | you | not measured | written |
 | `better_lighter` | Lighter, torch and flashlight reach further and end softly; the lighter's violet light shows colours again. | you | not measured | written |
 | `living_fire` | Fires duck and sway in the wind, and campfires light more of the ground around them. On fast computers the nearest fire casts shadows in the dark. | you | not measured | written |
 | `soft_shadows` | On fast computers the shadows of sun and moon reach 1.5 times further, and close ones stay as sharp. | you | not measured | written |

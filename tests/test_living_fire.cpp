@@ -61,7 +61,7 @@ TEST(LivingFire_TheLightOfACampfireStandsInItsFlames) {
     Obj* fire = w.NewFire({5, 0.2f, 0});
     Obj* torch = w.NewFire({6, 1.5f, 0}, 4, 15, 16);
     w.game.Ticks(30, 0.1f);
-    CHECK(About(w.Local(fire).y, 0.8f, 0.03f));
+    CHECK(About(w.Local(fire).y, 0.5f, 0.03f));
     CHECK(std::fabs(w.Local(torch).y) < 0.03f);
     w.Option("height", "2");
     w.game.Ticks(30, 0.1f);
@@ -74,6 +74,7 @@ TEST(LivingFire_TheLightOfACampfireStandsInItsFlames) {
 TEST(LivingFire_TheLightStaysBelowALowRoof) {
     FireWorld w;
     Obj* fire = w.NewFire({5, 0.2f, 0});
+    w.Option("height", "0.8");
     const float roof = 1.0f;  // above the ground
     w.game.ray = [&](sc::Vec3 from, sc::Vec3, float distance, sc::RaycastHit* hit) {
         hit->distance = roof - from.y;

@@ -29,6 +29,10 @@ SC_FIELD(MoonLight, Clouds, "UnityEngine.Light _moonLight", Obj*);
 SC_CLASS(Indirect, "UnityEngine.Rendering.HighDefinition", "IndirectLightingController");
 SC_FIELD(DiffuseShare, Indirect, "UnityEngine.Rendering.MinFloatParameter indirectDiffuseLightingMultiplier", Obj*);
 
+// What `ambient` 1 adds to the game's share of the sky's light, seen in the real
+// game: with 0.006 in all the shade has a shape and stays night. At 0.03 the
+// forest turns green under a black sky, at 2 it is day.
+constexpr float kSkyShare = 0.004f;
 constexpr float kPriority = 2.4f;  // above the volumes of the hour, below the menus (10)
 
 class NightMood final : public Feature {
@@ -36,8 +40,6 @@ public:
     NightMood()
         : Feature({.id = "night_mood",
                    .section = "light",
-                   // Off until it has been seen to work in the real game.
-                   .mode = Mode::kOff,
                    .title = {"Readable nights", "Читаемые ночи"},
                    .help = {"Moonlit nights in which you can make out trees, water and the ground around you. Without a "
                             "moon or in a storm they are darker.",
@@ -45,15 +47,15 @@ public:
                    .bindings = &sc_bindings,
                    .needs = {light::LookReady}}) {}
 
-    Option<float> brightness{this, "brightness", 1.3f, -2, 4,
+    Option<float> brightness{this, "brightness", 1.7f, -2, 4,
                              {"Brighter nights, in exposure steps; fires too. Below 0 darker",
                               "Насколько светлее ночь, ступеней; огонь тоже. Меньше 0 — темнее"}, 0.1f};
     Option<float> moon{this, "moon", 1.6f, 0, 6,
                        {"Strength of the moonlight, 1 is the game's", "Сила лунного света, 1 — как в игре"}, 0.1f};
-    Option<float> ambient{this, "ambient", 2, 0, 10,
-                          {"Light from the night sky in the shade; the game has none",
-                           "Свет ночного неба в тени; в игре его нет"}, 0.25f};
-    Option<float> glow{this, "glow", 200, 0, 1000,
+    Option<float> ambient{this, "ambient", 1, 0, 10,
+                          {"Light from the night sky in the shade, 0 is the game's",
+                           "Свет ночного неба в тени, 0 — как в игре"}, 0.25f};
+    Option<float> glow{this, "glow", 60, 0, 1000,
                        {"Faint light around you, 0 is none", "Слабый свет вокруг вас, 0 — без него"}, 10};
 
     void Tick(const Frame& frame) override {
@@ -79,8 +81,8 @@ public:
         const float steps = brightness * (brightness > 0 ? t : whole) * open_;
         floor_.Set(floor_.GameFloor() - steps, steps);
         // Under a roof less of the sky arrives, and this light knows no walls.
-        const float sky = ambient * (0.2f + 0.8f * frame.openness);
-        hdrp::Override(share_.Get(), Lerp(gameShare_, std::max(sky, gameShare_), t));
+        const float sky = kSkyShare * ambient * (0.2f + 0.8f * frame.openness);
+        hdrp::Override(share_.Get(), gameShare_ + sky * t);
         air_.SetWeight(1);
         Shine(1 + (moon - 1) * t);
         light_.Follow(frame, frame.inInventory || frame.underwater ? 0 : glow * t, {0.72f, 0.84f, 1.0f, 1});
@@ -107,9 +109,9 @@ private:
         clear_ = clearWanted_;
         if (!told_) {
             told_ = true;
-            LOGI("night_mood: %.1f steps brighter, moon times %.1f, light from the sky %.3f to %.1f, %.0f cd around you; "
+            LOGI("night_mood: %.1f steps brighter, moon times %.1f, light from the sky %.3f to %.3f, %.0f cd around you; "
                  "%.0f %% of it tonight",
-                 static_cast<float>(brightness), static_cast<float>(moon), gameShare_, static_cast<float>(ambient),
+                 static_cast<float>(brightness), static_cast<float>(moon), gameShare_, gameShare_ + kSkyShare * ambient,
                  static_cast<float>(glow), 100 * clear_);
         }
         return true;

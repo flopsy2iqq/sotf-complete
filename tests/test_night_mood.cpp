@@ -31,10 +31,9 @@ struct NightWorld : LightWorld {
 
 }  // namespace
 
-// Until the picture has been seen in the real game. The world switches it on.
-TEST(NightMood_IsOffByDefault) {
+TEST(NightMood_IsOnByDefault) {
     NightWorld w;
-    CHECK(w.feature.Info().mode == sc::Mode::kOff);
+    CHECK(w.feature.Info().mode == sc::Mode::kAuto);
 }
 
 TEST(NightMood_DaysAreTheGames) {
@@ -49,14 +48,16 @@ TEST(NightMood_DaysAreTheGames) {
 TEST(NightMood_AMoonlitNightGetsAllOfIt) {
     NightWorld w;
     w.game.Ticks(210, 0.1f);
-    CHECK(About(w.Steps(), 1.3f));
+    CHECK(About(w.Steps(), 1.7f));
     // The limit goes down with it, or it would hold the picture back.
-    CHECK(About(w.Floor(), 2.7f));
+    CHECK(About(w.Floor(), 2.3f));
     CHECK_EQ(w.Weight("sotf-complete night"), 1.0f);
-    CHECK(About(w.Ambient(), 2));
+    // The game's 0.002 and as little again twice: more than a hundredth turns
+    // the forest into a green day under a black sky.
+    CHECK(About(w.Ambient(), 0.006f, 0.0002f));
     CHECK(About(w.Moon(), 3.2f));
     CHECK_EQ(w.game.Get<float>(w.DataOf(w.moon), "volumetricDimmer"), 8.0f);
-    CHECK(About(w.Glow(), 200, 2));
+    CHECK(About(w.Glow(), 60, 2));
 }
 
 TEST(NightMood_OptionsWorkAtOnceInTheRunningGame) {
@@ -70,7 +71,7 @@ TEST(NightMood_OptionsWorkAtOnceInTheRunningGame) {
     CHECK(About(w.Steps(), 2.5f));
     CHECK(About(w.Floor(), 1.5f));
     CHECK(About(w.Moon(), 6));
-    CHECK(About(w.Ambient(), 4));
+    CHECK(About(w.Ambient(), 0.018f, 0.0002f));
     CHECK(!sc::unity::IsActive(w.EyeLight()));
     w.Option("moon", "1");
     w.game.Ticks(1, 0.1f);
@@ -82,11 +83,11 @@ TEST(NightMood_DarkerWithoutAMoonAndInAStorm) {
     w.Turn(w.moon, -20);
     w.game.Ticks(210, 0.1f);
     const float moonless = w.Steps();
-    CHECK(moonless > 0.6f && moonless < 1.0f);
+    CHECK(moonless > 0.8f && moonless < 1.1f);
     w.game.Field<float>(w.clouds, "_currentCloudStormFactor") = 0.7f;
     w.game.Ticks(210, 0.1f);
     CHECK(w.Steps() < 0.6f * moonless);
-    CHECK(w.Ambient() < 0.6f);
+    CHECK(w.Ambient() < 0.0035f);
 }
 
 TEST(NightMood_BelowZeroTheyGetDarker) {
@@ -101,7 +102,7 @@ TEST(NightMood_LessLightFromTheSkyUnderARoof) {
     NightWorld w;
     w.game.frame.openness = 0;
     w.game.Ticks(210, 0.1f);
-    CHECK(About(w.Ambient(), 0.4f));
+    CHECK(About(w.Ambient(), 0.0028f, 0.0002f));
 }
 
 TEST(NightMood_TheInventoryIsAsBrightAsAlways) {
@@ -113,7 +114,7 @@ TEST(NightMood_TheInventoryIsAsBrightAsAlways) {
     CHECK(About(w.Floor(), 4));
     w.game.frame.inInventory = false;
     w.game.Ticks(8, 0.1f);
-    CHECK(About(w.Steps(), 1.3f));
+    CHECK(About(w.Steps(), 1.7f));
 }
 
 TEST(NightMood_GivesWayInACave) {
@@ -141,7 +142,7 @@ TEST(NightMood_OffAndOnAtNight) {
         sc::runner::Suspend(false);
         w.game.Ticks(210, 0.1f);
         CHECK(w.Runs());
-        CHECK(About(w.Steps(), 1.3f));
+        CHECK(About(w.Steps(), 1.7f));
         CHECK(About(w.Moon(), 3.2f));
     }
 }
@@ -155,7 +156,7 @@ TEST(NightMood_ALeapOfTheClockIsFollowedAtOnce) {
     w.game.Ticks(2, 0.1f);
     w.game.frame.night = true;
     w.game.Ticks(2, 0.1f);
-    CHECK(About(w.Steps(), 1.3f));
+    CHECK(About(w.Steps(), 1.7f));
 }
 
 TEST(NightMood_LeavesNothingBehind) {
