@@ -1,6 +1,7 @@
 // The quality presets: what goes by them, what the player's own values do to
 // that, and what becomes of the file of 0.1.0, which knew "auto" instead.
 #include <fstream>
+#include <map>
 #include <sstream>
 
 #include "ini.h"
@@ -155,6 +156,54 @@ TEST(Presets_TheFileOfTheFirstVersionIsReadWithoutLoss) {
     settings::Open(own.path.wstring());
     CHECK(g_probe.amount == 0.75f && P().count == 9);
     CHECK(ReadAll(own.path) == text);
+}
+
+// The whole file that 0.1.0 came with, first as it was and then with what a
+// real player had changed in it.
+TEST(Presets_TheRealFileOfTheFirstVersion) {
+    const std::string shipped = ReadAll(std::filesystem::path(SC_SOURCE_DIR) / L"tests" / L"data" / L"settings-0.1.0.ini");
+    REQUIRE(shipped.size() > 10000);
+    {
+        TempDir logs(L"presets_log");
+        LogOpen(logs.Str() + L"\\a.log", LogLevel::Info);
+        Own own(shipped);
+        const std::string log = ReadAll(logs.Path() / L"a.log");
+        LogClose();
+        CHECK(Has(log, "is now of this one, with the same values"));
+        CHECK(!Has(log, " is not "));  // "one of", "on or off"
+        CHECK(!settings::OwnValues());
+        CHECK(ReadAll(own.path) == settings::DefaultIni());
+    }
+    std::string changed = shipped;
+    const std::map<std::string, std::string> mine = {
+        {"light.cave_eyes", "on"},           {"light.clean_picture.grain", "0.3"},  {"light.soft_shadows.distance", "2"},
+        {"speed.foliage", "off"},            {"speed.light_culling", "off"},        {"particles.dust_motes", "on"},
+        {"particles.log_weight.amount", "2.5"}, {"general.quality", "auto"},
+    };
+    const auto apart = [](const std::string& name) {
+        const size_t dot = name.find('.');
+        return std::pair(name.substr(0, dot), name.substr(dot + 1));
+    };
+    for (const auto& [name, value] : mine) {
+        const auto [section, key] = apart(name);
+        REQUIRE(IniFile::Parse(shipped).Get(section, key).has_value());
+        changed = SetIniKeys(changed, section, {{key, value}});
+    }
+    Own own(changed);
+    const IniFile now = IniFile::Parse(ReadAll(own.path)), plain = IniFile::Parse(settings::DefaultIni());
+    for (const Feature* f : Feature::All()) {
+        if (f->Info().hidden || f->Info().fixed) continue;
+        std::vector<std::string> keys{f->Id()};
+        for (const OptionBase* o : f->Options()) keys.push_back(f->IniKey(*o));
+        for (const std::string& key : keys) {
+            const auto it = mine.find(std::string(f->Section()) + "." + key);
+            const auto expected = it != mine.end() ? it->second : plain.Get(f->Section(), key);
+            if (now.Get(f->Section(), key) != expected)
+                Fail(__FILE__, __LINE__, key + "=" + now.Get(f->Section(), key).value_or("(gone)") + ", not " + expected.value_or("(none)"));
+        }
+    }
+    CHECK(settings::ModeOf(*Feature::Find("cave_eyes")) == Mode::kOn);
+    CHECK(settings::ModeOf(*Feature::Find("foliage")) == Mode::kOff);
 }
 
 TEST(Presets_AFileThatThePlayerWroteKeepsItsWords) {
