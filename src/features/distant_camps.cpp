@@ -1,0 +1,181 @@
+// The fires of the villages can be seen from afar.
+//
+// Every village has a fire that its people light. The game switches the flames
+// and their light off 50 m away from the player, and the smoke at 700 m, so the
+// night has no lights in it. This feature leaves the flames of a burning fire
+// on, and its smoke, over a longer distance. Whether a fire burns is the game's
+// business: a village without people has none, and guests know it from the host
+// as they always did.
+//
+// Only what this player sees changes; every computer decides this for itself.
+#include <algorithm>
+#include <vector>
+
+#include "feature.h"
+
+namespace sc {
+namespace {
+
+SC_BINDINGS("distant_camps");
+SC_CLASS(Village, "Sons.Characters", "CannibalVillage");
+SC_FIELD(FireOf, Village, "Sons.Ai.Vail.StimuliTypes.CampFireStimuli _campFireStimuli", Obj*);
+SC_FIELD(ObjectsOf, Village, "System.Collections.Generic.List<Sons.Characters.VillageObject> _villageObjects", Obj*);
+SC_FIELD(SmokeShown, Village, "System.Boolean _lastSmokeVisible", bool);
+SC_CLASS(CampFire, "Sons.Ai.Vail.StimuliTypes", "CampFireStimuli");
+SC_FIELD(Lit, CampFire, "System.Boolean _lit", bool);
+// Next to the fire: what switches its flames off, and what it switches.
+SC_CLASS(DistanceSwitch, "Sons.Utils", "DistanceActivationBase");
+SC_FIELD(FlamesShown, DistanceSwitch, "System.Boolean _isActive", bool);
+SC_CLASS(FlameSwitch, "Sons.Gameplay", "ActiveWorldLocationDistanceDisabler");
+SC_FIELD(FlamesOf, FlameSwitch, "System.Collections.Generic.List<UnityEngine.GameObject> _targetGameObjects", Obj*);
+SC_CLASS(VillageObject, "Sons.Characters", "VillageObject");
+SC_FIELD(StimuliOf, VillageObject, "Sons.Ai.Vail.MonoBehaviourStimuli _stimuli", Obj*);
+SC_FIELD(SmokeOf, VillageObject, "UnityEngine.GameObject[] _smokeRenderGos", Obj*);
+SC_CLASS(LodGroup, "UnityEngine", "LODGroup");
+SC_METHOD(LodSize, LodGroup, "System.Single get_size()", float(Obj*));
+SC_METHOD(SetLodSize, LodGroup, "System.Void set_size(System.Single)", void(Obj*, float));
+
+// The smoke disappears when it is smaller than a share of the screen, at some
+// 600 m. While it is shown further away it counts as this much bigger.
+constexpr float kSmokeSize = 4;
+
+class DistantCamps final : public Feature {
+public:
+    DistantCamps()
+        : Feature({.id = "distant_camps",
+                   .section = "world",
+                   .kind = Kind::kLocal,
+                   .mode = Mode::kOn,
+                   .title = {"Village fires from afar", "Огни деревень видны издалека"},
+                   .help = {"The fires of inhabited villages can be seen from a hill at night, and their smoke by day",
+                            "Костры обитаемых деревень видны ночью с холма, а их дым — днём"},
+                   .interval = 0.5f,
+                   .bindings = &sc_bindings}) {}
+
+    Option<float> flames{this, "flames_metres", 500, 50, 1000,
+                         {"How far flames can be seen; 50 in the plain game", "Как далеко видно пламя; в обычной игре 50"}};
+    Option<float> smoke{this, "smoke_metres", 1300, 700, 2500,
+                        {"How far smoke can be seen; 700 in the plain game", "Как далеко виден дым; в обычной игре 700"}};
+
+    void Tick(const Frame& frame) override {
+        search_.Step(frame.now, 8, [&](Obj* village) { Take(village); });
+        for (size_t i = 0; i < camps_.size();) {
+            if (unity::Alive(camps_[i].village.Get()) && unity::Alive(camps_[i].fire.Get())) {
+                Update(frame, camps_[i++]);
+                continue;
+            }
+            camps_[i] = std::move(camps_.back());
+            camps_.pop_back();
+        }
+    }
+
+    void Reset() override {
+        for (Camp& camp : camps_) {
+            // What the game shows by itself right now stays.
+            if (Obj* it = camp.flameSwitch.Get(); camp.flames.ours && unity::Alive(it) && !FlamesShown.Get(it))
+                ShowFlames(camp, false);
+            if (Obj* village = camp.village.Get(); camp.smoke.ours && unity::Alive(village))
+                ShowSmoke(camp, SmokeShown.Get(village), false);
+        }
+        camps_.clear();
+        search_.Restart();
+        said_ = false;
+    }
+
+private:
+    // Something the game shows near the player and this feature further away.
+    struct Shown {
+        bool ours = false;  // it is on because of us
+    };
+    struct Camp {
+        ManagedRef village, fire, flameSwitch, smokeObject, smokeLod;
+        int32_t id;
+        Vec3 at;
+        Shown flames, smoke;
+        Borrowed<float> lodSize;
+    };
+
+    void Take(Obj* village) {
+        const int32_t id = unity::InstanceId(village);
+        if (std::any_of(camps_.begin(), camps_.end(), [&](const Camp& c) { return c.id == id; })) return;
+        Obj* fire = FireOf.Get(village);
+        if (!unity::Alive(fire)) return;
+        Camp camp{};
+        camp.id = id;
+        camp.at = unity::Position(unity::TransformOf(fire));
+        camp.village.Set(village);
+        camp.fire.Set(fire);
+        camp.flameSwitch.Set(unity::GetComponent(fire, FlameSwitch));
+        for (Obj* object : unity::ListItems(ObjectsOf.Get(village))) {
+            if (!unity::Alive(object) || StimuliOf.Get(object) != fire) continue;
+            for (Obj* smokeObject : unity::ArrayItems(SmokeOf.Get(object))) {
+                if (!unity::Alive(smokeObject)) continue;
+                camp.smokeObject.Set(smokeObject);
+                camp.smokeLod.Set(unity::GetComponent(smokeObject, LodGroup));
+            }
+        }
+        camps_.push_back(std::move(camp));
+    }
+
+    void Update(const Frame& frame, Camp& camp) {
+        const float dx = camp.at.x - frame.cameraPos.x, dz = camp.at.z - frame.cameraPos.z;
+        const float distance = std::sqrt(dx * dx + dz * dz);
+        const bool lit = frame.inOutsideWorld && Lit.Get(camp.fire.Get());
+        if (Obj* first = FirstFlame(camp))
+            Step(camp.flames, FlamesShown.Get(camp.flameSwitch.Get()), lit && distance < Reach(flames, camp.flames), first,
+                 [&](bool, bool on) { ShowFlames(camp, on); });
+        if (Obj* object = camp.smokeObject.Get(); unity::Alive(object))
+            Step(camp.smoke, SmokeShown.Get(camp.village.Get()), lit && distance < Reach(smoke, camp.smoke), object,
+                 [&](bool game, bool on) { ShowSmoke(camp, game, on); });
+        if (!said_ && (camp.flames.ours || camp.smoke.ours)) {
+            LOGI("%s: %zu village fires are known; one burns %.0f m away and is shown", Id(), camps_.size(), distance);
+            said_ = true;
+        }
+    }
+
+    // Goes a little further away than it came, so that nothing flickers at the edge.
+    static float Reach(float metres, const Shown& shown) { return shown.ours ? metres * 1.05f : metres; }
+
+    // The game switches only when its own answer changes, and may do that twice
+    // between two ticks. So what is wanted is compared with what is there.
+    template <class Call>
+    static void Step(Shown& shown, bool game, bool wanted, Obj* object, Call&& call) {
+        const bool on = wanted && !game;
+        if (on == shown.ours && !(on && !unity::IsActive(object))) return;
+        shown.ours = on;
+        call(game, on);
+    }
+
+    static Obj* FirstFlame(const Camp& camp) {
+        Obj* it = camp.flameSwitch.Get();
+        if (!unity::Alive(it)) return nullptr;
+        const auto objects = unity::ListItems(FlamesOf.Get(it));
+        return objects.empty() ? nullptr : unity::OrNull(objects[0]);
+    }
+
+    static void ShowFlames(Camp& camp, bool on) {
+        // Off only when the game does not want them either.
+        if (!on && FlamesShown.Get(camp.flameSwitch.Get())) return;
+        for (Obj* object : unity::ListItems(FlamesOf.Get(camp.flameSwitch.Get())))
+            if (unity::Alive(object)) unity::SetActive(object, on);
+    }
+
+    static void ShowSmoke(Camp& camp, bool game, bool on) {
+        if (Obj* lod = camp.smokeLod.Get(); unity::Alive(lod)) {
+            const auto write = [&](float size) { SetLodSize(lod, size); };
+            if (on)
+                camp.lodSize.Update(LodSize(lod), [](float base) { return base * kSmokeSize; }, write);
+            else
+                camp.lodSize.Restore(LodSize(lod), write);
+        }
+        if (Obj* object = camp.smokeObject.Get(); unity::Alive(object) && (on || !game)) unity::SetActive(object, on);
+    }
+
+    unity::Scan search_{Village, 60};
+    std::vector<Camp> camps_;
+    bool said_ = false;
+};
+SC_FEATURE(DistantCamps);
+
+}  // namespace
+}  // namespace sc
