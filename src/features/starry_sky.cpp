@@ -45,13 +45,21 @@ public:
                    .title = {"Milky Way", "Млечный Путь"},
                    .help = {"A clear night shows thousands of stars and the Milky Way. The ground stays as dark as it is.",
                             "В ясную ночь видны тысячи звёзд и Млечный Путь. На земле так же темно, как и было."},
+                   .inMenu = true,
                    .bindings = &sc_bindings,
                    .needs = {hdrp::Ready}}) {}
 
     Option<float> brightness{this, "brightness", 1, 0.1f, 5, {"Brightness of the stars", "Яркость звёзд"}, 0.1f};
 
     void Tick(const Frame& frame) override {
-        if (!frame.InWorld() || (!picture_.Get() && !Draw(frame))) return;
+        if (!frame.InWorld()) {
+            // The picture stays for the next world, what shows it does not.
+            if (strength_) Hide();
+            // Handing it over is one frame of 9 ms. While a world loads nobody sees that.
+            if (frame.unseen && !picture_.Get()) Draw(frame);
+            return;
+        }
+        if (!picture_.Get() && !Draw(frame)) return;
         const bool shown = (frame.hour > 17.5f || frame.hour < 8);
         if (!shown) {
             if (volume_) volume_.SetWeight(0);
@@ -64,17 +72,20 @@ public:
     }
 
     void Reset() override {
-        volume_.Destroy();
-        strength_.Reset();
-        turn_.Reset();
+        Hide();
         if (Obj* p = unity::OrNull(picture_.Get())) unity::Destroy(p);
         picture_.Reset();
         coming_.Reset();
         faces_ = 0;
-        retry_ = 0;
     }
 
 private:
+    void Hide() {
+        volume_.Destroy();
+        strength_.Reset();
+        turn_.Reset();
+        retry_ = 0;
+    }
     // Where the parameter keeps its texture: hdrp::Override is for values.
     static Obj** PlaceIn(Obj* parameter) {
         const Il2CppApi& api = Il2CppApi::Get();
