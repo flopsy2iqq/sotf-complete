@@ -33,8 +33,9 @@ constexpr float kCutoffBehind = 1400;
 // Farther away than this nobody hears a source. The distance the banks give an
 // event is not enough: measured on 500 of them, one in seven is still heard just
 // beyond it (an axe that hits a body 20 m away at -35 dB). At twice the distance,
-// and 100 m at least, what fades is silent. A few do not fade at all, among them
-// voices of cannibals (300 m): from 600 m on they are not muffled.
+// and 100 m at least, next to nothing is left of what fades. A few do not fade
+// at all, among them voices of cannibals (300 m): from 600 m on they are not
+// muffled.
 float Earshot(float reach) { return std::max(2 * reach, 100.0f); }
 
 bool Matters(const std::string& path) {
