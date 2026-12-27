@@ -5,7 +5,11 @@
 // and a storm look the same, and no fire casts a shadow. Here
 //  - gusts press both values down, more in a stronger wind;
 //  - the light sways a few centimetres, so that the shading around it moves;
-//  - on a fast computer the nearest fire casts shadows when it is dark.
+//  - on a fast computer the nearest fire casts shadows when it is dark;
+//  - the light of a campfire stands where its flames are. The game has it 20 cm
+//    above the ground, where it burns out the first step and only grazes the
+//    rest: a circle of 3 m. A metre up, the ground 3 to 6 m away gets four times
+//    as much, and the spot under the fire far less. It costs nothing.
 // The speed of the flicker is left alone: the game multiplies it with the time
 // since the start, so changing it would make the light jump.
 #include <vector>
@@ -39,6 +43,9 @@ SC_ENUM(kEveryFrame, "UnityEngine.Rendering.HighDefinition.ShadowUpdateMode.Ever
 constexpr float kFar = 35;          // fires beyond this are left alone
 constexpr float kShadowReach = 14;  // the nearest fire closer than this casts shadows
 constexpr float kInHand = 1.3f;     // closer than this it is a torch in the hand
+constexpr float kHearthSpeed = 1.5f;  // campfires and bonfires flicker at 1, torches, skulls and burning people at 2 to 4
+constexpr float kHeadroom = 0.3f;   // between the raised light and what is above it
+constexpr float kLogs = 0.4f;       // the wood of the fire itself is not a roof
 
 class LivingFire final : public Feature {
 public:
@@ -46,13 +53,19 @@ public:
         : Feature({.id = "living_fire",
                    .section = "light",
                    .title = {"Living fire", "Живой огонь"},
-                   .help = {"Fires duck and sway in the wind. On a fast computer the nearest fire casts shadows at night.",
-                            "Огонь пригибается и колышется на ветру. На быстром компьютере ближний костёр ночью "
-                            "отбрасывает тени."},
+                   .help = {"Fires duck and sway in the wind, and campfires light more of the ground around them. On a "
+                            "fast computer the nearest fire casts shadows at night.",
+                            "Огонь пригибается и колышется на ветру, а костёр освещает больше земли вокруг. На быстром "
+                            "компьютере ближний костёр ночью отбрасывает тени."},
                    .bindings = &sc_bindings,
                    .needs = {hdrp::Ready}}) {}
 
     Option<float> wind{this, "wind", 1, 0, 2, {"How much the wind moves fires", "Как сильно ветер колышет огонь"}, 0.1f};
+    Option<float> height{this, "height", 0.8f, 0, 2.5f,
+                         {"Raise the light of campfires, in metres: a wider circle on the ground",
+                          "Поднять свет костра, в метрах: круг на земле шире"}, 0.1f};
+    Option<float> strength{this, "strength", 0, -2, 3,
+                           {"Brighter fires, in exposure steps", "Насколько ярче огонь, ступеней"}, 0.1f};
     Choice shadows{this, "shadows", 1, {"off", "auto", "on"},
                    {"Shadows from the nearest fire", "Тени от ближнего огня"}};
 
@@ -74,6 +87,7 @@ public:
             Obj* transform = f.transform.Get();
             if (!unity::Alive(flicker) || !unity::Alive(transform)) continue;
             Blow(f, flicker, blow);
+            f.lift = MoveTowards(f.lift, f.liftWanted, frame.dt * 1.5f);
             Sway(f, transform, blow);
             Shade(f, frame.dt);
         }
@@ -93,8 +107,10 @@ private:
         float seed;
         bool close = false, chosen = false, shadowOn = false;
         Borrowed<float> min, max;
-        bool moved = false;
+        bool moved = false, hearth = false;
         Vec3 home{}, wrote{};
+        Vec3 up{0, 1, 0};  // the world's, as the parent of the light sees it
+        float lift = 0, liftWanted = 0;
         float shade = 0, dimmer = 1, nearPlane = 0;
     };
 
@@ -118,6 +134,7 @@ private:
         f.data.Set(hdrp::LightData(light));
         f.id = id;
         f.seed = static_cast<float>(static_cast<uint32_t>(id) % 997u) * 0.731f;
+        f.hearth = Speed.Get(flicker) < kHearthSpeed && MaxEv.Get(flicker) > 13;
         fires_.push_back(std::move(f));
         if (!told_) {
             told_ = true;
@@ -143,6 +160,7 @@ private:
             const bool close = d < kFar && unity::IsActive(transform);
             if (f.close && !close) PutBack(f);
             f.close = close;
+            if (close && f.hearth) Raise(f, transform);
             if (shadowsOn && close && d > kInHand && Usable(f)) {
                 if (f.chosen) d -= 2;  // not to and fro between two fires
                 if (d < bestDistance) best = i, bestDistance = d;
@@ -150,6 +168,19 @@ private:
             ++i;
         }
         for (size_t i = 0; i < fires_.size(); ++i) fires_[i].chosen = i == best;
+    }
+
+    // How far the light may go up: a fireplace has a mantel, a hut a low roof.
+    void Raise(Fire& f, Obj* transform) {
+        const Quat r = unity::Rotation(unity::Parent(transform));
+        f.up = Rotate({-r.x, -r.y, -r.z, r.w}, {0, 1, 0});
+        f.liftWanted = height;
+        if (height <= 0) return;
+        if (!solid_) solid_ = unity::LayerMaskOf({"Default", "BasicCollider", "Prop", "Terrain"});
+        const Vec3 foot = unity::Position(transform) + Vec3{0, kLogs - f.lift, 0};
+        RaycastHit hit;
+        if (unity::Raycast(foot, {0, 1, 0}, height + kHeadroom, solid_, &hit))
+            f.liftWanted = std::clamp(kLogs + hit.distance - kHeadroom, 0.0f, static_cast<float>(height));
     }
 
     // A light the game itself gives shadows stays as it is. So do the skulls on
@@ -164,7 +195,7 @@ private:
         // Gusts: slow waves of different length, 0..1, most of the time low.
         const float t = time_ + f.seed;
         const float wave = 0.5f + 0.25f * (std::sin(t * 2.1f) + std::sin(t * 5.3f + 1.7f));
-        const float down = 1.1f * blow * wave * wave;
+        const float down = 1.1f * blow * wave * wave - strength;
         f.min.Update(MinEv.Get(flicker), [&](float base) { return base - down; }, [&](float v) { MinEv.Set(flicker, v); });
         f.max.Update(MaxEv.Get(flicker), [&](float base) { return base - down; }, [&](float v) { MaxEv.Set(flicker, v); });
     }
@@ -174,7 +205,7 @@ private:
         if (!f.moved || SqrDistance(now, f.wrote) > 1e-6f) f.home = now;  // the first time, or the game moved it
         f.moved = true;
         const float t = time_ * 3.1f + f.seed, size = 0.015f + 0.05f * blow;
-        f.wrote = f.home + Vec3{size * (std::sin(t) + 0.5f * std::sin(t * 2.3f + 1)),
+        f.wrote = f.home + f.up * f.lift + Vec3{size * (std::sin(t) + 0.5f * std::sin(t * 2.3f + 1)),
                                 0.6f * size * std::sin(t * 1.7f + 2),
                                 size * (std::sin(t * 1.2f + 4) + 0.5f * std::sin(t * 2.9f))};
         SetLocalPosition(transform, f.wrote);
@@ -219,6 +250,7 @@ private:
         if (Obj* t = f.transform.Get(); f.moved && unity::Alive(t) && SqrDistance(LocalPosition(t), f.wrote) < 1e-6f)
             SetLocalPosition(t, f.home);
         f.moved = false;
+        f.lift = 0;
         if (Obj* data = f.data.Get(); unity::Alive(data)) NoShadow(f, data);
         f.chosen = f.close = false;
     }
@@ -226,6 +258,7 @@ private:
     unity::Scan lights_{Light, 3};  // a new fire is found within three to five seconds
     std::vector<Fire> fires_;
     float time_ = 0;
+    int32_t solid_ = 0;
     double sortAt_ = 0;
     bool told_ = false, toldShadow_ = false;
 };
