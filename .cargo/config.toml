@@ -1,0 +1,17 @@
+# For installer\ (the only Rust project here). It lies at the repository root so
+# that it counts from there and from installer\ alike.
+
+[build]
+# Next to the CMake output, which git ignores.
+target-dir = "build/installer"
+jobs = 4
+
+[target.x86_64-pc-windows-msvc]
+# The C runtime is linked in, so the program runs on a PC without the Visual C++
+# redistributable.
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[env]
+# The tests install into fake game folders; one after the other keeps their
+# output readable and the disk quiet.
+RUST_TEST_THREADS = "1"
