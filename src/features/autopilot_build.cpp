@@ -6,6 +6,10 @@
 // system that knows this kind of place. The game's own check of the place runs
 // first; when it refuses, the log drops to the ground and the command fails.
 // Nothing is taken from the player.
+//
+// And two commands for scripts about building: "clearing" finds flat, empty
+// ground, because every new game begins somewhere else, and "expect" lets a
+// script judge by itself what has happened.
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -63,6 +67,9 @@ SC_METHOD(ItemById, Items, "static Sons.Items.Core.ItemData ItemById(System.Int3
 SC_CLASS(Renderer, "UnityEngine", "Renderer");
 SC_METHOD(BoundsOf, Renderer, "UnityEngine.Bounds get_bounds()", Bounds(Obj*));
 
+SC_CLASS(Teleport, "TheForest.Utils", "PlayerTeleportUtil");
+SC_METHOD(GotoPosition, Teleport, "static System.Void GotoPosition(UnityEngine.Vector3)", void(Vec3));
+
 // ---- Plans
 SC_CLASS(PlanAction, "TheForest.Player.Actions", "PlayerStructurePlaceAction");
 SC_FIELD(CraftingSystem, PlanAction,
@@ -91,6 +98,14 @@ void Remember(Obj* structure) {
     if (!unity::Alive(log)) return;
     Built().push_back(std::make_unique<ManagedRef>());
     Built().back()->Set(log);
+}
+
+// Leaves the list to those that still stand.
+size_t Standing() {
+    std::erase_if(Built(), [](const auto& log) {
+        return !unity::Alive(log->Get()) || !unity::IsActive(log->Get());
+    });
+    return Built().size();
 }
 
 // Of exactly this class: the module for walls of stone is derived from ours.
@@ -234,12 +249,99 @@ bool Plan(const Args& a, const Frame& f, const Step& s) {
     return false;
 }
 
+// ---- For scripts about building
+
+// Waits a moment for it; what is not so by then is a failure.
+bool Expect(const Args& a, const Frame& f, const Step& s) {
+    if (Same(a[0], "logs")) {
+        const size_t there = Standing();
+        s.note = std::to_string(there) + " of the logs stand, not " + a[1];
+        return there == static_cast<size_t>(std::max(0.0f, Number(a[1])));
+    }
+    if (!Same(a[0], "plan") || (!Same(a[1], "on") && !Same(a[1], "off"))) Fail("expect logs AMOUNT, expect plan on|off");
+    Obj* action = build::PlaceAction(f.now);
+    const bool held = action && PlanInHand(action);
+    s.note = held ? "the plan is still in the hand" : "no plan is in the hand";
+    return held == Same(a[1], "on");
+}
+
+// Flat ground with nothing on it, this far around a point. *at gets the height
+// of the ground.
+bool IsClear(Vec3* at, float radius) {
+    static const int32_t ground = unity::LayerMaskOf({"Terrain"});
+    static const int32_t things = unity::LayerMaskOf(
+        {"Default", "Water", "TreeWS", "BushWS", "Prop", "BasicCollider", "Blocker", "PickUp", "SmallDynamic"});
+    static auto* overlap = new unity::Overlap(4);
+    const auto height = [&](float x, float z, float* y) {
+        RaycastHit hit{};
+        if (!unity::Raycast({x, 1500, z}, {0, -1, 0}, 3000, ground, &hit)) return false;
+        *y = hit.point.y;
+        return true;
+    };
+    if (!height(at->x, at->z, &at->y)) return false;
+    for (int i = 0; i < 16; ++i) {
+        const float turn = static_cast<float>(i) * 0.7853982f, out = i < 8 ? radius : radius / 2;
+        const Vec3 p{at->x + std::sin(turn) * out, at->y, at->z + std::cos(turn) * out};
+        float y = 0;
+        if (!height(p.x, p.z, &y) || std::abs(y - at->y) > 0.1f + radius * 0.03f) return false;
+        // Low things, which the sphere below does not reach.
+        if (unity::Raycast({p.x, y + 3, p.z}, {0, -1, 0}, 2.7f, things)) return false;
+    }
+    return overlap->Sphere({at->x, at->y + radius + 0.4f, at->z}, radius, things).empty();
+}
+
+// The nearest clearing, in rings around the player. The things of a far place
+// may appear only after the player has: so it is looked at again from there.
+struct Search {
+    Vec3 from, at;
+    int ring, spot;
+};
+constexpr float kRing = 6;  // metres between the rings
+constexpr int kMostRings = 60, kSpotsAtOnce = 6;
+
+bool Clearing(const Args& a, const Frame& f, const Step& s) {
+    static Search search;
+    const float radius = std::clamp(a.empty() ? 5.0f : Number(a[0]), 2.0f, 15.0f);
+    if (s.first) search = {f.playerPos, f.playerPos, 0, 0};
+    if (f.now < s.retryAt) return false;
+    if (s.step == 1) {
+        Vec3 here = search.at;
+        const bool landed = Distance(f.playerPos, search.at) < 3 && !f.inWater;
+        if (landed && IsClear(&here, radius)) {
+            LOGI("autopilot:   a clearing at %s, %.0f m away", At(here).c_str(), Distance(here, search.from));
+            return true;
+        }
+        s.step = 0;
+    }
+    s.note = "no clearing found so far";
+    for (int i = 0; i < kSpotsAtOnce; ++i) {
+        const int spots = search.ring ? search.ring * 6 : 1;
+        const float turn = 6.2831853f * static_cast<float>(search.spot) / static_cast<float>(spots);
+        const float out = kRing * static_cast<float>(search.ring);
+        search.at = search.from + Vec3{std::sin(turn) * out, 0, std::cos(turn) * out};
+        if (++search.spot >= spots) {
+            search.spot = 0;
+            if (++search.ring > kMostRings) Fail("there is no clearing within " + Fixed(kRing * kMostRings, 0) + " m");
+        }
+        if (!IsClear(&search.at, radius)) continue;
+        GotoPosition(search.at + Vec3{0, 0.3f, 0});
+        s.step = 1;
+        s.retryAt = f.now + 1.5;
+        return false;
+    }
+    return false;
+}
+
 }  // namespace
 
 bool BuildReady(std::string* error) { return build::StateReady(error) && sc_bindings.Resolve(error); }
 
 std::vector<MoreCommand> BuildCommands() {
-    return {{"plan", 1, 1, 10, true, &Plan, "plan NAME, plan off"}};
+    return {
+        {"plan", 1, 1, 10, true, &Plan, "plan NAME, plan off"},
+        {"clearing", 0, 1, 60, true, &Clearing, "clearing [METRES]"},
+        {"expect", 2, 2, 3, true, &Expect, "expect logs AMOUNT, expect plan on|off"},
+    };
 }
 
 bool IsLogWork(const std::string& word) { return Same(word, "beam") || Same(word, "wall"); }
@@ -274,13 +376,19 @@ bool BuildLogs(const Args& a, const Frame& f, const Step& s) {
     return true;
 }
 
-bool BuiltPoint(size_t number, Vec3* point) {
-    auto& logs = Built();
-    std::erase_if(logs, [](const auto& log) { return !unity::Alive(log->Get()); });
-    if (number < 1 || number > logs.size()) return false;
-    Obj* log = logs[logs.size() - number]->Get();
+bool BuiltPoint(size_t number, Vec3 eyes, Vec3* point) {
+    if (number < 1 || number > Standing()) return false;
+    Obj* log = Built()[Built().size() - number]->Get();
     Obj* renderer = unity::GetComponentInChildren(log, Renderer);
-    *point = renderer ? BoundsOf(renderer).center : unity::Position(unity::TransformOf(log));
+    if (!renderer) {
+        *point = unity::Position(unity::TransformOf(log));
+        return true;
+    }
+    // Its middle may be behind a log on top of it; its side is not. A lying log
+    // is as thick as it is high.
+    const Bounds bounds = BoundsOf(renderer);
+    const Vec3 to = eyes - bounds.center;
+    *point = bounds.center + Normalized({to.x, 0, to.z}) * bounds.extents.y;
     return true;
 }
 

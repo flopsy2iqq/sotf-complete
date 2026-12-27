@@ -182,7 +182,8 @@ struct Carpenter : Pilot {
         if (!structure)
             structure = game.Component(game.NewGameObject("logs", {kBuild + "BeamStructure"}), kBuild + "BeamStructure");
         Obj* log = game.NewGameObject("log", {"UnityEngine.MeshRenderer"});
-        Bounds bounds{position[target], {}};
+        game.Set(log, "activeInHierarchy", true);
+        Bounds bounds{position[target], {2, 0.2f, 2}};
         bounds.center.y += static_cast<float>(logs[structure].size());
         game.Set(game.Component(log, "UnityEngine.MeshRenderer"), "bounds", bounds);
         logs[structure].push_back(log);
@@ -402,6 +403,57 @@ TEST(AutopilotBuild_LooksAtWhatItBuilt) {
     CHECK(std::abs(yaw) < 0.3f);
     CHECK(pitch < 0);
     CHECK(!p.PlayNext("look at built 3"));
+}
+
+TEST(AutopilotBuild_AimsAtTheSideOfALogUnderAnother) {
+    Carpenter p;
+    Vec2 told{};
+    p.game.On(kPlayer + "::SetLookRotation", [&](Call& c) {
+        told = c.Arg<Vec2>(0);
+        p.game.frame.cameraRot = cinema::ToQuat({told.y, -told.x, 0});
+    });
+    CHECK(p.Play("build wall 10 5 22 90 1\nlook at built 2"));
+    const Vec3 eyes = p.game.frame.cameraPos;
+    const float down = std::atan2(eyes.y - 5, 22 - 0.2f - eyes.z) * 57.29578f;
+    CHECK(std::abs(told.x - down) < 0.3f);
+}
+
+TEST(AutopilotBuild_ExpectsWhatTheScriptSays) {
+    Carpenter p;
+    CHECK(p.Play("build wall here 2 0 1\nexpect logs 2\nexpect plan off"));
+    p.game.Set(p.logs.begin()->second[0], "activeInHierarchy", false);  // one was taken away
+    CHECK(p.PlayNext("expect logs 1"));
+    CHECK(!p.PlayNext("expect logs 2"));
+    CHECK(p.Logged("not done after 3 s: 1 of the logs stand, not 2"));
+    CHECK(!p.PlayNext("expect plan on"));
+    CHECK(p.Logged("no plan is in the hand"));
+}
+
+TEST(AutopilotBuild_FindsAClearing) {
+    Pilot p;
+    p.EnterWorld();  // at 10 5 20
+    // A slope that ends 30 m to the east; a stump stands on the first flat place.
+    const auto height = [](float x) { return x < 40 ? 5 + (40 - x) * 0.5f : 5.0f; };
+    Vec3 stump{1e6f, 0, 0};
+    p.game.ray = [&](Vec3 o, Vec3, float distance, RaycastHit* hit) {
+        const float top = SqrDistance({o.x, 0, o.z}, {stump.x, 0, stump.z}) < 4 ? height(o.x) + 1 : height(o.x);
+        const float y = distance > 100 ? height(o.x) : top;  // the long rays are for the ground
+        if (distance <= 100 && top == height(o.x)) return false;
+        if (o.y - y > distance) return false;
+        hit->point = {o.x, y, o.z};
+        return true;
+    };
+    std::vector<Vec3> to;
+    p.game.On("TheForest.Utils.PlayerTeleportUtil::GotoPosition", [&](Call& c) {
+        to.push_back(c.Arg<Vec3>(0));
+        p.game.frame.playerPos = to.back();
+        if (to.size() == 1) stump = to.back() + Vec3{2.5f, 0, 0};  // appears with the player
+    });
+    CHECK(p.Play("clearing"));
+    REQUIRE(to.size() >= 2);
+    CHECK(to.back().x >= 44);  // five metres of flat ground around it, almost
+    CHECK(Distance(to.back(), stump) > 4);
+    CHECK(p.Logged("a clearing at"));
 }
 
 TEST(AutopilotBuild_APlaceForAWholeBuilding) {

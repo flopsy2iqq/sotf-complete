@@ -571,7 +571,7 @@ void FakeGame::AddUnity() {
 
     On("UnityEngine.LayerMask::NameToLayer", [text](Call& c) {
         static const std::map<std::string, int32_t> kLayers = {
-            {"Default", 0}, {"Ignore Raycast", 2}, {"BasicTrigger", 3}, {"Water", 4}, {"UI", 5}, {"TreeWS", 7}, {"CullingMedium", 10},
+            {"Default", 0}, {"Ignore Raycast", 2}, {"BasicTrigger", 3}, {"Water", 4}, {"UI", 5}, {"TreeWS", 7}, {"BushWS", 9}, {"CullingMedium", 10},
             {"CullingFar", 12}, {"ImpactDetect", 14}, {"Player", 18}, {"Character", 19}, {"Prop", 21},
             {"BasicCollider", 22}, {"Inventory", 23}, {"Blocker", 25}, {"Terrain", 26}, {"Camera", 27}, {"PickUp", 28}, {"Grab", 29},
             {"SmallDynamic", 30}, {"noCollide", 31}};

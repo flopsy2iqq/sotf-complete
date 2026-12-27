@@ -44,8 +44,9 @@ bool BuildReady(std::string* error);
 std::vector<MoreCommand> BuildCommands();
 bool IsLogWork(const std::string& word);  // "build beam", "build wall"
 bool BuildLogs(const Args& args, const Frame& frame, const Step& step);
-// The middle of a log these commands have put up; 1 is the last one.
-bool BuiltPoint(size_t number, Vec3* point);
+// The side towards the eyes, half way along, of a log these commands have put
+// up; 1 is the last one that still stands.
+bool BuiltPoint(size_t number, Vec3 eyes, Vec3* point);
 // Puts the plan out of the hand and forgets the logs; what stands stays.
 void ForgetBuilding();
 

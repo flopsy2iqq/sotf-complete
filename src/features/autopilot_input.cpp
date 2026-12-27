@@ -232,7 +232,7 @@ void ReadAim(const Args& a, const Frame& f) {
     const auto number = static_cast<size_t>(a.size() > 2 ? std::max(1.0f, Number(a[2])) : 1);
     if (Same(a[1], "built")) {
         Vec3 point{};
-        if (!BuiltPoint(number, &point)) Fail("this script has not put up that many logs that still stand");
+        if (!BuiltPoint(number, f.cameraPos, &point)) Fail("this script has not put up that many logs that still stand");
         aim.point = point;
     } else {
         const auto list = Nearest(a[1], f.playerPos, number);
