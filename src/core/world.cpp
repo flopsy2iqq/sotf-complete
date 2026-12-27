@@ -317,12 +317,16 @@ void Fill(Frame* f) {
         s.local.Set(local);
         s.inWorld = -1;
         ++s.world;
+        // What one was in the last world says nothing about this one.
+        s.role = Role::kClient;
         s.net.next = std::min(s.net.next, f->now);
     }
     f->world = s.world;
+    if (!local) return;
 
-    // While Bolt shuts down it still "runs", and IsSinglePlayer throws, for its
-    // socket is gone. IsClient does not throw, so a guest is asked for first.
+    // Asked for in a world only: for some seconds after the player has left one,
+    // Bolt still "runs", and IsSinglePlayer throws, for its socket is gone. That
+    // took 35 ms in the menu. IsClient does not throw, so a guest is asked for first.
     s.net.Run(f->now, [&] {
         s.role = !net::IsRunning()       ? Role::kSingle
                  : net::IsClient()       ? Role::kClient
@@ -331,7 +335,6 @@ void Fill(Frame* f) {
     }, [&] { s.role = Role::kClient; });
     f->role = s.role;
 
-    if (!local) return;
     f->unseen = s.inWorld < 0;
     const int32_t view = CurrentView();
     if (view == kViewPlaneCrash || view == kViewLoading) {
