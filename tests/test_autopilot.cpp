@@ -189,6 +189,34 @@ TEST(Autopilot_StartsANewGameThroughTheMenuAndSkipsTheIntro) {
     CHECK(p.Finish());
 }
 
+TEST(Autopilot_AClickTheMenuSwallowedIsRepeated) {
+    Pilot p;
+    std::map<std::string, Obj*> objects;
+    std::map<Obj*, std::string> names;
+    for (const char* name : {"SinglePlayerButton", "NewGameButton", "NormalButton"}) {
+        objects[name] = p.game.NewGameObject(name, {"UnityEngine.UI.Button"});
+        Obj* b = p.game.Component(objects[name], "UnityEngine.UI.Button");
+        p.game.Set(b, "enabled", true);
+        names[b] = name;
+    }
+    std::vector<std::string> pressed;
+    p.game.On("UnityEngine.GameObject::Find", [&](Call& c) {
+        const std::string name = Il2CppApi::Get().StringText(c.Arg<Obj*>(0));
+        // The first click does nothing: the second page only comes after another one.
+        const bool there = name == "SinglePlayerButton" || pressed.size() >= 2;
+        c.Return<Obj*>(there && objects.count(name) ? objects[name] : nullptr);
+    });
+    p.game.On("UnityEngine.UI.Selectable::IsInteractable", [&](Call& c) { c.Return(true); });
+    p.game.On("UnityEngine.UI.Button::Press", [&](Call& c) { pressed.push_back(names[c.self]); });
+    p.Script("newgame");
+    p.game.Ticks(150, 0.1f);
+    REQUIRE(pressed.size() == 4);
+    CHECK_EQ(pressed[0], std::string("SinglePlayerButton"));
+    CHECK_EQ(pressed[1], std::string("SinglePlayerButton"));
+    CHECK_EQ(pressed[2], std::string("NewGameButton"));
+    CHECK_EQ(pressed[3], std::string("NormalButton"));
+}
+
 TEST(Autopilot_NothingIsSavedOnceAScriptRuns) {
     Pilot p;
     p.EnterWorld();

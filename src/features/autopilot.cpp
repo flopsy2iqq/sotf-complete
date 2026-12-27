@@ -599,8 +599,14 @@ private:
         if (f.now < retryAt_) return false;
         retryAt_ = f.now + 0.5;  // the search goes through every object of the menu
         const char* names[] = {"SinglePlayerButton", "NewGameButton", mode->second};
-        if (!Click(names[step_])) return false;
+        if (!Click(names[step_])) {
+            // The menu takes no clicks while its opening runs, although its buttons say they do: the click before
+            // this one was lost if the page it opens does not come.
+            if (step_ > 0 && f.now > clickedAt_ + 4) --step_;
+            return false;
+        }
         LOGI("autopilot:   clicked %s", names[step_]);
+        clickedAt_ = f.now;
         ++step_;
         retryAt_ = f.now + 1.5;  // the next page fades in
         return false;
@@ -1095,6 +1101,7 @@ private:
     bool started_ = false, first_ = false;
     int step_ = 0;
     double commandStart_ = 0, elapsed_ = 0, limit_ = 0, retryAt_ = 0, settledAt_ = 0;
+    double clickedAt_ = 0;
     std::string note_;
     Vec3 target_{};
     float yaw_ = 0;

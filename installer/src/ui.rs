@@ -129,7 +129,8 @@ impl Ui for Console {
         }
         let mut line = String::new();
         match std::io::stdin().lock().read_line(&mut line) {
-            Ok(n) if n > 0 => Some(line.trim().chars().next().unwrap_or('\r')),
+            // PowerShell with a UTF-8 console pipes a byte order mark before the answer.
+            Ok(n) if n > 0 => Some(line.trim_start_matches('\u{feff}').trim().chars().next().unwrap_or('\r')),
             _ => None,
         }
     }

@@ -50,6 +50,20 @@ fn it_installs_and_the_installed_copy_uninstalls() {
     assert_eq!(snapshot(&game), before);
 }
 
+/// PowerShell 5.1 with a UTF-8 console puts a byte order mark before what it pipes.
+#[test]
+fn an_answer_after_a_byte_order_mark_counts() {
+    let temp = Temp::new("bom");
+    let game = fake_game(&temp);
+    let before = snapshot(&game);
+    let package = package_v1(&temp);
+    fs::copy(EXE, &package.exe).unwrap();
+    let folder = game.display().to_string();
+    code(&run(&package.exe, &["--install", "--game", &folder], ""), 0);
+    code(&run(&package.exe, &["--uninstall", "--game", &folder], "\u{feff}n\r\n"), 0);
+    assert_eq!(snapshot(&game), before);
+}
+
 #[test]
 fn a_menu_without_a_keyboard_ends_with_its_input() {
     let temp = Temp::new("piped");
