@@ -107,6 +107,8 @@ std::string ValueText(const char* name) {
         {"slow", {"Slow", "Медленно"}}, {"fast", {"Fast", "Быстро"}},
         {"game", {"As in the game", "Как в игре"}}, {"less", {"Less", "Меньше"}}, {"minimum", {"Minimum", "Минимум"}},
         {"short", {"Short", "Коротко"}}, {"long", {"Long", "Долго"}},
+        {"cross", {"Cross", "Крестик"}}, {"house", {"House", "Домик"}},
+        {"heart", {"Heart", "Сердечко"}}, {"flag", {"Flag", "Флажок"}},
         {"en", {"English", "English"}}, {"ru", {"Русский", "Русский"}},
     };
     for (const Word& w : kWords)
