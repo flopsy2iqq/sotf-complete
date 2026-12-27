@@ -1,0 +1,58 @@
+# Compatibility
+
+sotf-complete is in development. This page says how it is built to get along with co-op and with other mods. None of the combinations has been tried in the game yet; when one has, this page will say so.
+
+## Co-op
+
+- The other players do not need the mod, and the host does not need it for your sound, picture, interface and speed.
+- World features run in single player and on the host. For a player who joins somebody else's game they are off.
+- They change only things the game itself sends to all players. The mod adds no network messages, no items and no objects that a game without the mod would not know.
+- Nothing is meant to get into a save that the game could not have written itself.
+
+[FEATURES.md](FEATURES.md) says for every feature who needs the mod.
+
+**Dedicated servers** are not supported. The setup program refuses the server's folder. You can join a dedicated server with the mod: everything that is only yours works, world features do not.
+
+## File names in the game folder
+
+A mod without a loader has to use the name of a Windows file that the game loads. Every such name can be taken only once.
+
+| File | Used by |
+|---|---|
+| `hid.dll` | **sotf-complete** |
+| `dxgi.dll` | sotf-dlssg, ReShade |
+| `version.dll` | RedLoader |
+| `winhttp.dll` | BepInEx |
+
+If another program already uses `hid.dll`, the setup program asks before it does anything. It can keep that file as a copy and puts it back when you uninstall.
+
+## sotf-dlssg
+
+[sotf-dlssg](https://github.com/flopsy2iqq/sotf-dlssg) by the same author adds DLSS Frame Generation. The two mods use different files and folders and can be installed and removed in any order. sotf-complete does not touch the functions of the game that sotf-dlssg works with.
+
+## RedLoader and its mods
+
+RedLoader and its mods can stay. The setup program does not change them.
+
+Some mods do the same as one of the features of sotf-complete. A feature set to `auto` then stays off, and the log says why. Set it to `on` if you want it anyway. The mods it looks for in the folder `Mods`:
+
+- Sound Physics SOTF
+- More Than Little things
+- HideHUD
+- RealFog
+- RealWeather
+- Realistic Seasons
+
+For all others the rule is: sotf-complete changes values relative to what it finds, and when another mod changes the same value, it takes that as the new starting point.
+
+If you miss a mod in the list, or two mods disagree, [open an issue](https://github.com/flopsy2iqq/sotf-complete/issues/new/choose) and name the mod.
+
+## ReShade
+
+ReShade uses `dxgi.dll` or `d3d11.dll`, not `hid.dll`, so the files do not collide.
+
+## Not supported
+
+- Dedicated servers, see above
+- VR mods
+- Linux and Steam Deck through Proton: nobody has tried it
