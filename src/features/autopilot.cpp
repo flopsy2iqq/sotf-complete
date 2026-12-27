@@ -360,7 +360,7 @@ public:
                    .always = true,
                    .hidden = true,
                    .bindings = &sc_bindings,
-                   .needs = {cinema::CameraReady, InputReady, BuildReady}}) {}
+                   .needs = {cinema::CameraReady, InputReady, BuildReady, LabReady}}) {}
 
     bool SetFromText(std::string_view text) override {
         const std::string name(text);
@@ -544,6 +544,7 @@ private:
     // What goes on while the commands follow each other.
     void Keep(const Frame& f) {
         KeepKeys();
+        KeepLab();
         if (!f.InWorld() && camera_.Held()) camera_.Release();
         const float step = recordStep_ > 0 ? recordStep_ : f.dt;
         if (flying_) {
@@ -572,6 +573,7 @@ private:
         flying_ = false;
         part("the keys", [&] { LetGo(); });
         part("the plan in hand", [&] { ForgetBuilding(); });
+        part("the lab", [&] { ForgetLab(); });
         part("the camera", [&] { camera_.Release(); });
         part("the hands", [&] {
             handsOff_ = false;
@@ -619,7 +621,7 @@ private:
     bool More(const Args& a, const Frame& f) {
         const std::string& name = commands_[next_].words[0];
         if (name == "look" && camera_.Held()) Fail("the film camera has the view; \"cam off\" comes first");
-        for (const auto& list : {InputCommands(), BuildCommands()})
+        for (const auto& list : {InputCommands(), BuildCommands(), LabCommands()})
             for (const MoreCommand& m : list)
                 if (name == m.name) return m.run(a, f, Now());
         Fail("nobody knows the command " + name);
@@ -1229,7 +1231,7 @@ const std::vector<Autopilot::Entry>& Autopilot::Table() {
         {"quit", 0, 0, 10, false, &A::Quit, "quit"},
     };
     static const bool more = [] {
-        for (const auto& list : {InputCommands(), BuildCommands()})
+        for (const auto& list : {InputCommands(), BuildCommands(), LabCommands()})
             for (const MoreCommand& m : list) table->push_back({m.name, m.least, m.most, m.limit, m.world, &A::More, m.usage});
         return true;
     }();

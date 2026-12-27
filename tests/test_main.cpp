@@ -1,6 +1,7 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <string>
@@ -48,15 +49,36 @@ DWORD RunGuarded(void (*body)(void*), void* ctx) {
 
 }  // namespace
 
+// These work with the folder of the mod beside this program, one after another:
+// part 0, which ctest runs when the others are through.
+static bool NeedsTheFolder(const char* test) {
+    return std::strncmp(test, "Host_", 5) == 0 || std::strncmp(test, "HidProxy_", 9) == 0;
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     const char* filter = argc > 1 ? argv[1] : nullptr;
+    // "--part 2/8": every eighth test, from the second. ctest runs the parts side
+    // by side; together they are all tests, each once.
+    int part = 1, parts = 1;
+    if (filter && std::strcmp(filter, "--part") == 0) {
+        const char* of = argc > 2 ? std::strchr(argv[2], '/') : nullptr;
+        part = of ? std::atoi(argv[2]) : -1;
+        parts = of ? std::atoi(of + 1) : 0;
+        if (part < 0 || part > parts || parts < 2) {
+            std::printf("--part NUMBER/OF\n");
+            return 100;
+        }
+        filter = nullptr;
+    }
+    int number = 0;
 
     int passed = 0;
     int failed = 0;
     int skipped = 0;
     for (auto& tc : sc_test::Registry()) {
-        if (filter && !std::strstr(tc.name, filter)) {
+        const bool mine = parts == 1 || (NeedsTheFolder(tc.name) ? part == 0 : number++ % parts == part - 1);
+        if (!mine || (filter && !std::strstr(tc.name, filter))) {
             ++skipped;
             continue;
         }
@@ -67,7 +89,9 @@ int main(int argc, char** argv) {
             continue;
         }
         sc_test::g_failures_in_test = 0;
+        const ULONGLONG begun = GetTickCount64();
         const DWORD seh = RunGuarded(&RunBody, &tc);
+        const ULONGLONG took = GetTickCount64() - begun;
         if (seh != 0) {
             char buf[64];
             std::snprintf(buf, sizeof(buf), "SEH exception 0x%08lX", static_cast<unsigned long>(seh));
@@ -75,7 +99,8 @@ int main(int argc, char** argv) {
         }
         if (sc_test::g_failures_in_test == 0) {
             ++passed;
-            std::printf("PASS %s\n", tc.name);
+            if (took >= 1000) std::printf("PASS %s (%.1f s)\n", tc.name, static_cast<double>(took) / 1000);
+            else std::printf("PASS %s\n", tc.name);
         } else {
             ++failed;
             std::printf("FAIL %s\n", tc.name);

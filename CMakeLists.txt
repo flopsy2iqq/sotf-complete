@@ -71,7 +71,12 @@ target_compile_definitions(sc_tests PRIVATE
     FAKE_GAMEASSEMBLY_PATH=L"$<TARGET_FILE:fake_gameassembly>")
 add_dependencies(sc_tests hid fake_gameassembly)
 
-add_test(NAME unit COMMAND sc_tests)
+# All of them together are every test once: ctest --parallel 8 runs them side by side, part 0 on its own.
+foreach(part RANGE 1 8)
+    add_test(NAME unit_${part}_of_8 COMMAND sc_tests --part ${part}/8)
+endforeach()
+add_test(NAME unit_0_of_8 COMMAND sc_tests --part 0/8)
+set_tests_properties(unit_0_of_8 PROPERTIES RUN_SERIAL TRUE)
 add_test(NAME imports COMMAND powershell -NoProfile -ExecutionPolicy Bypass
          -File "${CMAKE_SOURCE_DIR}/tools/check-imports.ps1" -Dll "$<TARGET_FILE:hid>")
 find_package(Python3 COMPONENTS Interpreter QUIET)

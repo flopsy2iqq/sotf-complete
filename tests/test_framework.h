@@ -1,7 +1,8 @@
 #pragma once
 // Minimal test framework: TEST(name) registers a function; CHECK/CHECK_EQ
 // record failures and continue; REQUIRE stops the current test.
-// test_main.cpp runs every test (or those whose name contains argv[1]) and
+// test_main.cpp runs every test (or those whose name contains argv[1], or one
+// part of them with --part 2/8) and
 // returns the number of failed tests.
 #include <cstdio>
 #include <functional>

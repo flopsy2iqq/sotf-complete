@@ -10,7 +10,7 @@ nothing.
 ```
 cmake -S . -B .work/build -G "Visual Studio 17 2022" -A x64
 cmake --build .work/build --config Release
-ctest --test-dir .work/build -C Release --output-on-failure
+ctest --test-dir .work/build -C Release --parallel 8 --output-on-failure
 ```
 
 The results are `.work/build/Release/hid.dll` and `sotf-complete.ini` beside it. The ini is generated from the code.

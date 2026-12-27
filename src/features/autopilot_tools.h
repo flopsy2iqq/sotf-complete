@@ -2,6 +2,7 @@
 // What autopilot.cpp shares with the files that hold more of its commands:
 //   autopilot_input.cpp   look, key, menu
 //   autopilot_build.cpp   build beam, build wall, plan
+//   autopilot_lab.cpp     global, volume, stack, field
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -49,6 +50,12 @@ bool BuildLogs(const Args& args, const Frame& frame, const Step& step);
 bool BuiltPoint(size_t number, Vec3 eyes, Vec3* point);
 // Puts the plan out of the hand and forgets the logs; what stands stays.
 void ForgetBuilding();
+
+// ---- autopilot_lab.cpp
+bool LabReady(std::string* error);
+std::vector<MoreCommand> LabCommands();
+void KeepLab();    // every tick
+void ForgetLab();  // what the game writes itself comes back with its next write
 
 // ---- autopilot.cpp
 

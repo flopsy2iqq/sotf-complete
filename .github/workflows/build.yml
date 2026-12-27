@@ -80,7 +80,7 @@ jobs:
 
       - name: Test the mod
         shell: cmd
-        run: ctest --test-dir build -C Release -LE needs-game --output-on-failure
+        run: ctest --test-dir build -C Release -LE needs-game --parallel 4 --output-on-failure
 
       # Also checks what hid.dll imports and exports.
       - name: Build the release zip
