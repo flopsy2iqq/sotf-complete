@@ -1,6 +1,7 @@
 // The exports of System32\hid.dll: SC_HID_EXPORT(ordinal, name, value when the
-// system copy lacks it). hid.def gives them the same names and ordinals, and
-// test_hid_proxy.cpp compares both with the system DLL.
+// system copy lacks it). test_hid_proxy.cpp compares the names with the system
+// DLL. The ordinals are those of Windows 10; Windows 11 has two more functions in
+// the middle and other ordinals behind them, so nobody can rely on them.
 SC_HID_EXPORT(1, HidD_FlushQueue, kFalse)
 SC_HID_EXPORT(2, HidD_FreePreparsedData, kFalse)
 SC_HID_EXPORT(3, HidD_GetAttributes, kFalse)
@@ -45,3 +46,6 @@ SC_HID_EXPORT(41, HidP_SetUsages, kNotImplemented)
 SC_HID_EXPORT(42, HidP_TranslateUsagesToI8042ScanCodes, kNotImplemented)
 SC_HID_EXPORT(43, HidP_UnsetUsages, kNotImplemented)
 SC_HID_EXPORT(44, HidP_UsageListDifference, kNotImplemented)
+// Windows 11 only.
+SC_HID_EXPORT(45, HidP_GetButtonArray, kNotImplemented)
+SC_HID_EXPORT(46, HidP_SetButtonArray, kNotImplemented)

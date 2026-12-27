@@ -2,7 +2,7 @@
 //
 // UnityPlayer.dll imports hid.dll for controllers, and the loader gives every
 // later user of that name in the process (dinput8.dll, for one) this module
-// too. So all 44 exports exist here, by name and by ordinal, and each goes
+// too. So every export of Windows 10 and 11 exists here by name, and each goes
 // straight to System32\hid.dll. Nothing of the mod is involved: when all of it
 // fails, controllers still work.
 //

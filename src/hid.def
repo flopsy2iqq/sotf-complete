@@ -44,3 +44,5 @@ EXPORTS
     HidP_TranslateUsagesToI8042ScanCodes=Fwd_HidP_TranslateUsagesToI8042ScanCodes @42
     HidP_UnsetUsages=Fwd_HidP_UnsetUsages @43
     HidP_UsageListDifference=Fwd_HidP_UsageListDifference @44
+    HidP_GetButtonArray=Fwd_HidP_GetButtonArray @45
+    HidP_SetButtonArray=Fwd_HidP_SetButtonArray @46

@@ -11,7 +11,8 @@ $HidExports = @(
     'HidP_GetSpecificValueCaps', 'HidP_GetUsageValue', 'HidP_GetUsageValueArray', 'HidP_GetUsages', 'HidP_GetUsagesEx',
     'HidP_GetValueCaps', 'HidP_InitializeReportForID', 'HidP_MaxDataListLength', 'HidP_MaxUsageListLength',
     'HidP_SetData', 'HidP_SetScaledUsageValue', 'HidP_SetUsageValue', 'HidP_SetUsageValueArray', 'HidP_SetUsages',
-    'HidP_TranslateUsagesToI8042ScanCodes', 'HidP_UnsetUsages', 'HidP_UsageListDifference'
+    'HidP_TranslateUsagesToI8042ScanCodes', 'HidP_UnsetUsages', 'HidP_UsageListDifference',
+    'HidP_GetButtonArray', 'HidP_SetButtonArray'
 )
 
 # The functions of that list that $Dll does not export, read with dumpbin.

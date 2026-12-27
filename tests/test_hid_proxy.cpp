@@ -1,10 +1,10 @@
-// hid.dll as the game loads it: every export of the system copy, by name and
-// ordinal, and the same answers.
+// hid.dll as the game loads it: every export of the system copy by name, and the
+// same answers.
 #include <windows.h>
 
 #include <cstdio>
 #include <cstring>
-#include <map>
+#include <set>
 #include <string>
 
 #include "test_framework.h"
@@ -23,18 +23,16 @@ HMODULE System() {
     return m;
 }
 
-// name -> ordinal, from the export directory of a loaded module.
-std::map<std::string, WORD> Exports(HMODULE module) {
-    std::map<std::string, WORD> out;
+// The names in the export directory of a loaded module.
+std::set<std::string> Exports(HMODULE module) {
+    std::set<std::string> out;
     const auto* base = reinterpret_cast<const BYTE*>(module);
     const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
     const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
     const auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
     const auto* e = reinterpret_cast<const IMAGE_EXPORT_DIRECTORY*>(base + dir.VirtualAddress);
     const auto* names = reinterpret_cast<const DWORD*>(base + e->AddressOfNames);
-    const auto* ordinals = reinterpret_cast<const WORD*>(base + e->AddressOfNameOrdinals);
-    for (DWORD i = 0; i < e->NumberOfNames; ++i)
-        out[reinterpret_cast<const char*>(base + names[i])] = static_cast<WORD>(ordinals[i] + e->Base);
+    for (DWORD i = 0; i < e->NumberOfNames; ++i) out.insert(reinterpret_cast<const char*>(base + names[i]));
     return out;
 }
 
@@ -48,20 +46,38 @@ constexpr LONG kInvalidPreparsedData = static_cast<LONG>(0xC0110001);
 
 }  // namespace
 
-TEST(HidProxy_ExportsEveryNameAndOrdinalOfTheSystemCopy) {
+// Not the ordinals: they differ between Windows 10 and 11, so only names are safe to import.
+TEST(HidProxy_ExportsEveryNameOfTheSystemCopy) {
     REQUIRE(Ours() && System() && Ours() != System());
     const auto ours = Exports(Ours());
     const auto system = Exports(System());
     CHECK(system.size() >= 44);
-    CHECK_EQ(ours.size(), 44u);
-    // A later Windows may add exports; every one we have must match.
-    for (const auto& [name, ordinal] : ours) {
-        const auto it = system.find(name);
-        if (it == system.end() || it->second != ordinal) {
-            std::printf("  %s @%u differs from the system copy\n", name.c_str(), ordinal);
+    for (const std::string& name : system) {
+        if (!ours.count(name)) {
+            std::printf("  the system copy has %s, ours does not\n", name.c_str());
             CHECK(false);
         }
     }
+    // Nothing invented: only the two functions of Windows 11 may be missing in the system copy.
+    for (const std::string& name : ours) {
+        if (!system.count(name) && name != "HidP_GetButtonArray" && name != "HidP_SetButtonArray") {
+            std::printf("  the system copy has no %s\n", name.c_str());
+            CHECK(false);
+        }
+    }
+}
+
+// On Windows 10 the functions of Windows 11 say that they are not there; on Windows 11 they answer.
+TEST(HidProxy_AFunctionTheSystemLacksSaysSo) {
+    using Fn = LONG(WINAPI*)(int, USHORT, USHORT, USHORT, void*, USHORT*, void*, char*, ULONG);
+    BYTE preparsed[256] = {};
+    char report[16] = {};
+    USHORT length = 0;
+    const Fn ours = Get<Fn>(Ours(), "HidP_GetButtonArray");
+    const Fn system = Get<Fn>(System(), "HidP_GetButtonArray");
+    REQUIRE(ours);
+    const LONG a = ours(0, 9, 0, 1, nullptr, &length, preparsed, report, 16);
+    CHECK_EQ(a, system ? system(0, 9, 0, 1, nullptr, &length, preparsed, report, 16) : static_cast<LONG>(0xC0110020));
 }
 
 TEST(HidProxy_HidGuidIsTheSystemsOne) {
