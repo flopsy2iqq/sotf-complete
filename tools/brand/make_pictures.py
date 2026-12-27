@@ -41,14 +41,14 @@ CARDS = {
     'light': ('k_forest', 5.5, (0.05, 0, 0.9), 1.1),
     'storm': ('w_cabin', 3.5, (0, 0, 1), 1.1),
     'inside': ('w_inside', 6.0, (0, 0.02, 0.95), 1.3),
-    'night': ('n_cabin', 3.0, (0.1, 0.02, 0.88), 1.55),
+    'night': ('n_cabin', 3.0, (0.1, 0.02, 0.88), 1.3),
     'snow': ('s_cabin', 3.0, (0, 0, 1), 1.1),
     'building': ('b_outline', 1.0, (0, 0, 1), 1),
     'reason': ('b_reason', 1.0, (0, 0, 1), 1),
     'handful': ('b_handful', 1.0, (0, 0, 1), 1),
     'mark': ('m_menu', 3.0, (0.18, 0.18, 0.82), 1.15),
 }
-WIDE = {'pines': ('k_pines', 6.0, 0.18, 1), 'night': ('n_front', 3.0, 0.12, 1.5), 'gorge': ('w_gorge', 2.0, 0.1, 1)}
+WIDE = {'pines': ('k_pines', 6.0, 0.18, 1), 'night': ('n_front', 3.0, 0.12, 1.25), 'gorge': ('w_gorge', 2.0, 0.1, 1)}
 
 
 def font(size, weight='SemiBold'):
@@ -150,7 +150,7 @@ def compare(films, name):
     take, second = COMPARE[name]
     width, height = 1280, 720
     hold, run = 10, 24  # pictures, 50 ms each
-    lift = 1.6 if name == 'stars' else 1
+    lift = 1.4 if name == 'stars' else 1
     sides = [lifted(films.still(t, second).resize((width, height), Image.LANCZOS), lift) for t in (take, take + '_stock')]
     words(sides[0], 40, height - 40, 'WITH THE MOD', 30, LAMP, 'Bold', 2, 0.9, 0)
     words(sides[1], width - 40, height - 40, 'WITHOUT', 30, MOON, 'Bold', 2, 0.9, 1)
