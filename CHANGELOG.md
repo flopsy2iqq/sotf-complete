@@ -2,7 +2,7 @@
 
 All notable changes to sotf-complete. The release notes on GitHub are taken from this file.
 
-## [Unreleased]
+## [0.1.1] - unreleased
 
 ### Added
 
