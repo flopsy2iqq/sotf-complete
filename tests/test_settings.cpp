@@ -140,11 +140,19 @@ TEST(Settings_TheLanguageDecidesTheText) {
     CHECK(std::string(settings::Say(g_probe.loud.Title())) == "Громко");
     settings::Get().language.Set("en");
     CHECK(std::string(settings::Say(g_probe.loud.Title())) == "Loud");
+    // auto follows the game, once somebody has said which language it speaks.
+    settings::SetGameLanguage("ru");
+    CHECK(std::string(settings::Say(g_probe.loud.Title())) == "Loud");
+    settings::Get().language.Set("auto");
+    CHECK(std::string(settings::Say(g_probe.loud.Title())) == "Громко");
+    settings::SetGameLanguage("en-US");
+    CHECK(std::string(settings::Say(g_probe.loud.Title())) == "Loud");
     settings::ForgetForTest();
 }
 
 TEST(Compat_ModsAreRecognisedByTheirFileNames) {
-    compat::SetModsForTest({"Sound_Physics-SOTF.dll", "Real Fog 2.dll"});
+    compat::SetModsForTest({"Sound_Physics-SOTF.dll", "Real Fog 2.dll", "FasterInventoryPanning.dll"});
+    CHECK(compat::Loaded(compat::kFasterInventoryPanning));
     CHECK(compat::Loaded(compat::kSoundPhysics));
     CHECK(compat::Loaded(compat::kRealFog));
     CHECK(!compat::Loaded(compat::kHideHud));

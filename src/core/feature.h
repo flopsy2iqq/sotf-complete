@@ -62,6 +62,8 @@ struct FeatureInfo {
     // less often to save time: it moves the camera, where a skipped frame shows.
     bool always = false;
     bool hidden = false;        // for developers: not in the shipped ini, not on the settings page
+    bool fixed = false;         // no switch and no key: runs whenever the whole mod is on
+    bool evenWhenOff = false;   // runs also while the whole mod is off: the page that turns it on again
     BindTable* bindings = nullptr;                    // &sc_bindings of the file
     std::vector<bool (*)(std::string* error)> needs;  // hdrp::Ready, fmod::Ready, ...
     std::vector<const char*> yields;                  // compat.h: mods that do the same

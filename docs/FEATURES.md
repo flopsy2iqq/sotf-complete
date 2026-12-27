@@ -76,13 +76,14 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 
 | Feature | What it does | In co-op | Cost | Status |
 |---|---|---|---|---|
-| settings page | All settings on a page inside the game, in English and Russian. | you | not measured | planned |
-| `inventory_camera` | The inventory camera moves faster. | you | not measured | planned |
-| `hud_fade` | The display fades out when nothing in it changes. | you | not measured | planned |
-| `hints` | Short hints about things the game does not explain. | you | not measured | planned |
-| `damaged_structures` | Damaged parts of a building stand out while you hold the repair tool. | you | not measured | planned |
-| `storage_labels` | Storage shows what is in it. | you | not measured | planned |
-| readable subtitles | Subtitles that can be read on any background. | you | not measured | planned |
+| `settings_page` | All settings on a page inside the game's options, in English and Russian. | you | not measured | written |
+| `menu_mark` | COMPLETE stands over the game's title in the main menu, with the mod's version beside it. There is no switch for it: it is there while the mod is on. | you | main menu only | written |
+| `inventory_camera` | The inventory camera follows the cursor twice as quickly; the speed can be set. | you | not measured | written |
+| `hud_fade` | The ring with health and needs fades while nothing in it changes, and is back at once when something does. | you | not measured | written |
+| `hints` | Four short hints about things the game does not explain, each only once, never in a fight or a cutscene. | you | not measured | written |
+| `damaged_structures` | Damaged pieces of a building have an outline while you hold the repair tool; red ones are close to breaking. Joining somebody else's game, you see the visibly bent ones. | you | only with the tool in hand | written |
+| `storage_labels` | Storage shows what is in it. | you | none | dropped: the game shows the item and "3/10" itself, on every kind of storage but three |
+| `subtitles` | Larger subtitles on a dark ground. | you | not measured | written |
 
 ## Speed
 

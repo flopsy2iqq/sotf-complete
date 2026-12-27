@@ -113,7 +113,7 @@ bool Resolve(Feature& f, Slot& s) {
 
 // Whether the settings, the other mods and the role let the feature run.
 bool Allowed(Feature& f, Slot& s, const Frame& frame) {
-    const Mode mode = settings::Get().enabled ? settings::ModeOf(f) : Mode::kOff;
+    const Mode mode = settings::Get().enabled || f.Info().evenWhenOff ? settings::ModeOf(f) : Mode::kOff;
     if (mode == Mode::kOff) {
         SetState(f, s, State::kOff);
         s.strikes = 0;  // off and on again is a new chance
