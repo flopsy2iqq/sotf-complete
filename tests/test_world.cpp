@@ -205,7 +205,7 @@ TEST(Quality_StepsDownWhenSlowAndDoesNotSwing) {
     CHECK(g.Current() == Tier::kMedium);
     double now = 0;
     const auto run = [&](double seconds, float ms) {
-        for (const double end = now + seconds; now < end; now += 0.1) g.Update(now, ms);
+        for (const double end = now + seconds; now < end; now += 0.1) g.Update(now, ms, ms);
         return g.Current();
     };
     CHECK(run(29, 30) == Tier::kMedium);  // not before half a minute
@@ -216,10 +216,45 @@ TEST(Quality_StepsDownWhenSlowAndDoesNotSwing) {
     CHECK(run(200, 16) == Tier::kHigh);   // neither slow nor fast: stay
 }
 
+TEST(Quality_TheCardAndTheProcessorCountEachByItsOwnLimit) {
+    const auto after = [](float gpuMs, float cpuMs) {
+        quality::Governor g(10000);
+        for (double now = 0; now < 100; now += 0.1) g.Update(now, gpuMs, cpuMs);
+        return g.Current();
+    };
+    CHECK(after(8, 15) == Tier::kHigh);     // a strong card behind a usual processor
+    CHECK(after(13, 8) == Tier::kMedium);
+    CHECK(after(19, 8) == Tier::kLow);      // 50 frames per second at best
+    CHECK(after(8, 19) == Tier::kMedium);
+    CHECK(after(8, 26) == Tier::kLow);
+}
+
+TEST(Quality_AFrameLimitDoesNotCountAsSlow) {
+    FakeGame game;
+    game.EnterWorld();
+    game.SetStatic<int32_t>("UnityEngine.SystemInfo", "graphicsMemorySize", 10240);
+    game.On("UnityEngine.FrameTimingManager::GetLatestTimings", [](Call& c) {
+        // totalFrameTime, main thread, waiting, render thread, card
+        const double ms[] = {33.3, 7, 26, 4, 6};
+        std::memcpy(unity::RawArray(c.Arg<Obj*>(1), 88).data(), ms, sizeof(ms));
+        c.Return<uint32_t>(1);
+    });
+    game.frame.dt = 0.0333f;  // locked to 30
+    Tier tier = Tier::kMedium;
+    for (int i = 0; i < 4000; ++i) {
+        ++game.frame.number;
+        game.frame.now += 0.0333;
+        tier = quality::Update(game.frame);
+    }
+    CHECK_EQ(quality::GpuMs(), 6.0f);
+    CHECK_EQ(quality::CpuMs(), 7.0f);
+    CHECK(tier == Tier::kHigh);
+}
+
 TEST(Quality_LittleVideoMemorySetsALimit) {
     quality::Governor small(4096), tiny(2048);
     double now = 0;
-    for (; now < 400; now += 0.1) small.Update(now, 5), tiny.Update(now, 5);
+    for (; now < 400; now += 0.1) small.Update(now, 5, 5), tiny.Update(now, 5, 5);
     CHECK(small.Current() == Tier::kMedium);
     CHECK(tiny.Current() == Tier::kLow);
 }

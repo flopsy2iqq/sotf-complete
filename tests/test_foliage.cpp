@@ -1,0 +1,143 @@
+// foliage: the table of distances and the grass, on the fake game.
+#include "speed_test.h"
+#include "test_framework.h"
+
+using namespace sc_test;
+
+namespace {
+
+constexpr int32_t kTreesType = 0, kBushType = 1, kRocksType = 5;
+
+struct PlantWorld {
+    FakeGame game;
+    sc::Feature* feature;
+    Obj* grass;
+    std::map<int32_t, std::array<Obj*, 3>> steps;  // by type
+
+    PlantWorld() {
+        game.EnterWorld();
+        feature = &game.Only("foliage");
+        SetOption(*feature, "level", "auto");
+        std::vector<Obj*> kinds;
+        for (const int32_t type : {kTreesType, kBushType, kRocksType}) {
+            Obj* ranges = game.New("Sons.Lodding.LodRange");
+            const char* names[] = {"_lod00", "_lod01", "_lod02"};
+            for (int i = 0; i < 3; ++i) {
+                Obj* def = game.New("Sons.Lodding.LodRangeDefinition");
+                game.Field<float>(def, "_baseEndRange") = 15.0f + 40.0f * i;
+                game.Field<float>(def, "_mediumQualityEndRange") = i == 2 ? 75.0f : 0.0f;
+                game.Field<Obj*>(ranges, names[i]) = def;
+                steps[type][static_cast<size_t>(i)] = def;
+            }
+            Obj* settings = game.New("Sons.Lodding.LodSettings");
+            game.Field<int32_t>(settings, "_settingsType") = type;
+            game.Field<Obj*>(settings, "_lodRanges") = ranges;
+            kinds.push_back(settings);
+        }
+        Obj* manager = game.New("Sons.Lodding.LodManager");
+        game.Field<Obj*>(manager, "_lodSettings") = game.List(kinds);
+        game.StaticField<Obj*>("Sons.Lodding.LodManager", "instance") = manager;
+
+        grass = game.New("AdvancedTerrainGrass.GrassManager");
+        game.Field<bool>(grass, "DoRenderGrass") = true;
+        SetGrass(0.375f, 60);
+        game.On("AdvancedTerrainGrass.GrassManager::GetInstance", [this](Call& c) { c.Return(grass); });
+        game.On("AdvancedTerrainGrass.GrassManager::RefreshGrassRenderingSettings", [this](Call& c) {
+            game.Field<float>(grass, "CurrentCacheDistance") = c.Arg<float>(3);
+            SetGrass(c.Arg<float>(0), c.Arg<float>(1));
+        });
+    }
+    void SetGrass(float density, float distance) {
+        game.Field<float>(grass, "CurrentDetailDensity") = density;
+        game.Field<float>(grass, "CurrentCullDistance") = distance;
+    }
+    float Base(int32_t type, int step) { return game.Field<float>(steps[type][static_cast<size_t>(step)], "_baseEndRange"); }
+    float Medium(int32_t type, int step) {
+        return game.Field<float>(steps[type][static_cast<size_t>(step)], "_mediumQualityEndRange");
+    }
+    float Distance() { return game.Field<float>(grass, "CurrentCullDistance"); }
+    void CheckUntouched() {
+        for (const int32_t type : {kTreesType, kBushType, kRocksType}) {
+            CHECK_EQ(Base(type, 0), 15.0f);
+            CHECK_EQ(Base(type, 1), 55.0f);
+            CHECK_EQ(Base(type, 2), 95.0f);
+            CHECK_EQ(Medium(type, 2), 75.0f);
+        }
+        CHECK_EQ(Distance(), 60.0f);
+        CHECK(game.Field<bool>(grass, "DoRenderGrass"));
+    }
+};
+
+}  // namespace
+
+TEST(Foliage_LowQualityCutsPlantsAndOthersDoNot) {
+    PlantWorld w;
+    w.game.Ticks(10, 0.5f);  // medium
+    w.CheckUntouched();
+    CHECK_EQ(w.game.Calls("AdvancedTerrainGrass.GrassManager::RefreshGrassRenderingSettings"), 0);
+    w.game.frame.tier = sc::Tier::kLow;
+    w.game.Ticks(3, 0.5f);
+    CHECK_EQ(w.Base(kTreesType, 0), 15.0f);
+    CHECK_EQ(w.Base(kTreesType, 1), 30.0f);
+    CHECK_EQ(w.Medium(kTreesType, 2), 30.0f);
+    CHECK_EQ(w.Base(kBushType, 2), 47.5f);
+    CHECK_EQ(w.Base(kRocksType, 2), 95.0f);
+    CHECK_EQ(w.Distance(), 30.0f);
+    CHECK_EQ(w.game.Calls("AdvancedTerrainGrass.GrassManager::RefreshGrassRenderingSettings"), 1);
+    w.game.Ticks(20, 0.5f);  // not cut again and again
+    CHECK_EQ(w.Base(kBushType, 2), 47.5f);
+    CHECK_EQ(w.Distance(), 30.0f);
+    w.game.frame.tier = sc::Tier::kHigh;
+    w.game.Ticks(3, 0.5f);
+    w.CheckUntouched();
+}
+
+TEST(Foliage_MinimumDrawsNoGrassAndOffPutsAllBack) {
+    PlantWorld w;
+    const int handles = Fake()->handles();
+    SetOption(*w.feature, "level", "minimum");
+    for (int round = 0; round < 10; ++round) {
+        w.game.Ticks(3, 0.5f);
+        CHECK(!w.game.Field<bool>(w.grass, "DoRenderGrass"));
+        CHECK_EQ(w.Base(kTreesType, 1), 20.0f);
+        Switch(w.game, *w.feature, false);
+        w.CheckUntouched();
+        Switch(w.game, *w.feature, true);
+    }
+    Switch(w.game, *w.feature, false);
+    CHECK_EQ(Fake()->handles(), handles);
+}
+
+TEST(Foliage_ANewSettingOfTheGameIsTheNewBase) {
+    PlantWorld w;
+    SetOption(*w.feature, "level", "low");
+    w.game.Ticks(3, 0.5f);
+    CHECK_EQ(w.Distance(), 30.0f);
+    w.SetGrass(0.5f, 120);  // the player chose High
+    w.game.Field<float>(w.steps[kBushType][2], "_baseEndRange") = 40;
+    w.game.Ticks(3, 0.5f);
+    CHECK_EQ(w.Distance(), 60.0f);
+    CHECK_EQ(w.Base(kBushType, 2), 20.0f);
+    w.feature->Reset();
+    CHECK_EQ(w.Distance(), 120.0f);
+    CHECK_EQ(w.Base(kBushType, 2), 40.0f);
+}
+
+TEST(Foliage_LivesWithoutTheObjectsAndWithoutTheNames) {
+    {
+        PlantWorld w;
+        SetOption(*w.feature, "level", "low");
+        w.game.Ticks(3, 0.5f);
+        w.game.Kill(w.grass);
+        w.game.StaticField<Obj*>("Sons.Lodding.LodManager", "instance") = nullptr;
+        w.game.Ticks(3, 0.5f);
+        w.game.LeaveWorld();
+        w.game.Ticks(2);
+        CHECK_EQ(w.Base(kTreesType, 1), 55.0f);  // assets outlive the world: no trace in them
+    }
+    FakeGame older({"AdvancedTerrainGrass.GrassManager::DoRenderGrass"});
+    older.EnterWorld();
+    const sc::Feature& f = older.Only("foliage");
+    older.Ticks(3, 0.5f);
+    CHECK(StateOf(f) == sc::runner::State::kUnavailable);
+}

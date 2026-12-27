@@ -88,15 +88,17 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 
 | Feature | What it does | In co-op | Cost | Status |
 |---|---|---|---|---|
-| `foliage` | Grass and bushes take less time to draw. | you | not measured | planned |
-| `shadow_cache` | Far shadows are drawn less often. | you | not measured | planned |
-| `light_culling` | Small lights far away, and their shadows, are left out. | you | not measured | planned |
-| `ai_lod` | Characters far away think less often. Off for players who join somebody else's game. | host | not measured | planned |
-| `gc_smooth` | The game's memory clean-up is spread over many frames. | you | not measured | planned |
-| `load_smooth` | Loading while you walk causes fewer hitches. | you | not measured | planned |
-| `physics_smooth` | Physics are spread more evenly over the frames. | you | not measured | planned |
-| `background_fps` | The game draws less while its window is in the background. | you | not measured | planned |
-| `low_vram` | Settings for graphics cards with little video memory. | you | not measured | planned |
+| `foliage` | On low quality trees become flat pictures closer to you, and bushes and grass reach less far. Can be fixed at a level from Less to Minimum. | you | not measured | written |
+| `shadow_cache` | The far part of the shadow of the sun and the moon is drawn on every second frame. On low quality less often still, and small things far away cast none. | you | not measured | written |
+| `sky_update` | The light and the reflections of the sky are computed five times a second. The game does it on every frame. | you | not measured | written |
+| `light_culling` | Small lights far away, and their shadows, are left out. | you | not measured | written |
+| `ripple_sim` | Ripples on the sea are computed in full only close to the sea. | you | not measured | written |
+| `gc_smooth` | The game's memory clean-up takes smaller steps, so the frame rate dips less while it runs. | you | not measured | written |
+| `low_vram` | When the graphics card's memory is nearly full, distant textures become coarser instead of the game stuttering. | you | not measured | written |
+| `background_fps` | The game draws less while its window is in the background. Not while you host. | you | not measured | written |
+| `ai_lod` | Characters far away think less often. The game does this already: it has a slower rhythm for far ones, and beyond that they exist only as data. | host | none | dropped |
+| `load_smooth` | Loading while you walk causes fewer hitches. The game already gives textures 2 ms per frame and keeps their buffer; more would lengthen the hitch, less would show blurred textures for longer. | you | none | dropped |
+| `physics_smooth` | Physics are spread more evenly over the frames. The game already allows three steps at most after a hitch and fits the length of a step to the frame rate. | you | none | dropped |
 
 ## Cinema mode
 
