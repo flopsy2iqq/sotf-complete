@@ -101,6 +101,9 @@ SC_FIELD(WeatherInstance, Weather, "static TheForest.World.WeatherSystem Instanc
 SC_FIELD(RainCheckWait, Weather, "System.Single _baseTimeToWaitBeforeCheckingForRain", float);
 SC_FIELD(RainDuration, Weather, "System.Single _activeRainDurationSeconds", float);
 SC_METHOD(ForceRain, Weather, "System.Void ForceRain(System.Int32)", void(Obj*, int32_t));
+SC_CLASS(Clouds, "Sons.Atmosphere", "CloudManager");
+SC_FIELD(CloudsInstance, Clouds, "static Sons.Atmosphere.CloudManager _instance", Obj*);
+SC_METHOD(LockClouds, Clouds, "System.Void LockStormFactor(System.Single)", void(Obj*, float));
 SC_METHOD(StartRaining, Weather, "System.Void StartRaining()", void(Obj*));
 SC_METHOD(StopRaining, Weather, "System.Void StopRaining()", void(Obj*));
 SC_METHOD(TriggerLightning, Weather, "System.Void TriggerLightning()", void(Obj*));
@@ -557,6 +560,7 @@ private:
             if (!w) return;
             RainCheckWait.Set(w, checkWait_);
             RainDuration.Set(w, rainDuration_);
+            if (Obj* clouds = unity::OrNull(CloudsInstance.Get())) LockClouds(clouds, -1);
         });
         part("the creatures", [&] {
             noEnemies_ = false;
@@ -697,6 +701,9 @@ private:
         if (!wet) StopRaining(w);
         ForceRain(w, kind->second);
         if (wet) StartRaining(w);
+        // The game lets the clouds grow long before a rain; a script has them at once.
+        static constexpr float kClouds[] = {0, 0.5f, 0.75f, 1, 0.6f};
+        if (Obj* clouds = unity::OrNull(CloudsInstance.Get())) LockClouds(clouds, name == "snow" ? 0.6f : kClouds[kind->second]);
         RainCheckWait.Set(w, kForever);
         if (wet) RainDuration.Set(w, kForever);
         return true;

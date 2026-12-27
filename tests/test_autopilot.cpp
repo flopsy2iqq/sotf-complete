@@ -325,7 +325,11 @@ TEST(Autopilot_TimeSeasonAndWeather) {
     p.game.Field<float>(weather, "_baseTimeToWaitBeforeCheckingForRain") = 120;
     int32_t rain = -1;
     p.game.On(kWeather + "::ForceRain", [&](Call& c) { rain = c.Arg<int32_t>(0); });
+    p.game.StaticField<Obj*>("Sons.Atmosphere.CloudManager", "_instance") = p.game.New("Sons.Atmosphere.CloudManager");
+    float clouds = 0;
+    p.game.On("Sons.Atmosphere.CloudManager::LockStormFactor", [&](Call& c) { clouds = c.Arg<float>(0); });
     CHECK(p.Play("time 14:30\nseason autumn\nweather snow\nlightning"));
+    CHECK(clouds > 0.4f && clouds < 0.8f);
     CHECK_EQ(ticks, int64_t{522'000'000'000});
     CHECK_EQ(season, 3);
     CHECK_EQ(rain, 2);
@@ -335,6 +339,7 @@ TEST(Autopilot_TimeSeasonAndWeather) {
     p.feature->Reset();
     CHECK_EQ(p.game.Field<float>(weather, "_baseTimeToWaitBeforeCheckingForRain"), 120.0f);
     CHECK_EQ(p.game.Calls("Sons.Atmosphere.SeasonsManager::UnlockSeason"), 1);
+    CHECK_EQ(clouds, -1.0f);  // the game's own again
 }
 
 TEST(Autopilot_TeleportLandsOnTheGround) {

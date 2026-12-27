@@ -67,7 +67,7 @@ quit
 | `time H[:M]`, `freeze_time on\|off`, `time_speed X` | Time of day; how fast it goes (1 is normal, 60 for a time lapse). |
 | `timescale X` | Slow motion, 0.05 to 4, for everything in the game. |
 | `season spring\|summer\|autumn\|winter` | At once, and it stays. |
-| `weather clear\|cloudy\|light\|medium\|heavy\|snow\|lightning` | It stays until the next one. `snow` also makes it winter. |
+| `weather clear\|cloudy\|light\|medium\|heavy\|snow\|lightning` | With its clouds, at once; it stays until the next one. `snow` also makes it winter. |
 | `lightning` | One stroke near by. |
 | `teleport X Y Z [YAW]` | Onto what is below that point; `ground` for Y takes the terrain, whatever its height. |
 | `goto CLASS [NUMBER] [METRES]` | To the nearest object of a class, or the second, third... |
