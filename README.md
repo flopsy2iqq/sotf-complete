@@ -90,7 +90,7 @@ That is all: no mod loader, no runtime to install and no internet connection dur
 3. Double-click **`sotf-complete-setup.exe`** and press **Enter** to install. It finds the game through Steam, or asks for its folder.
 4. Start the game as usual.
 
-**On Linux** take `sotf-complete-<version>-linux.tar.gz` instead, unpack it and double-click **`sotf-complete-setup`**. It sets up Proton too, so there are no launch options to type. [The steps](docs/INSTALL.md#linux).
+**On Linux** take `sotf-complete-<version>-linux.tar.gz` instead, unpack it and double-click **`sotf-complete-setup`**. Steam's Proton then loads the mod by itself: no launch options and no Wine settings. [The steps](docs/INSTALL.md#linux).
 
 Windows may warn about the program, because it is not signed. **[docs/INSTALL.md](docs/INSTALL.md)** explains the warning, shows how to check the download, and how to install by hand without the program.
 
