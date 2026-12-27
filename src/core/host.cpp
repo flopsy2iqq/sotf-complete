@@ -2,6 +2,7 @@
 
 #include <atomic>
 
+#include "clock.h"
 #include "compat.h"
 #include "diag_util.h"
 #include "events.h"
@@ -24,6 +25,8 @@ SC_METHOD(StudioUpdate, StudioSystem, "System.Void Update()", void(Obj*));
 constexpr DWORD kPollMs = 250;
 constexpr DWORD kGiveUpMs = 15 * 60 * 1000;    // a first start from a slow disk takes minutes
 constexpr DWORD kFirstTickMs = 3 * 60 * 1000;  // after attaching
+constexpr int kMostStrikes = 10;
+constexpr double kForgiven = 10;  // seconds without an exception, and the ones before do not count
 
 struct State {
     Config config;
@@ -36,6 +39,8 @@ struct State {
     bool inside = false;
     bool wasInWorld = false;
     DWORD thread = 0;
+    int strikes = 0;         // exceptions of the core, each soon after the one before
+    double faultAt = -1e9;   // the last one, in RealSeconds
 };
 State& S() {
     static auto* s = new State();  // never destroyed: the hook may outlive the statics
@@ -102,10 +107,13 @@ void Tick() {
     s.inside = false;
     if (r) return;
     // Features are guarded one by one, so this is the core. One C# exception
-    // may be a bad moment; a crash, or the tenth, is a game we do not know.
-    static int strikes = 0;
+    // may be a bad moment; a crash, or the tenth in short order, is a game we do
+    // not know.
     LOG_LIMITED(Error, 10, "core: %s", r.what.c_str());
-    if (r.fault != Fault::kCrash && ++strikes < 10) return;
+    const double now = RealSeconds();
+    if (now - s.faultAt > kForgiven) s.strikes = 0;
+    s.faultAt = now;
+    if (r.fault != Fault::kCrash && ++s.strikes < kMostStrikes) return;
     s.broken = true;
     LOGE("the mod is switched off for this session");
     Guarded([] { runner::ResetAll("the core failed"); });
@@ -249,6 +257,8 @@ void ForgetForTest() {
     s.ticks = 0;
     s.started = s.broken = s.inside = s.wasInWorld = false;
     s.thread = 0;
+    s.strikes = 0;
+    s.faultAt = -1e9;
 }
 
 }  // namespace sc::host
