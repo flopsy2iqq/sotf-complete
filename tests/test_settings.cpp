@@ -1,0 +1,184 @@
+// options.h, settings.h, compat.h, borrow.h.
+#include "borrow.h"
+#include "compat.h"
+#include "ini.h"
+#include "probe_feature.h"
+#include "settings.h"
+#include "temp_dir.h"
+#include "test_framework.h"
+
+using namespace sc;
+using namespace sc_test;
+
+namespace {
+
+// Makes sure a write gets another time stamp than the file had.
+void Rewrite(const std::filesystem::path& path, const std::string& text) {
+    WriteAll(path, text);
+    const HANDLE f = CreateFileW(path.c_str(), FILE_WRITE_ATTRIBUTES, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    static uint64_t later = 0;
+    FILETIME t;
+    GetSystemTimeAsFileTime(&t);
+    uint64_t v = (static_cast<uint64_t>(t.dwHighDateTime) << 32 | t.dwLowDateTime) + (later += 50000000);
+    t = {static_cast<DWORD>(v), static_cast<DWORD>(v >> 32)};
+    SetFileTime(f, nullptr, nullptr, &t);
+    CloseHandle(f);
+}
+
+}  // namespace
+
+TEST(Options_TakeWhatTheIniSaysAndStayInTheirRange) {
+    settings::ForgetForTest();
+    Probe& p = g_probe;
+    CHECK(p.amount.Set("0.25") && p.amount == 0.25f);
+    CHECK(p.amount.Set("7") && p.amount == 1.0f);
+    CHECK(!p.amount.Set("much") && p.amount == 1.0f);
+    CHECK(!p.amount.Set("nan") && p.amount == 1.0f);
+    CHECK(p.count.Set("-3") && p.count == 1);
+    CHECK(!p.count.Set("2x"));
+    CHECK(p.loud.Set("on") && p.loud);
+    CHECK(p.loud.Set("0") && !p.loud);
+    CHECK(!p.loud.Set("maybe"));
+    CHECK(p.style.Set("Strong") && p.style == 2);
+    CHECK(!p.style.Set("huge") && p.style == 2);
+    CHECK(p.file.Set("a b.txt") && p.file.Value() == "a b.txt");
+    CHECK(!p.file.Set("a;b"));
+    settings::ForgetForTest();
+    CHECK(p.amount == 0.5f && p.style == 1 && p.file.Value().empty());
+}
+
+TEST(Options_ASliderSeesNumbers) {
+    settings::ForgetForTest();
+    g_probe.style.SetNumber(1.6);
+    CHECK_EQ(static_cast<int>(g_probe.style), 2);
+    g_probe.style.SetNumber(99);
+    CHECK_EQ(static_cast<int>(g_probe.style), 2);
+    CHECK_EQ(g_probe.style.Max(), 2.0);
+    g_probe.amount.SetNumber(-1);
+    CHECK_EQ(g_probe.amount.Number(), 0.0);
+    settings::ForgetForTest();
+}
+
+// The shipped file has to say what the code does without it.
+TEST(Settings_TheDefaultIniGivesTheDefaults) {
+    const std::string text = settings::DefaultIni();
+    const IniFile ini = IniFile::Parse(text);
+    CHECK(ini.Get("general", "quality") == "auto");
+    CHECK(ini.Get("test", "test_probe") == "off");
+    CHECK(ini.Get("test", "test_probe.amount") == "0.5");
+    CHECK(ini.Get("test", "test_probe.style") == "normal");
+    CHECK(text.find("0 .. 1") != text.npos);
+    CHECK(text.find("RealFog") != text.npos);
+    CHECK(text.find("test_menu") == text.npos);  // hidden
+    TempDir dir(L"settings_default");
+    const auto path = dir.Write(L"a.ini", text);
+    settings::ForgetForTest();
+    REQUIRE(settings::Open(path.wstring()));
+    for (const Feature* f : Feature::All()) {
+        CHECK(settings::ModeOf(*f) == f->Info().mode);
+        for (const OptionBase* o : f->Options()) CHECK(o->Get() == o->Default());
+    }
+    settings::ForgetForTest();
+}
+
+TEST(Settings_AMissingFileIsWrittenAndAChangedOneReadAgain) {
+    settings::ForgetForTest();
+    TempDir dir(L"settings_reload");
+    const auto path = dir.Path() / L"sotf-complete" / L"sotf-complete.ini";
+    REQUIRE(settings::Open(path.wstring()));
+    CHECK(ReadAll(path) == settings::DefaultIni());
+    CHECK(settings::Poll(0));  // just read
+    CHECK(!settings::Poll(1.5));
+    Rewrite(path, "[test]\r\ntest_probe=on\r\ntest_probe.amount=0.75\r\n");
+    CHECK(settings::Poll(3));
+    CHECK(settings::ModeOf(g_probe) == Mode::kOn);
+    CHECK(g_probe.amount == 0.75f);
+    CHECK(g_probe.count == 4);  // not in the file: the default
+    Rewrite(path, "[test]\r\n");
+    CHECK(settings::Poll(5));
+    CHECK(settings::ModeOf(g_probe) == Mode::kOff && g_probe.amount == 0.5f);
+    settings::ForgetForTest();
+}
+
+TEST(Settings_AChangeInTheGameIsWrittenAfterAMomentAndIsNotNews) {
+    settings::ForgetForTest();
+    TempDir dir(L"settings_write");
+    const auto path = dir.Write(L"a.ini", "; mine\r\n[test]\r\ntest_probe.amount=0.1 ; note\r\n");
+    REQUIRE(settings::Open(path.wstring()));
+    settings::Poll(0);
+    settings::SetMode(g_probe, Mode::kOn);
+    settings::SetOption(g_probe.amount, 0.3);
+    settings::SetOption(g_probe.amount, 0.4);
+    CHECK(settings::SetOption(g_probe.style, "strong"));
+    CHECK(!settings::SetOption(g_probe.style, "nonsense"));
+    CHECK(settings::Poll(1));
+    CHECK(ReadAll(path).find("0.4") == std::string::npos);  // a slider may still move
+    settings::Poll(2);
+    const std::string text = ReadAll(path);
+    CHECK(text.find("test_probe.amount=0.4 ; note") != text.npos);
+    CHECK(text.find("test_probe=on") != text.npos && text.find("test_probe.style=strong") != text.npos);
+    CHECK(text.find("; mine") == 0);
+    CHECK(!settings::Poll(4));
+    CHECK(g_probe.amount == 0.4f);
+    settings::ForgetForTest();
+}
+
+TEST(Settings_WhatCannotBeReadLeavesTheDefault) {
+    settings::ForgetForTest();
+    TempDir dir(L"settings_bad");
+    const auto path = dir.Write(L"a.ini", "[test]\ntest_probe=perhaps\ntest_probe.amount=lots\ntest_probe.count=\n"
+                                          "nonsense=1\n[other]\nx=1\n");
+    CHECK(settings::Open(path.wstring()));
+    CHECK(settings::ModeOf(g_probe) == Mode::kOff);
+    CHECK(g_probe.amount == 0.5f && g_probe.count == 4);
+    settings::ForgetForTest();
+}
+
+TEST(Settings_TheLanguageDecidesTheText) {
+    settings::ForgetForTest();
+    settings::Get().language.Set("ru");
+    CHECK(std::string(settings::Say(g_probe.loud.Title())) == "Громко");
+    settings::Get().language.Set("en");
+    CHECK(std::string(settings::Say(g_probe.loud.Title())) == "Loud");
+    settings::ForgetForTest();
+}
+
+TEST(Compat_ModsAreRecognisedByTheirFileNames) {
+    compat::SetModsForTest({"Sound_Physics-SOTF.dll", "Real Fog 2.dll"});
+    CHECK(compat::Loaded(compat::kSoundPhysics));
+    CHECK(compat::Loaded(compat::kRealFog));
+    CHECK(!compat::Loaded(compat::kHideHud));
+    compat::SetModsForTest({});
+    TempDir dir(L"compat");
+    dir.Write(L"Mods\\HideHUD.dll", "");
+    dir.Write(L"Mods\\RealWeather\\RealWeather.dll", "");
+    dir.Write(L"Mods\\readme.txt", "");
+    compat::Detect(dir.Str());
+    CHECK(compat::Loaded(compat::kHideHud) && compat::Loaded(compat::kRealWeather));
+    CHECK_EQ(compat::Mods().size(), 2u);
+    CHECK(!compat::SotfDlssgLoaded());
+    compat::Detect(dir.Str() + L"\\nothing");
+    CHECK(compat::Mods().empty());
+}
+
+TEST(Borrowed_FollowsWhoeverElseWrites) {
+    float light = 10;
+    Borrowed<float> b;
+    const auto half = [](float base) { return base / 2; };
+    const auto write = [&](float v) { light = v; };
+    b.Update(light, half, write);
+    CHECK_EQ(light, 5.0f);
+    b.Update(light, half, write);
+    CHECK_EQ(light, 5.0f);  // not a quarter
+    light = 8;              // the game's flicker
+    b.Update(light, half, write);
+    CHECK_EQ(light, 4.0f);
+    b.Restore(light, write);
+    CHECK_EQ(light, 8.0f);
+    b.Restore(light, write);
+    CHECK_EQ(light, 8.0f);
+    b.Update(light, half, write);
+    light = 3;  // another mod
+    b.Restore(light, write);
+    CHECK_EQ(light, 3.0f);
+}

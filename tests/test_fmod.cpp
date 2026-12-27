@@ -1,0 +1,142 @@
+// fmod.h on the game's real fmodstudio.dll and banks, mixed offline. Without
+// the game these tests have nothing to run on and pass with a note.
+#include "fmod.h"
+
+#include <cmath>
+
+#include "../tools/fmod_bench/bench.h"
+#include "test_framework.h"
+
+using namespace sc;
+
+namespace {
+
+constexpr const char* kRain = "event:/ambient/amb_streamed/rain";
+constexpr const char* kThunder = "event:/SotF Events/Ambient/Thunder/thunder_distant";
+constexpr const char* kSurface = "bus:/SFX/UnderwaterEffected/AMB/Surface";
+
+bool Open(bench::Bench& b) {
+    if (!bench::Bench::Available()) {
+        std::printf("  the game is not installed: skipped\n");
+        return false;
+    }
+    std::string error;
+    const bool ok = b.Open(&error);
+    if (!ok) std::printf("  %s\n", error.c_str());
+    REQUIRE(ok);
+    return true;
+}
+
+// Loudness of a bus while something plays, averaged over a second.
+float Level(bench::Bench& b, const fmod::Bus& bus) {
+    fmod::LevelDb(bus);
+    float sum = 0;
+    for (int i = 0; i < 10; ++i) {
+        b.Seconds(0.1f);
+        const float gain = DbToGain(fmod::LevelDb(bus));
+        sum += gain * gain;
+    }
+    return GainToDb(std::sqrt(sum / 10));
+}
+
+}  // namespace
+
+TEST(Fmod_WithoutASystemEverythingIsQuietlyNothing) {
+    fmod::UseSystem(nullptr);
+    CHECK(!fmod::Event{} && !fmod::Instance{}.Start() && !fmod::Bus{}.SetVolume(1));
+    CHECK_EQ(fmod::Instance{}.Volume(), 0.0f);
+    fmod::OwnEvent own;
+    CHECK(!own.Start({}) && !own.IsPlaying());
+    own.Stop();
+    fmod::Filter filter;
+    filter.SetBand(0, fmod::Band::kLowPass12, 900);
+    CHECK(!filter.Update());
+    filter.Remove();
+}
+
+TEST(Fmod_EventsAreFoundPlayedAndFreed) {
+    bench::Bench b;
+    if (!Open(b)) return;
+    std::string error;
+    CHECK(fmod::Ready(&error));
+    const fmod::Event thunder = fmod::Find(kThunder);
+    REQUIRE(thunder);
+    CHECK(thunder.Path() == kThunder);
+    CHECK(!thunder.IsSnapshot());
+    CHECK(!fmod::Find("event:/no/such/event"));
+    CHECK(fmod::LastError() == "event not found (74)");
+    CHECK(fmod::AllEvents().size() > 500);
+
+    fmod::OwnEvent own;
+    REQUIRE(own.Start(thunder, {1, 2, 3}, 0.5f));
+    CHECK_EQ(own.Get().Volume(), 0.5f);
+    CHECK_EQ(own.Get().Position().z, 3.0f);
+    CHECK(own.Get().Description() == thunder);
+    b.Settle();
+    b.Seconds(0.3f);
+    CHECK(own.IsPlaying());
+    fmod::Instance list[4];
+    CHECK_EQ(thunder.InstanceCount(), 1);
+    CHECK(thunder.Instances(list).size() == 1 && list[0] == own.Get());
+    const fmod::Instance was = own.Get();
+    own.Stop(false);
+    b.Seconds(0.2f);
+    CHECK(!was.Valid());
+    CHECK_EQ(thunder.InstanceCount(), 0);
+    CHECK(!was.SetVolume(1));  // a call on what has ended does no harm
+}
+
+TEST(Fmod_ALowPassOnABusMakesTheRainDullAndGoesAway) {
+    bench::Bench b;
+    if (!Open(b)) return;
+    const fmod::Bus surface = fmod::FindBus(kSurface);
+    REQUIRE(surface);
+    fmod::OwnEvent rain;
+    REQUIRE(rain.Start(fmod::Find(kRain)));
+    b.Settle();
+    b.Seconds(14);  // it fades in over some twelve seconds
+    const float open = Level(b, surface);
+    CHECK(open > -70);
+    float dull = 0;
+    {
+        fmod::Filter filter;
+        filter.SetBand(0, fmod::Band::kLowPass12, 300);
+        filter.On(surface);
+        b.Settle();
+        CHECK(filter.Update());
+        CHECK(filter.Update());
+        b.Seconds(1);
+        dull = Level(b, surface);
+        std::printf("  rain %.1f dB, through a 300 Hz low-pass %.1f dB\n", open, dull);
+        CHECK(dull < open - 6);  // the rain itself swells and fades by a few dB
+        filter.SetBand(0, fmod::Band::kLowPass12, 20000);
+        b.Seconds(1);
+        CHECK(Level(b, surface) > dull + 6);
+        filter.Remove();
+        CHECK(!filter.Attached());
+    }
+    b.Seconds(1);
+    CHECK(Level(b, surface) > dull + 6);
+    rain.Stop(false);
+}
+
+TEST(Fmod_VolumesAndGlobalParametersKeepWhatTheyAreGiven) {
+    bench::Bench b;
+    if (!Open(b)) return;
+    const fmod::Bus surface = fmod::FindBus(kSurface);
+    CHECK_EQ(surface.Volume(), 1.0f);
+    CHECK(surface.SetVolume(0.4f));
+    CHECK_EQ(surface.Volume(), 0.4f);
+    CHECK(fmod::SetGlobal("wind", 0.7f));
+    CHECK_EQ(fmod::Global("wind"), 0.7f);
+    CHECK(!fmod::SetGlobal("no such parameter", 1));
+    CHECK(fmod::FindBus("bus:/"));
+}
+
+TEST(Bench_RendersOnlyBelowDotWork) {
+    if (!bench::Bench::Available()) return;
+    bench::Bench b;
+    std::string error;
+    CHECK(!b.Open(&error, L"C:\\out.wav"));
+    CHECK(error.find(".work") != error.npos);
+}
