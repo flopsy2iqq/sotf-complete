@@ -209,11 +209,16 @@ bool PieceOutline::Set(Obj* piece) {
                 else if (std::find(nearest.begin(), nearest.end(), r) == nearest.end()) farther.push_back(r);
             }
     }
-    for (Obj* renderer : unity::GetComponentsInChildren(root, MeshRenderer))
+    for (Obj* renderer : unity::GetComponentsInChildren(root, MeshRenderer)) {
+        LOGD("building: %s: enabled %d, shadows %d, static %d, for afar %d", unity::Name(renderer).c_str(),
+             RendererEnabled(renderer), GetShadows(renderer), InStaticBatch(renderer),
+             std::find(farther.begin(), farther.end(), renderer) != farther.end());
         // The mesh of a static batch is that of the whole neighbourhood.
         if (RendererEnabled(renderer) && GetShadows(renderer) != kOnlyShadow && !InStaticBatch(renderer) &&
             std::find(farther.begin(), farther.end(), renderer) == farther.end())
             Copy(renderer);
+    }
+    if (!used_) id_ = 0;  // a wall just built has no picture yet: ask again
     return used_ > 0;
 }
 

@@ -84,6 +84,22 @@ TEST(DismantleOutline_OnePieceAfterAMomentOfAiming) {
     CHECK_EQ(w.Lines(), 0u);
 }
 
+TEST(DismantleOutline_AWallThatHasJustBeenBuilt) {
+    World w;
+    // The game shows such a wall in another way for a moment.
+    sc::Obj* picture = w.game.Component(w.logs[2], "UnityEngine.MeshRenderer");
+    w.game.Set(picture, "enabled", false);
+    w.AimAt(w.logs[2]);
+    w.game.Ticks(120);
+    CHECK_EQ(w.Lines(), 0u);
+    w.game.Set(picture, "enabled", true);
+    w.game.Ticks(60);
+    CHECK_EQ(w.Lines(), 1u);  // without looking away first
+    w.AimAt(nullptr);
+    w.game.Ticks(30);
+    CHECK_EQ(w.Lines(), 0u);
+}
+
 TEST(DismantleOutline_NothingWhileWalkingPast) {
     World w;
     w.AimAt(w.logs[1]);

@@ -48,6 +48,7 @@ SC_METHOD(DismantleHeld, Input, "static System.Boolean DismantleHeld()", bool())
 constexpr float kHoldTime = 0.4f;      // InputAction DismantleElement: Hold, 0.4 s
 constexpr float kSteady = 0.25f;       // s on the same piece before the line comes
 constexpr float kLingers = 3.0f;       // s it stays while nothing happens
+constexpr float kAgain = 0.4f;         // s until a piece without a picture is looked at again
 constexpr float kWalking = 1.2f;       // m/s, faster is not aiming
 constexpr float kFadeIn = 0.15f, kFadeOut = 0.25f, kGone = 0.12f;  // s
 constexpr float kAimWidth = 1.5f, kHoldWidth = 2.5f;               // pixels
@@ -92,13 +93,17 @@ public:
             on_ = 0;
         } else {
             const int32_t id = unity::InstanceId(piece);
-            if (id != id_) {
+            again_ -= dt;
+            if (id != id_ || (!ready_ && again_ <= 0)) {
                 id_ = id;
                 on_ = 0;
                 held_ = 0;
+                again_ = kAgain;
                 // The pictures of a wall's logs are found by their order, which
                 // changes once the piece is on its way to the hand.
                 ready_ = !(stage == Stage::kHold && build::SharesItsMesh(piece)) && outline_.Set(piece);
+                LOGD("dismantle_outline: %s, stage %d, %s", unity::Name(piece).c_str(), static_cast<int>(stage),
+                     ready_ ? "outlined" : "no picture of it found");
                 shown_ = 0;
             }
             on_ += dt;
@@ -133,7 +138,7 @@ public:
         outline_.Destroy();
         build::ForgetState();
         id_ = 0;
-        on_ = held_ = shown_ = filled_ = blocked_ = 0;
+        again_ = on_ = held_ = shown_ = filled_ = blocked_ = 0;
         ready_ = gone_ = false;
     }
 
@@ -182,7 +187,7 @@ private:
     Vec3 lastCamera_{};
     float speed_ = 0;
     int32_t id_ = 0;
-    float on_ = 0, held_ = 0, shown_ = 0, filled_ = 0, blocked_ = 0;
+    float again_ = 0, on_ = 0, held_ = 0, shown_ = 0, filled_ = 0, blocked_ = 0;
     bool ready_ = false, gone_ = false, said_ = false;
 };
 SC_FEATURE(DismantleOutline);
