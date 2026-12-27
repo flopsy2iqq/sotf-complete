@@ -169,6 +169,7 @@ Copy them next to the ini, and name one there.
 | `building.txt` | a loaded world | The four building features, each off and on. |
 | `prompt.txt` | a loaded world | The prompt with the key E, before and after the free camera. |
 | `all.txt` | the main menu | All of them, with a new creative game in between. |
+| `loading.txt` | the main menu | How long a world loads, with and without the two loading features. `tools/cold_files.py` first. |
 
 What a script can judge it says with `expect`; `FAILED` in the log is a test that did not pass. The rest is in the
 pictures.
