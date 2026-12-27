@@ -251,6 +251,36 @@ TEST(Cinema_NotWhileThePlayerIsBusy) {
     CHECK_EQ(p.game.Calls("Sons.Input.InputSystem::SetState"), 0);
 }
 
+// An enemy may knock the player out meanwhile. The game shows that through the
+// player's eyes, and what it sets for its scene is not the camera's to undo.
+TEST(Cinema_ComesBackWhenThePlayerIsKnockedOut) {
+    Photo p;
+    Obj* stats = p.game.New("PlayerStats");
+    p.game.SetStatic(kPlayer, "Stats", stats);
+    p.Press(kF9);
+    p.game.Ticks(3);
+    REQUIRE(p.Out());
+    const int cleared = p.game.Calls("FirstPersonCharacter::SetIsInMidAction");
+    const int unlocked = p.game.Calls("FirstPersonCharacter::UnLockView");
+    p.game.On("PlayerStats::IsDying", [](Call& c) { c.Return(true); });
+    p.game.Ticks(1);
+    CHECK(!p.Out());
+    CHECK_EQ(p.game.Calls("FirstPersonCharacter::SetIsInMidAction"), cleared);
+    CHECK_EQ(p.game.Calls("FirstPersonCharacter::UnLockView"), unlocked);
+    p.Press(kF9);  // and not out again as long as it lasts
+    CHECK(!p.Out());
+}
+
+TEST(Cinema_ComesBackWhenTheGameShowsSomethingElse) {
+    Photo p;
+    p.Press(kF9);
+    p.game.Ticks(3);
+    REQUIRE(p.Out());
+    p.game.SetStatic<int32_t>(kPlayer, "CurrentView", 7);
+    p.game.Ticks(1);
+    CHECK(!p.Out());
+}
+
 TEST(Cinema_TheWorldMayEndWhileItIsOut) {
     Photo p;
     p.Press(kF9);

@@ -14,6 +14,10 @@ SC_METHOD(CurrentView, LocalPlayer,
           "static TheForest.Items.Inventory.PlayerInventory.PlayerViews get_CurrentView()", int32_t());
 SC_ENUM(kViewWorld, "TheForest.Items.Inventory.PlayerInventory.PlayerViews.World", 2);
 SC_METHOD(InMidAction, LocalPlayer, "static System.Boolean get_IsInMidAction()", bool());
+SC_METHOD(Stats, LocalPlayer, "static PlayerStats get_Stats()", Obj*());
+SC_CLASS(PlayerStats, "", "PlayerStats");
+SC_METHOD(IsDying, PlayerStats, "System.Boolean IsDying()", bool(Obj*));  // knocked out
+SC_METHOD(IsDead, PlayerStats, "System.Boolean IsDead()", bool(Obj*));
 SC_METHOD(PlayerObject, LocalPlayer, "static UnityEngine.GameObject get_GameObject()", Obj*());
 SC_METHOD(MainCam, LocalPlayer, "static UnityEngine.Camera get_MainCam()", Obj*());
 SC_METHOD(MainCamTr, LocalPlayer, "static UnityEngine.Transform get_MainCamTr()", Obj*());
@@ -82,7 +86,7 @@ bool CameraHold::Take(bool alone, std::string* why) {
     Obj* camera = unity::OrNull(MainCam());
     Obj* player = unity::OrNull(FpCharacter());
     if (!transform || !camera || !player) return *why = "there is no player", false;
-    if (CurrentView() != kViewWorld || InMidAction()) return *why = "the player is busy", false;
+    if (NeededByTheGame() || InMidAction()) return *why = "the player is busy", false;
 
     camera_.Set(camera);
     transform_.Set(transform);
@@ -112,6 +116,12 @@ bool CameraHold::Take(bool alone, std::string* why) {
     return true;
 }
 
+bool CameraHold::NeededByTheGame() {
+    if (CurrentView() != kViewWorld) return true;
+    Obj* stats = unity::OrNull(Stats());
+    return stats && (IsDying(stats) || IsDead(stats));
+}
+
 bool CameraHold::Held() const {
     return taken_ && unity::Alive(transform_.Get()) && unity::Alive(camera_.Get()) && unity::Alive(player_.Get());
 }
@@ -132,7 +142,7 @@ void CameraHold::Place(const Pose& pose, bool cut) {
     placed_ = true;
 }
 
-void CameraHold::Release() {
+void CameraHold::Release(bool forAScene) {
     if (g_holder == this) g_holder = nullptr;
     if (!taken_) return;
     taken_ = false;
@@ -152,7 +162,7 @@ void CameraHold::Release() {
     }
     if (Obj* fov = unity::OrNull(fov_.Get()); fov && fovOn_) unity::SetEnabled(fov, true);
     if (Obj* rotator = unity::OrNull(rotator_.Get()); rotator && rotatorOn_) unity::SetEnabled(rotator, true);
-    if (Obj* player = unity::OrNull(player_.Get())) {
+    if (Obj* player = unity::OrNull(player_.Get()); player && !forAScene) {
         UnLockView(player);
         if (busy_) SetIsInMidAction(player, false);
     }

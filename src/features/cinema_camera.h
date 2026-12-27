@@ -36,8 +36,12 @@ public:
     // The camera is out, and both it and the player are still there.
     bool Held() const;
     void Place(const Pose& pose, bool cut);
+    // The game shows a scene through the player's eyes: knocked out, dead,
+    // asleep. Or the player opened something that is not the world.
+    static bool NeededByTheGame();
     // Back into the head. Works from any state, also when the world is gone.
-    void Release();
+    // forAScene: how the player stands is the scene's business from now on.
+    void Release(bool forAScene = false);
     ~CameraHold() = default;
 
 private:

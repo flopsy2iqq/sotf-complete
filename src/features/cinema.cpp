@@ -160,13 +160,13 @@ private:
         LOGI("cinema: the camera is out");
     }
 
-    void Leave(const char* why) {
+    void Leave(const char* why, bool forAScene = false) {
         out_ = flying_ = false;
         const auto part = [](auto&& fn) {  // each by itself: one that fails must not keep the others
             const GuardResult r = Guarded(fn);
             if (!r) LOGW("cinema: %s", r.what.c_str());
         };
-        part([&] { hold_.Release(); });
+        part([&] { hold_.Release(forAScene); });
         part([&] { player_.Restore(); });
         part([&] { hud_.Restore(); });
         part([&] {
@@ -178,6 +178,7 @@ private:
     }
 
     void Fly(const Frame& frame) {
+        if (CameraHold::NeededByTheGame()) return Leave("the game shows something of its own", true);
         // On the release of the key: pressed, it would open the pause menu.
         if (KeyUp(kEscape) || Pressed(KeyOf(cameraKey, &cameraKeyNow_, &cameraKeyText_))) return Leave("as asked");
         if (Pressed(KeyOf(compareKey, &compareKeyNow_, &compareKeyText_))) {
