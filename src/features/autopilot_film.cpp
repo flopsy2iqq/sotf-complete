@@ -1,13 +1,18 @@
 // A canvas for films: the camera draws into a texture of any size instead of the
 // screen, and "record" hands every picture on as it is, without packing it.
 //
-//   canvas W H, canvas off
+//   canvas W H, canvas window W H, canvas off
 //
 // The pictures go to the pipe \\\\.\\pipe\\sotf-complete-film, where
 // tools/film_server.py passes them to ffmpeg. A line comes first:
 // NAME WIDTH HEIGHT RATE, then RGBA, from the bottom row to the top one.
+//
+// "canvas window" leaves the camera alone and copies what the window shows, with
+// the interface: as fast, where a PNG in 4K takes most of a second and the game
+// no longer notices that a key is held.
 #include <windows.h>
 
+#include <cstring>
 #include <future>
 #include <vector>
 
@@ -42,10 +47,14 @@ SC_METHOD(ReadPixels, Texture2D,
           void(Obj*, Rect, int32_t, int32_t, bool));
 SC_METHOD(Pixels, Texture2D, "System.IntPtr GetWritableImageData(System.Int32)", const uint8_t*(Obj*, int32_t));
 SC_ENUM(kRgba32, "UnityEngine.TextureFormat.RGBA32", 4);
+SC_CLASS(ScreenCapture, "UnityEngine", "ScreenCapture");
+SC_METHOD(CopyWindow, ScreenCapture,
+          "static System.Void CaptureScreenshotIntoRenderTexture(UnityEngine.RenderTexture)", void(Obj*));
 
 struct Film {
     ManagedRef camera, canvas, copy;
     int32_t width = 0, height = 0;
+    bool window = false;  // what the window shows, not what the camera draws
     HANDLE pipe = INVALID_HANDLE_VALUE;
     std::vector<uint8_t> picture;  // on its way
     std::future<bool> sent;
@@ -71,11 +80,14 @@ bool Canvas(const Args& a, const Frame& f, const Step&) {
         ForgetFilm();
         return true;
     }
-    if (a.size() < 2) Fail("a width and a height");
+    const bool window = Same(a[0], "window");
+    const size_t at = window ? 1 : 0;
+    if (a.size() < at + 2) Fail("a width and a height");
     ForgetFilm();
     Film& film = F();
-    film.width = static_cast<int32_t>(Number(a[0]));
-    film.height = static_cast<int32_t>(Number(a[1]));
+    film.width = static_cast<int32_t>(Number(a[at]));
+    film.height = static_cast<int32_t>(Number(a[at + 1]));
+    film.window = window;
     if (film.width < 640 || film.height < 360 || film.width > 7680 || film.height > 4320) Fail("640 x 360 to 7680 x 4320");
     Obj* canvas = Il2CppApi::Get().NewObject(RenderTexture.Get());
     CanvasCtor(canvas, film.width, film.height, 0, kArgb32, kSrgb);
@@ -86,6 +98,7 @@ bool Canvas(const Args& a, const Frame& f, const Step&) {
     TextureCtor(copy, film.width, film.height, kRgba32, false, false);
     unity::Keep(copy);
     film.copy.Set(copy);
+    if (window) return true;
     film.camera.Set(f.camera);
     SetTarget(f.camera, canvas);
     return true;
@@ -96,7 +109,7 @@ bool Canvas(const Args& a, const Frame& f, const Step&) {
 bool FilmReady(std::string* error) { return sc_bindings.Resolve(error); }
 
 std::vector<MoreCommand> FilmCommands() {
-    return {{"canvas", 1, 2, 10, true, &Canvas, "canvas W H, canvas off"}};
+    return {{"canvas", 1, 3, 10, true, &Canvas, "canvas W H, canvas window W H, canvas off"}};
 }
 
 bool HasCanvas() { return static_cast<bool>(F().canvas.Get()); }
@@ -116,6 +129,7 @@ void FilmPicture() {
     Obj* canvas = film.canvas.Get();
     Obj* copy = film.copy.Get();
     if (!canvas || !copy || film.pipe == INVALID_HANDLE_VALUE) return;
+    if (film.window) CopyWindow(canvas);
     Obj* before = Active();
     SetActive(canvas);
     ReadPixels(copy, Rect{0, 0, static_cast<float>(film.width), static_cast<float>(film.height)}, 0, 0, false);
@@ -123,7 +137,12 @@ void FilmPicture() {
     const uint8_t* pixels = Pixels(copy, 0);
     if (!pixels) Fail("the picture cannot be read");
     if (film.sent.valid() && !film.sent.get()) Fail("the pipe was closed");
-    film.picture.assign(pixels, pixels + static_cast<size_t>(film.width) * static_cast<size_t>(film.height) * 4);
+    const size_t row = static_cast<size_t>(film.width) * 4, rows = static_cast<size_t>(film.height);
+    film.picture.resize(row * rows);
+    if (!film.window)
+        memcpy(film.picture.data(), pixels, row * rows);
+    else  // this one comes with the top row first
+        for (size_t y = 0; y < rows; ++y) memcpy(film.picture.data() + y * row, pixels + (rows - 1 - y) * row, row);
     film.sent = std::async(std::launch::async, [&film] { return Send(film.pipe, film.picture.data(), film.picture.size()); });
 }
 
