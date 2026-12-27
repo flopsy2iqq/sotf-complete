@@ -45,8 +45,6 @@ State& S() {
     return *s;
 }
 
-const char* TierText(Tier t) { return ByTier(t, "low", "medium", "high", "ultra"); }
-
 // Again in every world: the picture may have another size by then.
 void LookAtMachine(uint32_t world) {
     State& s = S();
@@ -62,7 +60,7 @@ void LookAtMachine(uint32_t world) {
     s.governor = Governor(suits, hardware::Limit(s.machine));
     const hardware::Computer& m = s.machine;
     LOGI("quality: %s with %d MB, %s with %d threads, %d MB of memory, a picture of %d x %d: %s suits", m.card.c_str(),
-         m.cardMemory, m.processor.c_str(), m.threads, m.memory, m.width, m.height, TierText(suits));
+         m.cardMemory, m.processor.c_str(), m.threads, m.memory, m.width, m.height, TierName(suits));
 }
 
 void Start() {
@@ -78,7 +76,7 @@ void Start() {
     s.started = true;
     const int chosen = settings::Get().quality;
     s.reported = chosen == 0 ? s.governor.Current() : static_cast<Tier>(chosen - 1);
-    LOGI("quality: %s, %s", TierText(s.reported), chosen == 0 ? "as it suits the computer" : "as the player wants it");
+    LOGI("quality: %s, %s", TierName(s.reported), chosen == 0 ? "as it suits the computer" : "as the player wants it");
 }
 
 void Measure() {
@@ -151,7 +149,7 @@ Tier Update(const Frame& frame) {
     const int chosen = settings::Get().quality;
     const Tier tier = chosen == 0 ? s.governor.Current() : static_cast<Tier>(chosen - 1);
     if (tier != s.reported) {
-        LOGI("quality: %s (graphics card %.1f ms, processor %.1f ms per frame)", TierText(tier), s.gpuMs, s.cpuMs);
+        LOGI("quality: %s (graphics card %.1f ms, processor %.1f ms per frame)", TierName(tier), s.gpuMs, s.cpuMs);
         s.reported = tier;
     }
     return tier;

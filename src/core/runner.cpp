@@ -221,8 +221,7 @@ void WriteStats(const Frame& frame) {
                       costs[i].first, s.worst * 1000);
         top += text;
     }
-    constexpr const char* kTiers[] = {"low", "medium", "high"};
-    LOGI("cost: %.3f ms per frame and %.3f for the core, quality %s; %s", TotalMs(), R().coreMs, kTiers[static_cast<int>(frame.tier)],
+    LOGI("cost: %.3f ms per frame and %.3f for the core, quality %s; %s", TotalMs(), R().coreMs, TierName(frame.tier),
          top.empty() ? "nothing ran" : top.c_str());
     // The proof that nothing of the mod can be felt: whose ticks were long enough to be a hitch.
     LOGI("ticks above %.0f ms: %s; behind the black screen: %s", kSlowTickMs,
