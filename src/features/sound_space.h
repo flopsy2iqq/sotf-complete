@@ -49,7 +49,7 @@ inline bool RoofFromName(std::string name, Roof* roof) {
         return false;
     };
     if (has({"tarp", "tent", "cloth", "canvas", "fabric"})) *roof = Roof::kCloth;
-    else if (has({"log", "plank", "wood", "stick", "beam", "cabin", "roof", "leaf"})) *roof = Roof::kWood;
+    else if (has({"log", "plank", "wood", "stick", "beam", "cabin", "shelter", "house", "roof", "leaf"})) *roof = Roof::kWood;
     else if (has({"tree", "trunk", "branch", "bush", "maple", "spruce", "birch"})) *roof = Roof::kNone;
     else if (has({"rock", "stone", "cliff", "cave", "terrain", "boulder", "concrete"})) *roof = Roof::kStone;
     else if (has({"metal", "steel", "container", "helicopter", "van", "truck", "boat", "yacht", "bunker", "hatch"}))
