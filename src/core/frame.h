@@ -21,6 +21,7 @@ template <class T>
 constexpr T ByTier(Tier tier, T low, T medium, T high, T ultra) {
     return tier == Tier::kLow ? low : tier == Tier::kMedium ? medium : tier == Tier::kHigh ? high : ultra;
 }
+constexpr const char* TierText(Tier tier) { return ByTier(tier, "low", "medium", "high", "ultra"); }
 // The room under the player, from least to most enclosed.
 enum class Room {
     kNone,      // in the open

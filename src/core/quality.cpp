@@ -45,8 +45,6 @@ State& S() {
     return *s;
 }
 
-const char* TierText(Tier t) { return ByTier(t, "low", "medium", "high", "ultra"); }
-
 // Again in every world: the picture may have another size by then.
 void LookAtMachine(uint32_t world) {
     State& s = S();

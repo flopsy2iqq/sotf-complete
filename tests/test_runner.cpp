@@ -392,6 +392,23 @@ TEST(Runner_NobodyIsSlowedDownWhoTakesNoTime) {
     CHECK_EQ(g_probe.ticks, g_keyProbe.ticks);
 }
 
+// Once a minute the log says what the mod costs, and with which preset. The
+// fourth preset once was not in the list of names there: the mod crashed.
+TEST(Runner_TheReportOfTheMinuteKnowsEveryPreset) {
+    for (const auto& [tier, name] : {std::pair{Tier::kLow, "low"}, {Tier::kMedium, "medium"}, {Tier::kHigh, "high"}, {Tier::kUltra, "ultra"}}) {
+        TempDir dir{L"report"};
+        LogOpen(dir.Str() + L"\\log.txt", LogLevel::Info);
+        Setup s("test_probe");
+        s.game.frame.tier = tier;
+        s.game.EnterWorld();
+        Play(s, 62);
+        LogClose();
+        std::ifstream file(dir.Path() / L"log.txt", std::ios::binary);
+        const std::string log{std::istreambuf_iterator<char>(file), {}};
+        CHECK(log.find(std::string("quality ") + name + ";") != std::string::npos);
+    }
+}
+
 TEST(Runner_ADevelopersToolIsNoCostOfTheMod) {
     Setup s("test_tool");
     settings::SetMode(g_probe, Mode::kOn);
