@@ -31,7 +31,7 @@ struct LightWorld {
     FakeGame game;
     sc::Feature& feature;
     Obj* base = nullptr;   // the game's base volume
-    Obj* grade = nullptr;  // the volume of the colour grade
+    Obj* grade = nullptr;  // the volume of the menu's colour grade; none is the normal case
     Obj* sun = nullptr;    // its Light
     std::map<int32_t, float> globals;  // of the shaders, by property id
     std::vector<Obj*> gamesOwn;
@@ -74,20 +74,22 @@ struct LightWorld {
         return curve;
     }
 
-    // The base look and the colour grade "Default"; each test adds what it needs.
+    // The base look, and with components also a colour grade of the menu. All other
+    // volumes of the game are children of the base volume, as in its scene.
     void Look(std::vector<Obj*> baseComponents, std::vector<Obj*> gradeComponents = {}) {
         const std::string manager = "Sons.PostProcessing.PostProcessingManager";
         Obj* m = game.Component(game.NewGameObject("PostProcessing", {manager}), manager);
         game.StaticField<Obj*>(manager, "_instance") = m;
         base = NewVolume("PostProcessingEffects", -10, std::move(baseComponents));
         game.Field<Obj*>(m, "_volumeTarget") = base;
-        grade = NewVolume("Default", 0, std::move(gradeComponents));
-        game.StaticField<Obj*>(manager, "_activeColorGradeObject") = sc::unity::GameObjectOf(grade);
-        Grade("Default");
+        // In the scene, never switched on, and not the look of the menu's "Default".
+        game.Set(sc::unity::GameObjectOf(NewVolume("Default", 0, {})), "activeInHierarchy", false);
+        if (!gradeComponents.empty()) Grade(std::move(gradeComponents));
     }
-    void Grade(const char* name) {
-        game.On("Sons.PostProcessing.PostProcessingManager::GetColorGradeValue",
-                [this, name](Call& c) { c.Return(game.String(name)); });
+    void Grade(std::vector<Obj*> components) {
+        grade = NewVolume("Grade", 0, std::move(components));
+        game.StaticField<Obj*>("Sons.PostProcessing.PostProcessingManager", "_activeColorGradeObject") =
+            sc::unity::GameObjectOf(grade);
     }
 
     Obj* NewVolume(const char* name, float priority, std::vector<Obj*> components, float weight = 1) {
@@ -97,6 +99,8 @@ struct LightWorld {
         Obj* profile = game.New(kRp + "VolumeProfile");
         game.Field<Obj*>(profile, "components") = game.List(components);
         game.Field<Obj*>(v, "sharedProfile") = profile;
+        game.Set(v, "enabled", true);
+        if (base) sc::unity::SetParent(sc::unity::TransformOf(v), sc::unity::TransformOf(base));
         gamesOwn.push_back(v);
         return v;
     }

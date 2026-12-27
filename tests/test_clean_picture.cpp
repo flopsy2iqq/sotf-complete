@@ -25,7 +25,7 @@ TEST(CleanPicture_KeepsAShareOfEach) {
     PictureWorld w;
     w.game.Ticks(10, 0.1f);
     CHECK(About(w.Value("FilmGrain", "intensity"), 0.21f, 0.001f));
-    CHECK(About(w.Value("Vignette", "intensity"), 0.248f, 0.001f));
+    CHECK(About(w.Value("Vignette", "intensity"), 0.289f, 0.001f));
     CHECK_EQ(w.Value("ChromaticAberration", "intensity"), 0.0f);
     CHECK(w.Overrides("ChromaticAberration", "intensity"));
     CHECK_EQ(w.Weight("sotf-complete clean picture"), 1.0f);
@@ -51,7 +51,7 @@ TEST(CleanPicture_TakesTheStrengthOfAGradeThatHasOne) {
     };
     w.Look({vignette(0.4f)}, {vignette(0.1f)});
     w.game.Ticks(10, 0.1f);
-    CHECK(About(w.Value("Vignette", "intensity"), 0.06f, 0.001f));
+    CHECK(About(w.Value("Vignette", "intensity"), 0.07f, 0.001f));
 }
 
 TEST(CleanPicture_WithoutTheGamesVolumeNothingIsOverridden) {

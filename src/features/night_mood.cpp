@@ -37,6 +37,7 @@ public:
         // Into a cave quickly, because cave_eyes takes over there; into the
         // night as slowly as it comes.
         amount_ = MoveTowards(amount_, night ? 1.0f : 0.0f, frame.dt / (frame.inOutsideWorld ? 20.0f : 2.0f));
+        if (leap_.Happened(frame)) amount_ = night ? 1.0f : 0.0f;
         if (amount_ <= 0) {
             if (floor_) Reset();
             return;
@@ -69,6 +70,7 @@ private:
 
     light::ExposureFloor floor_;
     light::EyeLight light_;
+    light::Leap leap_;
     float amount_ = 0;
     double retry_ = 0;
     bool told_ = false;

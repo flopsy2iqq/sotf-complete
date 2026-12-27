@@ -9,9 +9,12 @@
 // nothing, because the shader does the same work with other numbers.
 //
 // The map leaves out the first 60 m, so a thin haze is added there through the
-// ordinary fog of the volumes, denser than the game's by day and never thinner.
+// ordinary fog of the volumes. That is the fog in which the sun draws its shafts
+// between the trees, and the game thins it out at sunrise, when they would be at
+// their best. The haze is added to the game's fog and never replaces it: without
+// mist nothing of the feature is left in the picture.
 #include "feature.h"
-#include "hdrp.h"
+#include "light_look.h"
 
 namespace sc {
 namespace {
@@ -19,6 +22,11 @@ namespace {
 SC_BINDINGS("ground_fog");
 SC_CLASS(Fog, "UnityEngine.Rendering.HighDefinition", "Fog");
 SC_FIELD(MeanFreePath, Fog, "UnityEngine.Rendering.MinFloatParameter meanFreePath", Obj*);
+SC_FIELD(DepthExtent, Fog, "UnityEngine.Rendering.MinFloatParameter depthExtent", Obj*);
+
+// Above the volumes of the hour (-10 to -7), below the menu's colour grades: one
+// of them has fog of its own.
+constexpr float kPriority = -5;
 
 // How much fog the hour gives, 0..1: from before dawn until the sun has warmed
 // the ground, and a little on the evening's cool ground.
@@ -48,7 +56,7 @@ public:
                             "Утром, вечером и после дождя в низинах лежит туман. Ветер и солнце его разгоняют."},
                    .interval = 0.1f,
                    .bindings = &sc_bindings,
-                   .needs = {hdrp::Ready},
+                   .needs = {light::LookReady},
                    .yields = {compat::kRealFog, compat::kRealWeather}}) {}
 
     Option<float> amount{this, "amount", 1, 0, 2, {"Amount of fog", "Сколько тумана"}, 0.1f};
@@ -65,7 +73,7 @@ public:
         const float wanted = Mist(frame);
         // Fog comes and goes over a minute or two, but it is there when the
         // player arrives in the world.
-        mist_ = started_ ? MoveTowards(mist_, wanted, frame.dt / 90) : wanted;
+        mist_ = started_ && !leap_.Happened(frame) ? MoveTowards(mist_, wanted, frame.dt / 90) : wanted;
         started_ = true;
         const float m = mist_ * amount;
 
@@ -81,15 +89,7 @@ public:
                 LOGW("ground_fog: this version of the game has no valley fog; only the haze is left");
         }
 
-        // Towards a view of about 1300 m, which is denser than any of the
-        // game's by day (2000 to 5000 m) and hardly thinner than by night (500).
-        const float thin = frame.inOutsideWorld && !frame.inCave ? 0.5f * mist_ * haze : 0;
-        if (thin > 0.005f && !volume_ && frame.now >= retry_) {
-            retry_ = frame.now + 5;
-            if (volume_.Create("sotf-complete haze", -5, frame.camera))
-                hdrp::Override(MeanFreePath.Get(volume_.Add(Fog)), 450.0f);
-        }
-        volume_.SetWeight(thin);
+        Haze(frame.inOutsideWorld && !frame.inCave ? mist_ * haze : 0, frame);
     }
 
     void Reset() override {
@@ -97,6 +97,11 @@ public:
             if (base_[i].Held())
                 base_[i].Restore(unity::GetGlobalFloat(ids_[i]), [&](float v) { unity::SetGlobalFloat(ids_[i], v); });
         volume_.Destroy();
+        distance_.Reset();
+        extent_.Reset();
+        look_.Reset();
+        shown_ = 0;
+        lookAt_ = 0;
         started_ = false;
         retry_ = 0;
     }
@@ -105,12 +110,43 @@ private:
     enum { kDensity, kFalloff, kTop, kGlobals };
 
     static float Mist(const Frame& f) {
-        // While it rains the game has fog of its own around the player.
-        const float wet = f.rain == Rain::kNone ? 0.6f * Clamp01(f.wetness) : 0.25f;
+        // The ground has to be really wet, and while it rains the game has fog of
+        // its own around the player.
+        const float wet = f.rain == Rain::kNone ? 0.6f * SmoothStep(InverseLerp(0.3f, 0.9f, f.wetness)) : 0.25f;
         const float calm = 1 - 0.7f * Clamp01(f.wind);
         const float hour = OfHour(f.hour);
         // Wet ground steams longer than the morning, but hardly at noon.
-        return Clamp01((hour + wet * (0.35f + 0.65f * hour)) * OfSeason(f.season) * calm);
+        const float mist = Clamp01((hour + wet * (0.25f + 0.75f * hour)) * OfSeason(f.season) * calm);
+        return mist < 0.02f ? 0 : mist;  // a clear noon is the game's
+    }
+
+    // Fog adds up by its density, one divided by the mean free path.
+    void Haze(float strength, const Frame& frame) {
+        // In and out of a cave within a second and a half.
+        shown_ = MoveTowards(shown_, strength, frame.dt * std::max(strength, 1.0f) / 1.5f);
+        if (shown_ > 0.005f && !volume_ && frame.now >= retry_) {
+            retry_ = frame.now + 5;
+            if (volume_.Create("sotf-complete haze", kPriority, frame.camera)) {
+                Obj* fog = volume_.Add(Fog);
+                distance_.Set(MeanFreePath.Get(fog));
+                extent_.Set(DepthExtent.Get(fog));
+            }
+        }
+        if (!volume_) return;
+        volume_.SetWeight(shown_ > 0.005f ? 1.0f : 0.0f);
+        if (shown_ <= 0.005f) return;
+        if (frame.now >= lookAt_) {
+            lookAt_ = frame.now + 0.5;
+            look_.Update(frame.now);
+            game_ = std::max(look_.Below(kPriority, Fog, MeanFreePath, 2000.0f), 1.0f);
+            gameExtent_ = look_.Below(kPriority, Fog, DepthExtent, 36.0f);
+        }
+        const bool fast = frame.tier == Tier::kHigh;
+        hdrp::Override(distance_.Get(), 1 / (1 / game_ + shown_ / (fast ? 700.0f : 1000.0f)));
+        // Light shafts exist only this far from the camera. The number of cells
+        // stays the same, they get longer.
+        if (fast) hdrp::Override(extent_.Get(), std::max(gameExtent_, Lerp(gameExtent_, 72.0f, shown_)));
+        else hdrp::ClearOverride(extent_.Get());
     }
 
     void Global(int which, float factor) {
@@ -121,8 +157,12 @@ private:
     int32_t ids_[kGlobals]{};
     Borrowed<float> base_[kGlobals];
     hdrp::OwnVolume volume_;
-    float mist_ = 0;
-    double retry_ = 0;
+    light::GameLook look_;
+    light::Leap leap_;
+    ManagedRef distance_, extent_;
+    float mist_ = 0, shown_ = 0;
+    float game_ = 2000, gameExtent_ = 36;  // the game's fog at this hour, in metres
+    double retry_ = 0, lookAt_ = 0;
     bool started_ = false, told_ = false;
 };
 SC_FEATURE(GroundFog);

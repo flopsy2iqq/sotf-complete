@@ -57,6 +57,12 @@ public:
             set_ = strength;
             hdrp::Override(compensation_.Get(), -0.35f * strength);
         }
+        if (volume_ && weight > 0 && frame.now >= lookAt_) {
+            // Paler than the grade the player chose, and never more colourful.
+            lookAt_ = frame.now + 1;
+            look_.Update(frame.now);
+            hdrp::Override(saturation_.Get(), std::max(look_.Below(0.7f, Colors, Saturation, 0.0f) - 8, -100.0f));
+        }
         volume_.SetWeight(weight);
     }
 
@@ -64,6 +70,9 @@ public:
         PutSunBack();
         volume_.Destroy();
         compensation_.Reset();
+        saturation_.Reset();
+        look_.Reset();
+        lookAt_ = 0;
         storm_ = seen_ = 0;
         set_ = -1;
         retry_ = 0;
@@ -76,7 +85,8 @@ private:
         if (!volume_.Create("sotf-complete storm", 0.7f, frame.camera)) return;
         compensation_.Set(Compensation.Get(volume_.Add(Exposure)));
         hdrp::Override(Temperature.Get(volume_.Add(WhiteBalance)), -10.0f);
-        hdrp::Override(Saturation.Get(volume_.Add(Colors)), -16.0f);
+        saturation_.Set(Saturation.Get(volume_.Add(Colors)));
+        lookAt_ = 0;
         set_ = -1;
         if (!told_) {
             told_ = true;
@@ -110,11 +120,12 @@ private:
     }
 
     hdrp::OwnVolume volume_;
-    ManagedRef compensation_, sun_;
+    light::GameLook look_;
+    ManagedRef compensation_, saturation_, sun_;
     int32_t sunId_ = 0;
     Borrowed<float> dimmer_;
     float storm_ = 0, seen_ = 0, set_ = -1;
-    double retry_ = 0;
+    double retry_ = 0, lookAt_ = 0;
     bool told_ = false, toldNone_ = false;
 };
 SC_FEATURE(StormLight);

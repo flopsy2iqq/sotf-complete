@@ -35,7 +35,7 @@ public:
                    .needs = {light::LookReady}}) {}
 
     Option<float> grain{this, "grain", 0.5f, 0, 1, {"Film grain left", "Сколько оставить зерна"}, 0.05f};
-    Option<float> corners{this, "corners", 0.6f, 0, 1, {"Dark corners left", "Сколько оставить затемнения углов"}, 0.05f};
+    Option<float> corners{this, "corners", 0.7f, 0, 1, {"Dark corners left", "Сколько оставить затемнения углов"}, 0.05f};
     Option<float> fringes{this, "fringes", 0, 0, 1, {"Colour fringes left", "Сколько оставить цветной каймы"}, 0.05f};
 
     void Tick(const Frame& frame) override {
