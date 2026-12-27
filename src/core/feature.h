@@ -63,6 +63,9 @@ struct FeatureInfo {
     // Goes on while the others are suspended (runner::Suspend), and is never run
     // less often to save time: it moves the camera, where a skipped frame shows.
     bool always = false;
+    // Never run less often to save time either: it reads keys, and a key counts
+    // as pressed in one frame only.
+    bool everyFrame = false;
     bool hidden = false;        // for developers: not in the shipped ini, not on the settings page
     bool fixed = false;         // no switch and no key: runs whenever the whole mod is on
     bool evenWhenOff = false;   // runs also while the whole mod is off: the page that turns it on again

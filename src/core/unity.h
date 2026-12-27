@@ -136,20 +136,26 @@ private:
 
 // The scripts of a class that are there when a world (or the menu) begins: one
 // search for each of them, in a moment in which nobody sees it, and never two
-// in one frame. What the game makes later is not in it.
+// in one frame. Asking once is enough: who has to wait gets its search in the
+// next such frame. What the game makes later is not in it.
 //     ScriptSearch monitor_{Monitor};
 //     if (Obj* monitor = monitor_.First()) ...
 class ScriptSearch {
 public:
-    explicit ScriptSearch(const ClassRef& cls, bool inactiveToo = false) : cls_(cls), inactive_(inactiveToo) {}
+    explicit ScriptSearch(const ClassRef& cls, bool inactiveToo = false);
+    ~ScriptSearch();
+    ScriptSearch(const ScriptSearch&) = delete;
+    ScriptSearch& operator=(const ScriptSearch&) = delete;
     // Empty while no search was possible. The objects may have died since.
     const ObjArray& List();
     Obj* First();  // the first one alive
 
 private:
+    friend void SearchMoment(uint32_t, bool);
     const ClassRef& cls_;
     bool inactive_;
-    uint32_t world_ = 0;  // the one the list is of
+    uint32_t world_ = 0;   // the one the list is of
+    uint32_t wanted_ = 0;  // the one in which somebody asked in vain
     ObjArray list_;
 };
 

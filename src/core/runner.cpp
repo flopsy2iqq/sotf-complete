@@ -1,11 +1,10 @@
 #include "runner.h"
 
-#include <windows.h>
-
 #include <algorithm>
 #include <map>
 #include <utility>
 
+#include "clock.h"
 #include "guard.h"
 #include "settings.h"
 
@@ -49,6 +48,7 @@ struct Runner {
     double coreSpent = 0, coreNow = 0;
     float coreMs = 0;
     Slow coreSlow, coreHidden;
+    uint32_t world = 0;
     bool decide = true;
     bool suspended = false;
     Role role = Role::kSingle;
@@ -58,17 +58,7 @@ Runner& R() {
     return *r;
 }
 
-double Clock() {
-    if (R().clock) return R().clock();
-    static const double perTick = [] {
-        LARGE_INTEGER f;
-        QueryPerformanceFrequency(&f);
-        return 1.0 / static_cast<double>(f.QuadPart);
-    }();
-    LARGE_INTEGER t;
-    QueryPerformanceCounter(&t);
-    return static_cast<double>(t.QuadPart) * perTick;
-}
+double Clock() { return R().clock ? R().clock() : RealSeconds(); }
 
 void SetState(const Feature& f, Slot& s, State state, const std::string& reason = {}) {
     if (s.state == state && s.reason == reason) return;
@@ -147,30 +137,51 @@ bool Allowed(Feature& f, Slot& s, const Frame& frame) {
     return Resolve(f, s);
 }
 
+// Moves the camera or reads keys: a skipped frame would show.
+bool NeverSlower(const Feature& f) { return f.Info().always || f.Info().everyFrame; }
+
 // Runs a feature so rarely that it comes to targetMs per frame.
 void SlowDown(const Feature& f, Slot& s, float targetMs, double frameSeconds) {
-    if (f.Info().always) return;
+    if (NeverSlower(f)) return;
     const float wanted = std::min(static_cast<float>(frameSeconds * s.tickMs / targetMs), 1.0f);
     if (wanted <= std::max(s.slowdown, f.Info().interval)) return;
     s.slowdown = wanted;
     LOGW("%s: takes %.2f ms per frame, now runs every %.0f ms", f.Id(), s.averageMs, wanted * 1000);
 }
 
+// Back to full speed when its ticks have become cheap enough for that: at once,
+// or in steps when it would come close to the limit.
+void SpeedUp(const Feature& f, Slot& s, double frameSeconds) {
+    if (s.slowdown <= 0) return;
+    const float full = s.tickMs * static_cast<float>(frameSeconds / std::max<double>(f.Info().interval, frameSeconds));
+    if (full >= kThrottleMs || TotalMs() - s.averageMs + full > kBudgetMs) return;
+    s.slowdown = full > 0.8f * kThrottleMs && s.slowdown > 0.02f ? s.slowdown / 2 : 0;
+    if (s.slowdown <= 0) LOG_LIMITED(Info, 50, "%s: takes %.2f ms per tick, runs at full speed again", f.Id(), s.tickMs);
+}
+
+void ForgetWindow(double now) {
+    Runner& r = R();
+    for (auto& [f, s] : r.slots) {
+        s.spent = 0;
+        s.ticks = 0;
+    }
+    r.coreSpent = 0;
+    r.frames = 0;
+    r.windowStart = now;
+}
+
 void EndWindow(double now) {
     Runner& r = R();
     const double frameSeconds = (now - r.windowStart) / r.frames;
-    const Feature* dearest = nullptr;
     for (auto& [f, s] : r.slots) {
         s.averageMs = static_cast<float>(s.spent * 1000 / r.frames);
         s.tickMs = s.ticks ? static_cast<float>(s.spent * 1000 / s.ticks) : 0;
-        s.spent = 0;
-        s.ticks = 0;
-        if (s.averageMs > kThrottleMs) {
-            SlowDown(*f, s, kThrottleMs / 2, frameSeconds);
-        } else if (s.slowdown > 0 && s.averageMs < kThrottleMs / 4) {
-            s.slowdown = s.slowdown > 0.01f ? s.slowdown / 2 : 0;  // it has become cheaper
-        }
-        if (!dearest || s.averageMs > r.slots[dearest].averageMs) dearest = f;
+    }
+    const Feature* dearest = nullptr;  // of those that can give way
+    for (auto& [f, s] : r.slots) {
+        if (s.averageMs > kThrottleMs) SlowDown(*f, s, kThrottleMs / 2, frameSeconds);
+        else SpeedUp(*f, s, frameSeconds);
+        if (!NeverSlower(*f) && (!dearest || s.averageMs > r.slots[dearest].averageMs)) dearest = f;
     }
     // All of them together over the budget: the dearest gives way.
     if (dearest && TotalMs() > kBudgetMs) {
@@ -178,9 +189,7 @@ void EndWindow(double now) {
         SlowDown(*dearest, s, s.averageMs / 2, frameSeconds);
     }
     r.coreMs = static_cast<float>(r.coreSpent / r.frames);
-    r.coreSpent = 0;
-    r.frames = 0;
-    r.windowStart = now;
+    ForgetWindow(now);
 }
 
 // "living_fire 2 (worst 3.1), ..." of all that had slow ticks, the worst first.
@@ -245,6 +254,11 @@ void Tick(const Frame& frame) {
     Runner& r = R();
     const double start = Clock();
     if (r.windowStart < 0) r.windowStart = r.statsAt = start;
+    if (frame.world != r.world) {  // what was dear in the last one need not be so in this
+        r.world = frame.world;
+        for (auto& [f, s] : r.slots) s.slowdown = 0;
+        ForgetWindow(start);
+    }
     const double core = std::exchange(r.coreNow, 0.0);
     (frame.unseen ? r.coreHidden : r.coreSlow).Note(core);
     if (!frame.unseen) r.coreSpent += core;
@@ -286,8 +300,8 @@ void Tick(const Frame& frame) {
         // The first tick looks for things and makes objects. When a world is
         // entered all features have theirs: they take turns, so that it is many
         // short frames and not a long one.
-        const bool first = !s.active && !f->Info().always;
-        if (first && starting > kSlowTickMs) continue;
+        const bool first = !s.active;
+        if (first && !f->Info().always && starting > (frame.unseen ? kUnseenFirstTicksMs : kFirstTicksMs)) continue;
         if (s.active) {
             s.dt += frame.dt;
             s.gameDt += frame.gameDt;
@@ -307,11 +321,12 @@ void Tick(const Frame& frame) {
         const double before = Clock();
         const GuardResult result = Guarded([&] { f->Tick(own); });
         const double took = Clock() - before;
-        if (first) starting += took * 1000;
+        if (first && !f->Info().always) starting += took * 1000;
         (frame.unseen ? s.hidden : s.slow).Note(took * 1000);
-        if (!frame.unseen) {  // what nobody sees is no reason to run it less often
+        if (!frame.unseen) s.worst = std::max(s.worst, took);
+        // What nobody sees and what happens once is no reason to run it less often.
+        if (!frame.unseen && !first) {
             s.spent += took;
-            s.worst = std::max(s.worst, took);
             ++s.ticks;
         }
         if (!result) Failed(*f, s, "tick", result, frame.now);

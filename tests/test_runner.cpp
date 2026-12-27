@@ -4,10 +4,12 @@
 #include <fstream>
 #include <iterator>
 
+#include "clock.h"
 #include "fake_game.h"
 #include "probe_feature.h"
 #include "temp_dir.h"
 #include "test_framework.h"
+#include "world.h"
 
 namespace sc_test {
 Probe g_probe({.id = "test_probe",
@@ -19,6 +21,7 @@ Probe g_probe({.id = "test_probe",
 Probe g_hostProbe({.id = "test_host", .section = "test", .kind = sc::Kind::kHost, .mode = sc::Mode::kOff});
 Probe g_menuProbe({.id = "test_menu", .section = "test", .mode = sc::Mode::kOff, .interval = 1, .inMenu = true,
                    .always = true, .hidden = true});
+Probe g_keyProbe({.id = "test_keys", .section = "test", .mode = sc::Mode::kOff, .everyFrame = true, .hidden = true});
 }  // namespace sc_test
 
 using namespace sc;
@@ -31,13 +34,29 @@ double g_clock = 0;
 struct Setup {
     FakeGame game;
     explicit Setup(const char* only) {
-        for (Probe* p : {&g_probe, &g_hostProbe, &g_menuProbe}) p->Clear();
+        for (Probe* p : {&g_probe, &g_hostProbe, &g_menuProbe, &g_keyProbe}) p->Clear();
         g_clock = 1000;
         runner::SetClockForTest([] { return g_clock; });
         game.Only(only);
     }
 };
 runner::State StateOf(const Feature& f) { return runner::StatusOf(f).state; }
+float IntervalOf(const Feature& f) { return runner::StatusOf(f).interval; }
+
+SC_BINDINGS("test: runner");
+SC_CLASS(Script, "Sons.Lighting", "LightFlicker");
+
+// Seconds of play at 100 frames per second.
+void Play(Setup& s, int seconds) {
+    for (int i = 0; i < seconds * 100; ++i) {
+        g_clock += 0.01;
+        s.game.Ticks(1, 0.01f);
+    }
+}
+// A tick of this many milliseconds.
+auto Takes(double ms) {
+    return [ms](const Frame&) { g_clock += ms / 1000; };
+}
 
 }  // namespace
 
@@ -235,17 +254,27 @@ TEST(Runner_WhatGoesOnAlwaysIsNeverSlowedDown) {
 }
 
 TEST(Runner_DearFirstTicksTakeTurns) {
-    Setup s("test_probe");
-    settings::SetMode(g_hostProbe, Mode::kOn);
-    settings::SetMode(g_menuProbe, Mode::kOn);
-    const auto dear = [](const Frame&) { g_clock += 0.005; };
-    g_probe.onTick = g_hostProbe.onTick = g_menuProbe.onTick = dear;
-    s.game.EnterWorld();
-    s.game.Ticks(1);
-    CHECK_EQ(g_probe.ticks + g_hostProbe.ticks, 1);
-    CHECK_EQ(g_menuProbe.ticks, 1);  // the one that always runs waits for nobody
-    s.game.Ticks(1);
-    CHECK_EQ(g_probe.ticks + g_hostProbe.ticks, 3);
+    struct Case {
+        bool black;
+        double ms;
+        int inTheFirstFrame;
+    };
+    // Nobody sees the black screen, so more of them fit into a frame there.
+    for (const auto& [black, ms, inTheFirstFrame] : {Case{true, 25, 1}, Case{true, 5, 2}, Case{false, 5, 1}}) {
+        Setup s("test_menu");
+        s.game.EnterWorld();
+        if (!black) s.game.Ticks(30, 0.1f);
+        g_menuProbe.Clear();
+        settings::SetMode(g_probe, Mode::kOn);
+        settings::SetMode(g_hostProbe, Mode::kOn);
+        runner::SettingsChanged();
+        g_probe.onTick = g_hostProbe.onTick = g_menuProbe.onTick = Takes(ms);
+        s.game.Ticks(1, 1);
+        CHECK_EQ(g_probe.ticks + g_hostProbe.ticks, inTheFirstFrame);
+        CHECK_EQ(g_menuProbe.ticks, 1);  // the one that always runs waits for nobody
+        s.game.Ticks(1);
+        CHECK_EQ(g_probe.ticks + g_hostProbe.ticks, inTheFirstFrame + 2);
+    }
 }
 
 TEST(Runner_TheLogCountsTheSlowTicksOfAMinute) {
@@ -266,4 +295,114 @@ TEST(Runner_TheLogCountsTheSlowTicksOfAMinute) {
     // The fifth tick was behind the black screen.
     CHECK(text.find("ticks above 2 ms: test_probe 5 (worst 3.1); behind the black screen: test_probe 1 (worst 3.1)") !=
           std::string::npos);
+}
+
+// ---- Who is run less often, and for how long
+
+// As in the real game: the first frame of a world takes three seconds, and the
+// features have their first ticks one after another.
+TEST(Runner_ALongFirstFrameSlowsNobodyDown) {
+    Setup s("test_probe");
+    settings::SetMode(g_hostProbe, Mode::kOn);
+    std::string why;
+    REQUIRE(world::Ready(&why) && sc_bindings.Resolve(&why));
+    SetRealSecondsForTest([] { return g_clock; });
+    Obj* script = s.game.Component(s.game.NewGameObject("fire", {"Sons.Lighting.LightFlicker"}), "Sons.Lighting.LightFlicker");
+    const auto frame = [](double seconds) {
+        g_clock += seconds;
+        Frame f;
+        world::Fill(&f);
+        runner::Tick(f);
+        return f;
+    };
+    frame(0.016);
+    s.game.EnterWorld();
+    unity::ScriptSearch search{Script};
+    Obj* found = nullptr;
+    for (Probe* p : {&g_probe, &g_hostProbe})
+        p->onTick = [&, p](const Frame&) {
+            g_clock += p->ticks == 1 ? 0.060 : 0.00001;
+            if (p->ticks == 1 && p == &g_hostProbe) search.First();
+            if (p == &g_hostProbe && !found) found = search.First();
+        };
+    frame(0.016);
+    frame(3);
+    for (int i = 0; i < 400; ++i) frame(0.016);
+    CHECK(g_probe.ticks > 300 && g_hostProbe.ticks > 300);
+    CHECK_EQ(IntervalOf(g_probe), 0.0f);
+    CHECK_EQ(IntervalOf(g_hostProbe), 0.0f);
+    CHECK(found == script);
+}
+
+TEST(Runner_TheFirstTickIsNotACost) {
+    Setup s("test_probe");
+    s.game.EnterWorld();
+    Play(s, 7);
+    settings::Get().enabled.Set("off");
+    runner::SettingsChanged();
+    Play(s, 1);
+    settings::Get().enabled.Set("on");  // "mod on" in the middle of the game
+    runner::SettingsChanged();
+    g_probe.ticks = 0;
+    g_probe.onTick = [](const Frame&) { g_clock += g_probe.ticks == 1 ? 0.120 : 0.00001; };
+    Play(s, 12);
+    CHECK_EQ(IntervalOf(g_probe), 0.0f);
+    CHECK(g_probe.ticks > 1150);
+}
+
+TEST(Runner_WhoBecomesCheapAgainRunsAtFullSpeedAgain) {
+    for (const double ms : {0.001, 0.03, 0.06, 0.1, 0.13}) {
+        Setup s("test_probe");
+        s.game.EnterWorld();
+        g_probe.onTick = Takes(2);
+        Play(s, 8);
+        CHECK(IntervalOf(g_probe) > 0.05f);
+        g_probe.onTick = Takes(ms);
+        Play(s, 11);
+        if (ms > 0.12) Play(s, 40);  // close to the limit: in steps
+        CHECK_EQ(IntervalOf(g_probe), 0.0f);
+    }
+}
+
+TEST(Runner_WhoStaysDearStaysSlow) {
+    Setup s("test_probe");
+    s.game.EnterWorld();
+    g_probe.onTick = Takes(0.5);
+    Play(s, 8);
+    for (int i = 0; i < 12; ++i) {
+        Play(s, 5);
+        CHECK(IntervalOf(g_probe) > 0.03f);
+    }
+}
+
+TEST(Runner_ANewWorldStartsAtFullSpeed) {
+    Setup s("test_probe");
+    s.game.EnterWorld();
+    g_probe.onTick = Takes(2);
+    Play(s, 10);
+    CHECK(IntervalOf(g_probe) > 0.05f);
+    s.game.LeaveWorld();
+    s.game.Ticks(1);
+    s.game.EnterWorld();
+    s.game.Ticks(1);
+    CHECK_EQ(IntervalOf(g_probe), 0.0f);
+}
+
+TEST(Runner_WhoReadsKeysIsNeverSkippedAndTheOthersGiveWay) {
+    Setup s("test_keys");
+    settings::SetMode(g_probe, Mode::kOn);
+    settings::SetMode(g_hostProbe, Mode::kOn);
+    s.game.EnterWorld();
+    g_keyProbe.onTick = Takes(0.2);
+    g_probe.onTick = g_hostProbe.onTick = Takes(0.09);
+    Play(s, 40);
+    CHECK_EQ(g_keyProbe.ticks, 4000);
+    CHECK(runner::TotalMs() <= runner::kBudgetMs);
+    // The budget holds for good, not every other window.
+    const float slow = std::max(IntervalOf(g_probe), IntervalOf(g_hostProbe));
+    CHECK(slow > 0);
+    for (int i = 0; i < 6; ++i) {
+        Play(s, 5);
+        CHECK(runner::TotalMs() <= runner::kBudgetMs);
+    }
 }

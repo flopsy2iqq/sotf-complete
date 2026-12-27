@@ -46,5 +46,6 @@ public:
 extern Probe g_probe;      // "test_probe": every frame, local, yields to RealFog
 extern Probe g_hostProbe;  // "test_host": kHost
 extern Probe g_menuProbe;  // "test_menu": inMenu, always, hidden, every second
+extern Probe g_keyProbe;   // "test_keys": hidden, everyFrame
 
 }  // namespace sc_test
