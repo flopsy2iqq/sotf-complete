@@ -118,8 +118,9 @@ private:
     // Which of the things around the player are worth watching.
     void Look(const Frame& frame) {
         if (!loadMask_) {
-            loadMask_ = unity::LayerMaskOf({"PickUp"});
+            // The one that is asked for comes last: a name that is missing throws.
             treeMask_ = unity::LayerMaskOf({"BasicTrigger"});
+            loadMask_ = unity::LayerMaskOf({"PickUp"});
         }
         if (frame.now >= forgetAt_) {  // pickups are used again, and the set must not grow
             forgetAt_ = frame.now + 10;

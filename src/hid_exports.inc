@@ -46,6 +46,7 @@ SC_HID_EXPORT(41, HidP_SetUsages, kNotImplemented)
 SC_HID_EXPORT(42, HidP_TranslateUsagesToI8042ScanCodes, kNotImplemented)
 SC_HID_EXPORT(43, HidP_UnsetUsages, kNotImplemented)
 SC_HID_EXPORT(44, HidP_UsageListDifference, kNotImplemented)
-// Windows 11 only.
+// Windows 11 only; the last one says which of the others are there.
 SC_HID_EXPORT(45, HidP_GetButtonArray, kNotImplemented)
 SC_HID_EXPORT(46, HidP_SetButtonArray, kNotImplemented)
+SC_HID_EXPORT(47, HidP_GetVersionInternal, kVersionOne)

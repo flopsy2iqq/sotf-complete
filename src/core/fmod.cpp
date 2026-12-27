@@ -103,6 +103,7 @@ void* g_ownSystem = nullptr;
 int g_lastError = 0;
 
 constexpr int kHead = -1;  // FMOD_CHANNELCONTROL_DSP_HEAD
+constexpr int kTail = -3;  // FMOD_CHANNELCONTROL_DSP_TAIL
 
 bool Ok(int result) {
     if (result != 0) g_lastError = result;
@@ -405,7 +406,9 @@ bool Filter::Update() {
         }
         for (size_t i = 0; i < parameters_.size(); ++i) Send(i);
     }
-    if (!Ok(g_f.FMOD_ChannelGroup_AddDSP(group, 0, dsp_))) return false;
+    // On an event at its input side: thunder and the wind in trees leave the mix at
+    // their object panner, and what sits behind that never hears them.
+    if (!Ok(g_f.FMOD_ChannelGroup_AddDSP(group, instance_ ? kTail : 0, dsp_))) return false;
     group_ = group;
     return true;
 }

@@ -3,7 +3,11 @@
 #include "../src/features/speed_video_memory.h"
 
 #include "speed_test.h"
+#include "temp_dir.h"
 #include "test_framework.h"
+
+#include <fstream>
+#include <sstream>
 
 using namespace sc_test;
 
@@ -45,6 +49,54 @@ TEST(SkyUpdate_HasAVolumeOfItsOwnAndTakesItAway) {
     }
     feature.Reset();
     CHECK_EQ(Fake()->handles(), handles);
+}
+
+// The log tells the truth about the sky the player's camera computes its light
+// from, and is silent where that is not the physical one.
+TEST(SkyUpdate_LooksAtTheSkyOfThePlayersCamera) {
+    const std::string hd = "UnityEngine.Rendering.HighDefinition.";
+    for (const bool taken : {true, false}) {
+        TempDir dir{L"sky"};
+        const auto logged = [&](const char* text) {
+            std::ifstream file(dir.Path() / L"log.txt", std::ios::binary);
+            std::ostringstream all;
+            all << file.rdbuf();
+            return all.str().find(text) != std::string::npos;
+        };
+        sc::LogOpen(dir.Str() + L"\\log.txt", sc::LogLevel::Info);
+        FakeGame game;
+        game.EnterWorld();
+        game.SetParent(hd + "PhysicallyBasedSky", hd + "SkySettings");
+        const auto makeSky = [&](const char* cls) {
+            Obj* sky = game.New(hd + cls);
+            game.Field<Obj*>(sky, "updateMode") = game.New(hd + "EnvUpdateParameter");
+            game.Field<Obj*>(sky, "updatePeriod") = game.New("UnityEngine.Rendering.MinFloatParameter");
+            return sky;
+        };
+        game.On("UnityEngine.Rendering.VolumeProfile::Add",
+                [&](Call& c) { c.Return(makeSky("PhysicallyBasedSky")); });
+        Obj* camera = game.Component(game.frame.camera, hd + "HDAdditionalCameraData");
+        game.Field<int32_t>(camera, "volumeLayerMask") = 1;
+        Obj* outside = makeSky("PhysicallyBasedSky");
+        game.Field<int32_t>(game.Field<Obj*>(outside, "updateMode"), "m_Value") = taken ? 2 : 0;
+        game.Field<float>(game.Field<Obj*>(outside, "updatePeriod"), "m_Value") = 0.2f;
+        Obj* context = game.New(hd + "SkyUpdateContext");
+        game.Field<Obj*>(context, "m_SkySettings") = makeSky("SkySettings");  // of another kind
+        Obj* hdCamera = game.New(hd + "HDCamera");
+        game.On(hd + "HDCamera::GetOrCreate", [&](Call& c) { c.Return(hdCamera); });
+        game.On(hd + "HDCamera::get_lightingSky", [&](Call& c) { c.Return(context); });
+
+        sc::Feature& feature = game.Only("sky_update");
+        game.Ticks(240, 0.25f);
+        CHECK(StateOf(feature) == sc::runner::State::kRunning);
+        CHECK(!logged("sky_update: the"));
+        game.Field<Obj*>(context, "m_SkySettings") = outside;
+        game.Ticks(160, 0.25f);
+        CHECK_EQ(logged("is computed every 0.20 s"), taken);
+        CHECK_EQ(logged("does not take the setting"), !taken);
+        feature.Reset();
+        sc::LogClose();
+    }
 }
 
 // ---- light_culling

@@ -129,6 +129,8 @@ FakeGame::FakeGame(std::vector<std::string> omit) {
 
 FakeGame::~FakeGame() {
     runner::ForgetForTest();
+    // Work takes no time here, or a slow computer would have features slowed down in the middle of a test.
+    runner::SetClockForTest([] { return 0.0; });
     world::ForgetForTest();
     quality::ForgetForTest();
     player_.Reset();
@@ -536,7 +538,7 @@ void FakeGame::AddUnity() {
         static const std::map<std::string, int32_t> kLayers = {
             {"Default", 0}, {"Ignore Raycast", 2}, {"Water", 4}, {"UI", 5}, {"TreeWS", 7}, {"CullingMedium", 10},
             {"CullingFar", 12}, {"ImpactDetect", 14}, {"Player", 18}, {"Character", 19}, {"Prop", 21},
-            {"BasicCollider", 22}, {"Blocker", 25}, {"Terrain", 26}, {"Camera", 27}, {"PickUp", 28}, {"Grab", 29},
+            {"BasicCollider", 22}, {"Inventory", 23}, {"Blocker", 25}, {"Terrain", 26}, {"Camera", 27}, {"PickUp", 28}, {"Grab", 29},
             {"SmallDynamic", 30}, {"noCollide", 31}};
         const auto it = kLayers.find(text(c.Arg<Obj*>(0)));
         c.Return(it == kLayers.end() ? -1 : it->second);

@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "../tools/fmod_bench/bench.h"
+#include "sound_bench.h"
 #include "test_framework.h"
 
 using namespace sc;
@@ -118,6 +119,33 @@ TEST(Fmod_ALowPassOnABusMakesTheRainDullAndGoesAway) {
     b.Seconds(1);
     CHECK(Level(b, surface) > dull + 6);
     rain.Stop(false);
+}
+
+TEST(Fmod_AnEffectOnAnEventReachesThunderAndOneOnItsBusDoesNot) {
+    // Thunder has an object panner: its sound leaves the mix before the buses.
+    sc_test::SoundWorld w;
+    if (!w.Open()) return;
+    const fmod::Event thunder = fmod::Find("event:/SotF Events/Ambient/Thunder/thunder_close");
+    const auto play = [&](int where) {
+        fmod::Filter filter;
+        filter.SetBand(0, fmod::Band::kLowPass12, 300);
+        fmod::OwnEvent own;
+        REQUIRE(own.Start(thunder, {0, 700, 700}));
+        w.Settle();
+        if (where == 1) filter.On(fmod::FindBus(kSurface));
+        if (where == 2) filter.On(own.Get());
+        w.bench.Update(4);
+        CHECK(filter.Update() == (where != 0));
+        const sc_test::Levels heard = w.Listen(3);
+        heard.Print(where == 0 ? "thunder" : where == 1 ? "300 Hz low-pass on the bus" : "300 Hz low-pass on the event");
+        filter.Remove();
+        own.Stop(false);
+        w.Run(0.3f);
+        return heard;
+    };
+    const sc_test::Levels plain = play(0), onBus = play(1), onEvent = play(2);
+    CHECK(onBus.band[2] > plain.band[2] - 6);
+    CHECK(onEvent.band[2] < plain.band[2] - 12);
 }
 
 TEST(Fmod_VolumesAndGlobalParametersKeepWhatTheyAreGiven) {

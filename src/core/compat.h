@@ -15,6 +15,7 @@ constexpr const char* kHideHud = "hidehud";
 constexpr const char* kRealFog = "realfog";
 constexpr const char* kRealWeather = "realweather";
 constexpr const char* kRealisticSeasons = "realisticseasons";
+constexpr const char* kFasterInventoryPanning = "inventorypanning";
 
 // Looks at the folder; called once when the game is up.
 void Detect(const std::wstring& gameDir);

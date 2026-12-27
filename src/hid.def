@@ -46,3 +46,4 @@ EXPORTS
     HidP_UsageListDifference=Fwd_HidP_UsageListDifference @44
     HidP_GetButtonArray=Fwd_HidP_GetButtonArray @45
     HidP_SetButtonArray=Fwd_HidP_SetButtonArray @46
+    HidP_GetVersionInternal=Fwd_HidP_GetVersionInternal @47

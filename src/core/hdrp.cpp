@@ -58,13 +58,6 @@ SC_METHOD(PrAdd, VolumeProfile, "UnityEngine.Rendering.VolumeComponent Add(Syste
 SC_CLASS(VolumeParameter, "UnityEngine.Rendering", "VolumeParameter");
 SC_FIELD(PaState, VolumeParameter, "System.Boolean m_OverrideState", bool);
 
-SC_CLASS(VolumeManager, "UnityEngine.Rendering", "VolumeManager");
-SC_METHOD(ManagerInstance, VolumeManager, "static UnityEngine.Rendering.VolumeManager get_instance()", Obj*());
-SC_METHOD(ManagerStack, VolumeManager, "UnityEngine.Rendering.VolumeStack get_stack()", Obj*(Obj*));
-SC_CLASS(VolumeStack, "UnityEngine.Rendering", "VolumeStack");
-SC_METHOD(StackComponent, VolumeStack, "UnityEngine.Rendering.VolumeComponent GetComponent(System.Type)",
-          Obj*(Obj*, Obj*));
-
 SC_ENUM(kNoShadows, "UnityEngine.LightShadows.None", 0);
 
 // Where each class of parameters keeps its value. A handful of classes, so a
@@ -150,12 +143,6 @@ uint8_t* detail::ValueAddress(Obj* parameter, const char* type, size_t size) {
 }
 
 bool* detail::OverrideState(Obj* parameter) { return PaState.In(parameter); }
-
-Obj* Blended(const ClassRef& component) {
-    Obj* manager = ManagerInstance();
-    Obj* stack = manager ? ManagerStack(manager) : nullptr;
-    return stack ? StackComponent(stack, component.Type()) : nullptr;
-}
 
 // ---- Volumes
 

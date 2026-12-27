@@ -39,8 +39,11 @@ void SetOption(OptionBase& option, double value);
 void ResetToDefaults(Feature& feature);
 void Flush();  // write what is waiting now
 
-// The text in the player's language: [general] language, or that of Windows.
+// The text in the player's language: [general] language, or with auto that of
+// the game, or as long as nobody has said which that is, that of Windows.
 const char* Say(const Text& text);
+// The game's language as its own settings name it: "ru", "en-US".
+void SetGameLanguage(std::string_view code);
 
 const char* ModeText(Mode mode);
 bool ParseMode(std::string_view text, Mode* mode);

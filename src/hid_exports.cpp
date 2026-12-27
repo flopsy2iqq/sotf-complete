@@ -24,6 +24,7 @@ using Generic = uintptr_t(WINAPI*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, u
 constexpr uintptr_t kFalse = 0;                          // BOOLEAN, or nothing
 constexpr uintptr_t kZero = 0;                           // a count
 constexpr uintptr_t kNotImplemented = 0xC0110020;        // HIDP_STATUS_NOT_IMPLEMENTED
+constexpr uintptr_t kVersionOne = 0x00110000;            // HIDP_STATUS_SUCCESS, and version 1
 
 uintptr_t WINAPI ReturnFalse(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t,
                              uintptr_t) {
@@ -32,6 +33,14 @@ uintptr_t WINAPI ReturnFalse(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr
 uintptr_t WINAPI ReturnNotImplemented(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t,
                                       uintptr_t, uintptr_t) {
     return kNotImplemented;
+}
+
+// hidpi.h takes a hid.dll without HidP_GetVersionInternal for version 1. Ours has
+// it always, so on Windows 10 it has to say so itself.
+uintptr_t WINAPI ReturnVersionOne(uintptr_t version, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t,
+                                  uintptr_t, uintptr_t) {
+    if (version) *reinterpret_cast<ULONG*>(version) = 1;
+    return kVersionOne;
 }
 
 HMODULE SystemHid() {
@@ -52,7 +61,7 @@ Generic Resolve(const char* name, uintptr_t missing) {
     const DWORD before = GetLastError();
     const HMODULE system = SystemHid();
     auto fn = system ? reinterpret_cast<Generic>(reinterpret_cast<void*>(GetProcAddress(system, name))) : nullptr;
-    if (!fn) fn = missing == kNotImplemented ? &ReturnNotImplemented : &ReturnFalse;
+    if (!fn) fn = missing == kNotImplemented ? &ReturnNotImplemented : missing == kVersionOne ? &ReturnVersionOne : &ReturnFalse;
     SetLastError(before);
     return fn;
 }

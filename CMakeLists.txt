@@ -51,6 +51,9 @@ target_link_libraries(sc_fmod_bench PUBLIC sc_core)
 add_executable(fmod_bench tools/fmod_bench/main.cpp)
 target_link_libraries(fmod_bench PRIVATE sc_fmod_bench)
 
+# Records what the speakers play, for checks and films in the real game.
+add_executable(record_sound tools/record_sound.cpp)
+
 # ---- Tests
 
 enable_testing()
