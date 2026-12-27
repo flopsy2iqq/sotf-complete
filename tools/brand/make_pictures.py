@@ -5,9 +5,9 @@ are not part of the repository: 3840 x 2160, one file per take, and for every
 comparison a second take of the same flight without the mod, NAME_stock.
 
   docs/media/hero.jpg            2400 x 1000, the head of the README
-  docs/media/compare-*.webp      1040 x 585, animated: a line runs across the
-                                 picture, without the mod on one side of it and
-                                 with it on the other
+  docs/media/compare-*.webp      1280 x 720, animated: a line runs across one
+                                 moment, with the mod on one side of it and
+                                 without it on the other
   docs/media/card-*.jpg          960 x 540, one for each part of the mod
   docs/media/wide-*.jpg          2400 x 800
   docs/logo/social-preview.png   1280 x 640, GitHub's social preview
@@ -27,13 +27,13 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 FONT = os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'Fonts', 'bahnschrift.ttf')
 LAMP, MOON, MIST, NIGHT = (255, 194, 51), (235, 241, 245), (196, 208, 217), (9, 14, 20)
 
-# name: take, seconds of the flight, words under the names of the two sides
+# name: take, second
 COMPARE = {
-    'dawn': ('k_dawn', 1.0),
-    'storm': ('w_lake', 0.4),
-    'forest': ('k_forest', 1.0),
-    'stars': ('n_stars', 0.4),
-    'snow': ('s_lake', 0.4),
+    'dawn': ('k_dawn', 4.0),
+    'storm': ('w_lake', 2.0),
+    'forest': ('k_forest', 3.0),
+    'stars': ('n_stars', 2.5),
+    'snow': ('s_lake', 2.5),
 }
 # name: take, second, part of the picture (left, top, width as shares), lift of the dark parts
 CARDS = {
@@ -46,6 +46,7 @@ CARDS = {
     'building': ('b_outline', 1.0, (0, 0, 1), 1),
     'reason': ('b_reason', 1.0, (0, 0, 1), 1),
     'handful': ('b_handful', 1.0, (0, 0, 1), 1),
+    'mark': ('m_menu', 3.0, (0.18, 0.18, 0.82), 1.15),
 }
 WIDE = {'pines': ('k_pines', 6.0, 0.18, 1), 'night': ('n_front', 3.0, 0.12, 1.5), 'gorge': ('w_gorge', 2.0, 0.1, 1)}
 
@@ -66,13 +67,6 @@ class Films:
             if os.path.exists(p):
                 return p
         return None
-
-    def frames(self, take, start, count, fps, width, height):
-        """RGB arrays, scaled in one go from the film."""
-        out = subprocess.run([self.ffmpeg, '-v', 'error', '-ss', str(start), '-i', self.path(take), '-vf',
-                              f'fps={fps},scale={width}:{height}:flags=lanczos', '-frames:v', str(count), '-f',
-                              'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, check=True).stdout
-        return np.frombuffer(out, np.uint8).reshape(-1, height, width, 3)
 
     def still(self, take, second):
         out = subprocess.run([self.ffmpeg, '-v', 'error', '-ss', str(second), '-i', self.path(take), '-frames:v', '1',
@@ -152,42 +146,33 @@ def head(films, width, height, take, second, top, s):
 
 
 def compare(films, name):
-    take, start = COMPARE[name]
-    fps, width, height = 20, 1040, 585
-    hold, run = 24, 26  # pictures
-    count = 2 * (hold + run)
-    speed = 0.8  # of the flight, so that it lasts
-    moving = [int(i * speed) for i in range(count // 2)]
-    moving += moving[::-1]  # there and back, for a loop without a jump
-    need = max(moving) + 1
-    with_mod = films.frames(take, start, need, fps, width, height)
-    without = films.frames(take + '_stock', start, need, fps, width, height)
+    """One moment of both films; only the line moves, so the file stays small."""
+    take, second = COMPARE[name]
+    width, height = 1280, 720
+    hold, run = 10, 24  # pictures, 50 ms each
     lift = 1.6 if name == 'stars' else 1
-    smooth = lambda k: k * k * (3 - 2 * k)
-    pictures = []
-    for i in range(count):
-        if i < hold: line = 0.06
-        elif i < hold + run: line = 0.06 + 0.88 * smooth((i - hold + 1) / run)
-        elif i < 2 * hold + run: line = 0.94
-        else: line = 0.94 - 0.88 * smooth((i - 2 * hold - run + 1) / run)
-        x = round(width * line)
-        k = min(moving[i], len(with_mod) - 1, len(without) - 1)
-        a = without[k].copy()
-        a[:, :x] = with_mod[k][:, :x]
-        image = lifted(Image.fromarray(a), lift)
+    sides = [lifted(films.still(t, second).resize((width, height), Image.LANCZOS), lift) for t in (take, take + '_stock')]
+    words(sides[0], 40, height - 40, 'WITH THE MOD', 30, LAMP, 'Bold', 2, 0.9, 0)
+    words(sides[1], width - 40, height - 40, 'WITHOUT', 30, MOON, 'Bold', 2, 0.9, 1)
+    pictures, times = [], []
+    for i in range(run + 1):
+        k = i / run
+        x = round(width * (0.05 + 0.9 * k * k * (3 - 2 * k)))
+        image = sides[1].copy()
+        image.paste(sides[0].crop((0, 0, x, height)), (0, 0))
         d = ImageDraw.Draw(image)
         d.rectangle((x - 1, 0, x + 1, height), fill=LAMP)
-        d.ellipse((x - 17, height / 2 - 17, x + 17, height / 2 + 17), fill=NIGHT, outline=LAMP, width=3)
+        d.ellipse((x - 20, height / 2 - 20, x + 20, height / 2 + 20), fill=NIGHT, outline=LAMP, width=3)
         for side in (-1, 1):
-            tip = x + side * 11
-            d.polygon([(tip, height / 2), (tip - side * 6, height / 2 - 5), (tip - side * 6, height / 2 + 5)], fill=LAMP)
-        if x > 260: words(image, 34, height - 34, 'WITH THE MOD', 25, LAMP, 'Bold', 2, 0.9, 0)
-        if width - x > 210: words(image, width - 34, height - 34, 'WITHOUT', 25, MOON, 'Bold', 2, 0.9, 1)
+            tip = x + side * 13
+            d.polygon([(tip, height / 2), (tip - side * 7, height / 2 - 6), (tip - side * 7, height / 2 + 6)], fill=LAMP)
         pictures.append(image)
+        times.append(50 * hold * 2 if i in (0, run) else 50)
+    pictures += pictures[-2:0:-1]  # and back
+    times += times[-2:0:-1]
     path = os.path.join(ROOT, 'docs', 'media', f'compare-{name}.webp')
-    pictures[0].save(path, save_all=True, append_images=pictures[1:], duration=1000 // fps, loop=0, quality=56, method=6,
-                     minimize_size=False)
-    print(f'media/compare-{name}.webp: {count} pictures, {os.path.getsize(path) // 1024} KB')
+    pictures[0].save(path, save_all=True, append_images=pictures[1:], duration=times, loop=0, quality=76, method=3)
+    print(f'media/compare-{name}.webp: {len(pictures)} pictures, {os.path.getsize(path) // 1024} KB')
 
 
 def main():
