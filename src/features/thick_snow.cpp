@@ -12,7 +12,8 @@
 namespace sc {
 namespace {
 
-constexpr float kNearest = 1.3f, kFarthest = 24;  // metres from the eye; beyond, a flake is less than a pixel
+constexpr float kNearest = 1.3f, kFarthest = 24;  // metres from the eye; beyond, a flake is less than a pixel,
+                                                   // because the soft dot is bright in its middle third only
 constexpr float kAbove = 30, kReach = 60;
 constexpr float kHighest = 11;   // metres above the ground at birth
 constexpr float kLongest = 5;    // seconds
@@ -27,10 +28,10 @@ const life::Recipe kFlake{.look = {.name = "sotf-complete snowfall",
                                    .fade = 0.08f,
                                    .fadeOut = 0.12f},
                           .shape = life::Shape::kDot,
-                          .tint = {1, 1, 1, 0.95f},
+                          .tint = {1.15f, 1.18f, 1.25f, 1},
                           .nearFrom = 0.5f,
                           .nearTo = 1.3f,
-                          .largest = 0.03f};
+                          .largest = 0.05f};
 
 class ThickSnow final : public Feature {
 public:
@@ -90,9 +91,9 @@ private:
             const float white = dice_.In(0.88f, 1.0f);
             flakes_.Put({.position = {at.x + dice_.Around(1.2f), floor + height, at.z + dice_.Around(1.2f)},
                          .velocity = wind * dice_.In(0.75f, 1.2f) + dice_.Sideways() * 0.35f + Vec3{0, -fall, 0},
-                         .size = dice_.In(0.014f, 0.038f),
+                         .size = dice_.In(0.05f, 0.105f),
                          .lifetime = std::min(height / fall, kLongest),
-                         .color = {white, white, 1, dice_.In(0.65f, 1.0f)}});
+                         .color = {white, white, 1, dice_.In(0.8f, 1.0f)}});
         }
     }
 
