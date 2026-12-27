@@ -32,6 +32,8 @@ bool Poll(double now);
 Mode ModeOf(const Feature& feature);
 // Changes made in the game: valid at once, in the file a moment later.
 void SetMode(Feature& feature, Mode mode);
+// The same for now only: not written, and gone when the file is read again.
+void TryMode(Feature& feature, Mode mode);
 bool SetOption(OptionBase& option, std::string_view value);
 void SetOption(OptionBase& option, double value);
 void ResetToDefaults(Feature& feature);

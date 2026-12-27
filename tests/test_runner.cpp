@@ -217,3 +217,15 @@ TEST(Runner_SuspendStopsAllButThoseThatGoOnAlways) {
     s.game.Ticks(1, 1);
     CHECK_EQ(g_probe.ticks, 3);
 }
+
+TEST(Runner_WhatGoesOnAlwaysIsNeverSlowedDown) {
+    Setup s("test_menu");
+    g_menuProbe.onTick = [](const Frame&) { g_clock += 0.002; };  // it moves the camera; a skipped frame would show
+    s.game.EnterWorld();
+    for (int i = 0; i < 1000; ++i) {
+        g_clock += 0.01;
+        s.game.Ticks(1, 1.01f);
+    }
+    CHECK_EQ(g_menuProbe.ticks, 1000);
+    CHECK(runner::StatusOf(g_menuProbe).averageMs > runner::kThrottleMs);
+}

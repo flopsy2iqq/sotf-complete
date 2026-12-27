@@ -58,7 +58,9 @@ struct FeatureInfo {
     Text help{};                // one or two sentences: what changes in the game
     float interval = 0;         // seconds between ticks; 0 = every frame
     bool inMenu = false;        // also ticks outside a world
-    bool always = false;        // goes on while the others are suspended (runner::Suspend)
+    // Goes on while the others are suspended (runner::Suspend), and is never run
+    // less often to save time: it moves the camera, where a skipped frame shows.
+    bool always = false;
     bool hidden = false;        // for developers: not in the shipped ini, not on the settings page
     BindTable* bindings = nullptr;                    // &sc_bindings of the file
     std::vector<bool (*)(std::string* error)> needs;  // hdrp::Ready, fmod::Ready, ...
@@ -78,6 +80,13 @@ public:
     }
     virtual void Tick(const Frame& frame) = 0;
     virtual void Reset() = 0;
+    // The ini gives this feature something else than on, off or auto. True when
+    // the feature takes it; it is on then. For a developer's switch whose value
+    // is a file name.
+    virtual bool SetFromText(std::string_view text) {
+        (void)text;
+        return false;
+    }
 
     const FeatureInfo& Info() const { return info_; }
     const char* Id() const { return info_.id; }
