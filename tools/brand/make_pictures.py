@@ -8,6 +8,7 @@ comparison a second take of the same flight without the mod, NAME_stock.
   docs/media/compare-*.webp      1280 x 720, animated: a line runs across one
                                  moment, with the mod on one side of it and
                                  without it on the other
+  docs/media/page/*.webp         both sides of every comparison for docs/index.html
   docs/media/card-*.jpg          960 x 540, one for each part of the mod
   docs/media/wide-*.jpg          2400 x 800
   docs/logo/social-preview.png   1280 x 640, GitHub's social preview
@@ -175,6 +176,18 @@ def compare(films, name):
     print(f'media/compare-{name}.webp: {len(pictures)} pictures, {os.path.getsize(path) // 1024} KB')
 
 
+def sides(films, name):
+    """Both halves of a comparison for docs/index.html, where the reader moves the line."""
+    take, second = COMPARE[name]
+    for side, film in (('with', take), ('without', take + '_stock')):
+        still = lifted(films.still(film, second), 1.4 if name == 'stars' else 1)
+        for width in (2400, 1200):
+            path = os.path.join(ROOT, 'docs', 'media', 'page', f'{name}-{side}-{width}.webp')
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            still.resize((width, width * 9 // 16), Image.LANCZOS).save(path, quality=80, method=6)
+            print(f'media/page/{os.path.basename(path)}: {os.path.getsize(path) // 1024} KB')
+
+
 def main():
     films = Films(sys.argv[1], sys.argv[2])
     only = sys.argv[3] if len(sys.argv) > 3 else None
@@ -184,6 +197,7 @@ def main():
     if wanted('nexus', 'k_pines'): save(head(films, 1300, 372, 'k_pines', 6.0, 0.2, 0.42), 'logo/nexus-header.png')
     for name, (take, _) in COMPARE.items():
         if wanted('compare-' + name, take, take + '_stock'): compare(films, name)
+        if wanted('page-' + name, take, take + '_stock'): sides(films, name)
     for name, (take, second, (left, top, width), lift) in CARDS.items():
         if wanted('card-' + name, take):
             image = part(films.still(take, second), left, top, width, 16 / 9).resize((960, 540), Image.LANCZOS)

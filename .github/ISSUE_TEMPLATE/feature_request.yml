@@ -7,7 +7,7 @@ body:
       value: |
         Please look first whether it is already in [the list of features](https://github.com/flopsy2iqq/sotf-complete/blob/main/docs/FEATURES.md).
 
-        Сначала посмотрите, нет ли этого в [списке функций](https://github.com/flopsy2iqq/sotf-complete/blob/main/docs/FEATURES.md).
+        Сначала посмотрите, нет ли этого в [списке функций](https://github.com/flopsy2iqq/sotf-complete/blob/main/docs/FEATURES.ru.md).
   - type: textarea
     id: what
     attributes:

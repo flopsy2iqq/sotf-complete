@@ -1,6 +1,6 @@
 # Features
 
-Everything sotf-complete is meant to do, and how far it is. The names in `code` are the switches in `sotf-complete.ini`: each one is `on`, `off` or `auto`.
+Everything sotf-complete is meant to do, and how far it is. The names in `code` are the switches in `sotf-complete.ini`: each one is `on`, `off` or `auto`. [Этот список на русском](FEATURES.ru.md)
 
 **In co-op** says who needs the mod:
 
@@ -103,7 +103,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 
 | Feature | What it does | In co-op | Cost | Status |
 |---|---|---|---|---|
-| `foliage` | On low quality trees become flat pictures closer to you, and bushes and grass reach less far. Can be fixed at a level from Less to Minimum. | you | under 0.01 ms | works |
+| `foliage` | On low quality trees become flat pictures closer to you, and bushes and grass reach less far. Can be fixed at a level from `less` to `minimum`. | you | under 0.01 ms | works |
 | `shadow_cache` | The far part of the shadow of the sun and the moon is drawn on every second frame. On low quality less often still, and small things far away cast none. | you | under 0.01 ms | works |
 | `sky_update` | The light and the reflections of the sky are computed five times a second. The game does it on every frame. | you | under 0.01 ms | works |
 | `light_culling` | Small lights far away, and their shadows, are left out. | you | under 0.01 ms | runs |

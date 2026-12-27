@@ -18,16 +18,18 @@ One file and one folder, no mod loader. The other players do not need it.
 
 ## See the difference
 
-<img src="docs/media/compare-dawn.webp" alt="Dawn at a lake: with the mod mist lies on the water and the sun draws shafts through the trees" width="100%">
+**[Move the line yourself](https://flopsy2iqq.github.io/sotf-complete/?lang=en)**: on that page you drag it with the mouse or a finger. Every picture below leads there.
+
+<a href="https://flopsy2iqq.github.io/sotf-complete/?lang=en#dawn"><img src="docs/media/compare-dawn.webp" alt="Dawn at a lake: with the mod mist lies on the water and the sun draws shafts through the trees" width="100%"></a>
 
 <table>
 <tr>
-<td width="50%"><img src="docs/media/compare-storm.webp" alt="A storm: with the mod the rain hides the far shore" width="100%"></td>
-<td width="50%"><img src="docs/media/compare-snow.webp" alt="A snowstorm: with the mod thick flakes fall and the mountain disappears" width="100%"></td>
+<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/?lang=en#storm"><img src="docs/media/compare-storm.webp" alt="A storm: with the mod the rain hides the far shore" width="100%"></a></td>
+<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/?lang=en#snow"><img src="docs/media/compare-snow.webp" alt="A snowstorm: with the mod thick flakes fall and the mountain disappears" width="100%"></a></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/media/compare-forest.webp" alt="The forest in the morning: with the mod light falls between the trees" width="100%"></td>
-<td width="50%"><img src="docs/media/compare-stars.webp" alt="A clear night: with the mod the Milky Way stands over a ground that is as dark as before" width="100%"></td>
+<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/?lang=en#forest"><img src="docs/media/compare-forest.webp" alt="The forest in the morning: with the mod light falls between the trees" width="100%"></a></td>
+<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/?lang=en#stars"><img src="docs/media/compare-stars.webp" alt="A clear night: with the mod the Milky Way stands over a ground that is as dark as before" width="100%"></a></td>
 </tr>
 </table>
 

@@ -28,7 +28,7 @@ A few rules:
 - **Your own code only.** Ideas from other mods are fine, their code and files are not, unless the licence allows it and you say where it comes from.
 - **No other libraries** without talking about it first. The setup program uses only Rust's standard library.
 - **Every change of the setup program needs a test** in `installer/tests`.
-- **Say only what was tested.** Numbers and effects go into the docs after somebody has seen them in the game, and `docs/FEATURES.md` says how far a feature is.
+- **Say only what was tested.** Numbers and effects go into the docs after somebody has seen them in the game, and `docs/FEATURES.md` (in Russian: `docs/FEATURES.ru.md`) says how far a feature is.
 - Comments, commit messages and docs are in plain English. The player's texts are in English and Russian.
 
 By contributing you agree that your work is published under the [GPL-3.0](LICENSE).

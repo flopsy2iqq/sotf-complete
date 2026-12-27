@@ -12,22 +12,24 @@
 </div>
 
 > [!IMPORTANT]
-> **Мод в разработке, релиза ещё нет.** Скачивать пока нечего. Из 56 функций 26 увидены, услышаны или измерены за работой в настоящей игре, 29 идут в ней без ошибок, но присмотреться к ним ещё предстоит, одну не пробовали. Кооператив тоже ещё не пробовали. Что уже сделано, видно в [docs/FEATURES.md](docs/FEATURES.md) (на английском).
+> **Мод в разработке, релиза ещё нет.** Скачивать пока нечего. Из 56 функций 26 увидены, услышаны или измерены за работой в настоящей игре, 29 идут в ней без ошибок, но присмотреться к ним ещё предстоит, одну не пробовали. Кооператив тоже ещё не пробовали. Что уже сделано, видно в [списке функций](docs/FEATURES.ru.md).
 
 <!-- TRAILER -->
 
 ## Разница на глаз
 
-<img src="docs/media/compare-dawn.webp" alt="Рассвет на озере: с модом над водой лежит туман, а солнце светит лучами сквозь деревья" width="100%">
+**[Подвигайте линию сами](https://flopsy2iqq.github.io/sotf-complete/?lang=ru)**: на этой странице её можно тянуть мышью или пальцем. Любая картинка ниже ведёт туда же.
+
+<a href="https://flopsy2iqq.github.io/sotf-complete/?lang=ru#dawn"><img src="docs/media/compare-dawn.webp" alt="Рассвет на озере: с модом над водой лежит туман, а солнце светит лучами сквозь деревья" width="100%"></a>
 
 <table>
 <tr>
-<td width="50%"><img src="docs/media/compare-storm.webp" alt="Гроза: с модом дождь скрывает дальний берег" width="100%"></td>
-<td width="50%"><img src="docs/media/compare-snow.webp" alt="Метель: с модом снег валит густо, и гора исчезает" width="100%"></td>
+<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/?lang=ru#storm"><img src="docs/media/compare-storm.webp" alt="Гроза: с модом дождь скрывает дальний берег" width="100%"></a></td>
+<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/?lang=ru#snow"><img src="docs/media/compare-snow.webp" alt="Метель: с модом снег валит густо, и гора исчезает" width="100%"></a></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/media/compare-forest.webp" alt="Утренний лес: с модом между деревьями падает свет" width="100%"></td>
-<td width="50%"><img src="docs/media/compare-stars.webp" alt="Ясная ночь: с модом над землёй, такой же тёмной, как раньше, стоит Млечный Путь" width="100%"></td>
+<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/?lang=ru#forest"><img src="docs/media/compare-forest.webp" alt="Утренний лес: с модом между деревьями падает свет" width="100%"></a></td>
+<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/?lang=ru#stars"><img src="docs/media/compare-stars.webp" alt="Ясная ночь: с модом над землёй, такой же тёмной, как раньше, стоит Млечный Путь" width="100%"></a></td>
 </tr>
 </table>
 
@@ -53,7 +55,7 @@
 </tr>
 </table>
 
-**[Все функции и состояние каждой](docs/FEATURES.md)** (на английском)
+**[Полный список функций и состояние каждой](docs/FEATURES.ru.md)**
 
 - **У каждой функции свой переключатель.** Что не нравится, выключите, остальное останется.
 - **Собственные файлы игры не меняются.** При удалении исчезают только файлы мода.

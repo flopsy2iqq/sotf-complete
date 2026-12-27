@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sotf-complete: with the mod and without</title>
+<meta name="description" content="Five scenes of Sons Of The Forest with and without sotf-complete. Drag the line and look at both.">
+<meta name="theme-color" content="#0a1119">
+<meta property="og:title" content="sotf-complete: with the mod and without">
+<meta property="og:description" content="Five scenes of Sons Of The Forest. Drag the line and look at both.">
+<meta property="og:image" content="https://flopsy2iqq.github.io/sotf-complete/logo/social-preview.png">
+<link rel="icon" href="logo/sotf-complete-mark-512.png">
+<style>
+/* One line runs through the whole page: left of it the game with the mod, right
+   of it without. --x is where it stands, in per cent of the width. */
+:root {
+  --x: 50%;
+  --night: #0a1119;
+  --pine: #14212b;
+  --mist: #c4d0d9;
+  --moon: #ebf1f5;
+  --lamp: #ffc233;
+  --edge: clamp(1.25rem, 4vw, 4rem);
+}
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--night);
+  color: var(--moon);
+  font: 400 1.125rem/1.5 Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", sans-serif;
+}
+a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+a:hover { color: var(--lamp); }
+:focus-visible { outline: 3px solid var(--lamp); outline-offset: 4px; }
+
+.scenes { position: relative; overflow: clip; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.scene { position: relative; height: min(56.25vw, 100vh); min-height: 26rem; overflow: hidden; background: var(--pine); }
+.scene img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.scene .with { clip-path: inset(0 calc(100% - var(--x)) 0 0); }
+.scene::after { content: ""; position: absolute; inset: 58% 0 0; background: linear-gradient(transparent, rgb(10 17 25 / .68)); pointer-events: none; }
+.words { position: absolute; z-index: 2; left: var(--edge); bottom: clamp(1.5rem, 4vw, 3.5rem); max-width: min(34rem, calc(100% - 2 * var(--edge))); }
+.words h2 { font-size: clamp(1.75rem, 3.4vw, 3.25rem); font-weight: 600; line-height: 1.1; margin-bottom: .35em; }
+.words p { color: var(--mist); }
+
+.top { position: absolute; z-index: 3; inset: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; padding: 1.25rem var(--edge) 5rem; background: linear-gradient(rgb(10 17 25 / .78), transparent); pointer-events: none; }
+.top h1 { display: flex; align-items: center; gap: .6rem; font-size: 1.5rem; font-weight: 600; line-height: 1; }
+.top h1 img { width: 2.25rem; height: 2.25rem; }
+.top p { flex: 1 1 20rem; color: var(--mist); }
+.top button { pointer-events: auto; font: inherit; color: var(--moon); background: none; border: 0; padding: .4rem 0; text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; cursor: pointer; }
+.top button:hover { color: var(--lamp); }
+
+.line { position: absolute; z-index: 1; top: 0; bottom: 0; left: var(--x); width: 3px; margin-left: -1.5px; background: var(--lamp); pointer-events: none; }
+/* The handle stays in the middle of the window while the scenes go by. */
+.hold { position: sticky; z-index: 4; top: 50vh; height: 0; pointer-events: none; }
+.handle { position: absolute; left: var(--x); top: 0; width: 3.5rem; height: 3.5rem; margin: -1.75rem 0 0 -1.75rem; border-radius: 50%; border: 3px solid var(--lamp); background: var(--night); display: grid; place-items: center; pointer-events: auto; cursor: ew-resize; touch-action: none; }
+.handle svg { width: 1.75rem; height: 1.75rem; fill: var(--lamp); }
+.side { position: absolute; top: 0; transform: translateY(-50%); white-space: nowrap; font-weight: 600; text-shadow: 0 0 .6em var(--night), 0 0 .2em var(--night); }
+.side.left { right: calc(100% - var(--x) + 2.5rem); color: var(--lamp); }
+.side.right { left: calc(var(--x) + 2.5rem); }
+
+.foot { padding: clamp(2.5rem, 6vw, 5rem) var(--edge); display: grid; gap: 1.25rem; }
+.foot p { max-width: 42rem; color: var(--mist); }
+.foot ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .75rem 2rem; font-size: 1.375rem; }
+
+@media (max-width: 40rem) {
+  .scene { height: 78vh; }
+  .top p { flex-basis: 100%; order: 3; }
+  .top button { margin-left: auto; }
+  .side { font-size: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<main class="scenes" id="scenes">
+  <header class="top">
+    <h1><img src="logo/sotf-complete-mark-512.png" alt="">sotf-complete</h1>
+    <p data-ru="Тяните линию. Слева от неё игра с модом, справа без него.">Drag the line. Left of it the game runs with the mod, right of it without.</p>
+    <button type="button" id="language" lang="ru">Русский</button>
+  </header>
+
+  <div class="hold">
+    <span class="side left" data-ru="С модом">With the mod</span>
+    <div class="handle" id="handle" role="slider" tabindex="0" aria-label="How much of the picture shows the mod" data-ru-aria-label="Какая часть кадра показывает мод" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 2 12l7 7zM15 5v14l7-7z"/></svg>
+    </div>
+    <span class="side right" data-ru="Без мода">Without</span>
+  </div>
+  <div class="line"></div>
+
+  <section class="scene" id="dawn">
+    <img class="without" src="media/page/dawn-without-2400.webp" srcset="media/page/dawn-without-1200.webp 1200w, media/page/dawn-without-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="Dawn at a lake without the mod: a clear, even light" data-ru-alt="Рассвет на озере без мода: ясный ровный свет">
+    <img class="with" src="media/page/dawn-with-2400.webp" srcset="media/page/dawn-with-1200.webp 1200w, media/page/dawn-with-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="The same lake with the mod: golden mist on the water and shafts of light" data-ru-alt="То же озеро с модом: золотой туман над водой и лучи света">
+    <div class="words">
+      <h2 data-ru="Рассвет на озере">Dawn at the lake</h2>
+      <p data-ru="Над водой лежит туман, низкое солнце светит лучами сквозь деревья.">Mist lies on the water, and the low sun draws shafts through the trees.</p>
+    </div>
+  </section>
+
+  <section class="scene" id="storm">
+    <img class="without" loading="lazy" src="media/page/storm-without-2400.webp" srcset="media/page/storm-without-1200.webp 1200w, media/page/storm-without-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="Heavy rain without the mod: the far shore is in plain sight" data-ru-alt="Ливень без мода: дальний берег хорошо виден">
+    <img class="with" loading="lazy" src="media/page/storm-with-2400.webp" srcset="media/page/storm-with-1200.webp 1200w, media/page/storm-with-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="The same rain with the mod: the far shore is gone" data-ru-alt="Тот же ливень с модом: дальнего берега не видно">
+    <div class="words">
+      <h2 data-ru="Гроза">A storm</h2>
+      <p data-ru="Тучи закрывают небо, дождь прячет дальний берег.">Clouds close the sky, and the rain hides the far shore.</p>
+    </div>
+  </section>
+
+  <section class="scene" id="forest">
+    <img class="without" loading="lazy" src="media/page/forest-without-2400.webp" srcset="media/page/forest-without-1200.webp 1200w, media/page/forest-without-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="A forest in the morning without the mod: dark and even" data-ru-alt="Утренний лес без мода: тёмный и ровный">
+    <img class="with" loading="lazy" src="media/page/forest-with-2400.webp" srcset="media/page/forest-with-1200.webp 1200w, media/page/forest-with-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="The same forest with the mod: light falls between the trees" data-ru-alt="Тот же лес с модом: между деревьями падает свет">
+    <div class="words">
+      <h2 data-ru="Утро в лесу">Morning in the forest</h2>
+      <p data-ru="Свет падает между стволами, и туман делает его видимым.">Light falls between the trees, and the mist makes it visible.</p>
+    </div>
+  </section>
+
+  <section class="scene" id="snow">
+    <img class="without" loading="lazy" src="media/page/snow-without-2400.webp" srcset="media/page/snow-without-1200.webp 1200w, media/page/snow-without-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="Snowfall without the mod: hardly a flake, and a clear mountain" data-ru-alt="Снегопад без мода: хлопьев почти нет, гора ясно видна">
+    <img class="with" loading="lazy" src="media/page/snow-with-2400.webp" srcset="media/page/snow-with-1200.webp 1200w, media/page/snow-with-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="The same snowfall with the mod: thick flakes, and the mountain fades" data-ru-alt="Тот же снегопад с модом: густые хлопья, гора тает вдали">
+    <div class="words">
+      <h2 data-ru="Метель">A snowstorm</h2>
+      <p data-ru="Густые хлопья летят по ветру, гора тает вдали.">Thick flakes drive past, and the mountain fades.</p>
+    </div>
+  </section>
+
+  <section class="scene" id="stars">
+    <img class="without" loading="lazy" src="media/page/stars-without-2400.webp" srcset="media/page/stars-without-1200.webp 1200w, media/page/stars-without-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="A clear night without the mod: a few stars" data-ru-alt="Ясная ночь без мода: редкие звёзды">
+    <img class="with" loading="lazy" src="media/page/stars-with-2400.webp" srcset="media/page/stars-with-1200.webp 1200w, media/page/stars-with-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="The same night with the mod: the Milky Way over a dark forest" data-ru-alt="Та же ночь с модом: Млечный Путь над тёмным лесом">
+    <div class="words">
+      <h2 data-ru="Ясная ночь">A clear night</h2>
+      <p data-ru="Млечный Путь над землёй, которая осталась такой же тёмной. Оба кадра осветлены, чтобы их было видно на экране.">The Milky Way over a ground that stays as dark as it is. Both pictures are brightened so that a screen can show them.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <ul>
+    <li><a href="https://github.com/flopsy2iqq/sotf-complete" data-ru="Репозиторий на GitHub">Repository on GitHub</a></li>
+    <li><a href="https://github.com/flopsy2iqq/sotf-complete/blob/main/docs/FEATURES.md" data-ru="Все функции" data-ru-href="https://github.com/flopsy2iqq/sotf-complete/blob/main/docs/FEATURES.ru.md">All features</a></li>
+    <li><a href="https://ko-fi.com/flopsy2iq">Ko-fi</a></li>
+    <li><a href="https://www.patreon.com/c/flopsy2iq">Patreon</a></li>
+  </ul>
+  <p data-ru="С обеих сторон работающая игра в одном и том же месте и в одно и то же мгновение, снятая камерой самого мода. Мод бесплатный, с открытым кодом, пока в разработке.">Both sides are the running game at the same place and the same moment, filmed by the mod's own camera. The mod is free and open source, and still in development.</p>
+  <p data-ru="Неофициальный проект фанатов, не связан с Endnight Games.">An unofficial fan project, not affiliated with Endnight Games.</p>
+</footer>
+
+<script>
+(function () {
+  const root = document.documentElement;
+  const scenes = document.getElementById("scenes");
+  const handle = document.getElementById("handle");
+  const button = document.getElementById("language");
+
+  // ---- The line
+  let x = 50, pressed = false, gliding = 0;
+
+  function place(value) {
+    x = Math.min(100, Math.max(0, value));
+    root.style.setProperty("--x", x + "%");
+    handle.setAttribute("aria-valuenow", Math.round(x));
+  }
+  function follow(event) {
+    cancelAnimationFrame(gliding);
+    const box = scenes.getBoundingClientRect();
+    place((event.clientX - box.left) / box.width * 100);
+  }
+  const onButton = (event) => event.target.closest("button");
+
+  scenes.addEventListener("pointerdown", (event) => {
+    if (onButton(event) || event.button) return;
+    pressed = true;
+    // A finger may be about to scroll: it moves the line only once it goes sideways.
+    if (event.pointerType === "mouse" || event.target.closest("#handle")) {
+      scenes.setPointerCapture(event.pointerId);
+      follow(event);
+    }
+  });
+  scenes.addEventListener("pointermove", (event) => { if (pressed) follow(event); });
+  for (const end of ["pointerup", "pointercancel"]) scenes.addEventListener(end, () => { pressed = false; });
+  scenes.addEventListener("click", (event) => { if (!onButton(event)) follow(event); });
+  scenes.addEventListener("dragstart", (event) => event.preventDefault());
+
+  const steps = { ArrowLeft: -2, ArrowDown: -2, ArrowRight: 2, ArrowUp: 2, PageDown: -10, PageUp: 10, Home: -100, End: 100 };
+  handle.addEventListener("keydown", (event) => {
+    if (!(event.key in steps)) return;
+    event.preventDefault();
+    cancelAnimationFrame(gliding);
+    place(x + steps[event.key]);
+  });
+
+  // Once, so that it is plain what the line does.
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const from = 88, to = 50, time = 1500;
+    let start = 0;
+    const glide = (now) => {
+      start = start || now;
+      const k = Math.min(1, (now - start) / time);
+      const eased = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2;
+      place(from + (to - from) * eased);
+      if (k < 1) gliding = requestAnimationFrame(glide);
+    };
+    place(from);
+    gliding = requestAnimationFrame(glide);
+  }
+
+  // ---- English and Russian
+  const texts = [];
+  for (const [mark, name] of [["data-ru", null], ["data-ru-alt", "alt"], ["data-ru-aria-label", "aria-label"], ["data-ru-href", "href"]])
+    for (const node of document.querySelectorAll("[" + mark + "]"))
+      texts.push({ node, name, ru: node.getAttribute(mark), en: name ? node.getAttribute(name) : node.textContent });
+
+  function speak(language) {
+    root.lang = language;
+    for (const text of texts) {
+      if (text.name) text.node.setAttribute(text.name, text[language]);
+      else text.node.textContent = text[language];
+    }
+    document.title = language === "ru" ? "sotf-complete: с модом и без него" : "sotf-complete: with the mod and without";
+    button.textContent = language === "ru" ? "English" : "Русский";
+    button.lang = language === "ru" ? "en" : "ru";
+  }
+  const asked = new URLSearchParams(location.search).get("lang");
+  speak((asked || navigator.language || "en").startsWith("ru") ? "ru" : "en");
+  button.addEventListener("click", () => speak(root.lang === "ru" ? "en" : "ru"));
+})();
+</script>
+</body>
+</html>
