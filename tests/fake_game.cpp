@@ -127,6 +127,8 @@ FakeGame::FakeGame(std::vector<std::string> omit) {
 
 FakeGame::~FakeGame() {
     runner::ForgetForTest();
+    // Work takes no time here, or a slow computer would have features slowed down in the middle of a test.
+    runner::SetClockForTest([] { return 0.0; });
     world::ForgetForTest();
     quality::ForgetForTest();
     player_.Reset();
