@@ -11,11 +11,16 @@ One mod for the rough edges of **Sons Of The Forest**: sound, light, weather, sm
 </div>
 
 > [!IMPORTANT]
-> **In development, not released yet.** There is nothing to download so far. The features are written, and they are being tried in the real game one by one. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
+> **In development, not released yet.** There is nothing to download so far. Every feature runs in the real game; the effect of about half of them has been checked there closely, the rest follow. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
 
 <!-- The gameplay trailer goes here once it has been recorded in the game. -->
 
-Rain that sounds the same inside a house as outside, caves that are either black or grey, animals that run through walls: sotf-complete is meant to fix many small things like these at once, and to pay for the nicer picture with speed it gains elsewhere.
+Rain that is as loud inside a house as outside, a downpour from a blue sky, a log that comes off behind the one you meant, a red preview that does not say what is wrong: sotf-complete fixes many small things like these at once, and pays for the nicer picture with speed it gains elsewhere. Nights stay as dark as they are.
+
+<img src="docs/media/before-after-storm.jpg" alt="The same moment of a storm: without the mod the sky is blue, with it the clouds are closed" width="100%">
+<img src="docs/media/before-after-dawn.jpg" alt="The same dawn at a lake, without and with the mod" width="49.6%"> <img src="docs/media/before-after-noon.jpg" alt="The same forest at noon: with the mod the shade can be seen into" width="49.6%">
+
+<sub>The same place and the same moment, once without and once with the mod. For the storm the clouds of the game's settings were on Low.</sub>
 
 - **One file and one folder.** The mod is `hid.dll` next to the game, and the folder `sotf-complete`. No mod loader is needed.
 - **Every feature has its own switch.** Turn off what you do not like and keep the rest.
@@ -26,7 +31,7 @@ Rain that sounds the same inside a house as outside, caves that are either black
 | Area | Examples | Who needs it in co-op |
 |---|---|---|
 | **Sound** | rain and wind are muffled indoors, rain drums on the roof, thunder arrives after the lightning | only you |
-| **Light and picture** | eyes adapt to caves, fires flicker with the wind, fog in the morning and after rain | only you |
+| **Light and picture** | a storm closes the sky, fires flicker with the wind, mist in the morning and after rain | only you |
 | **Small life** | drips from the roof, breath in the cold, embers over a fire, dust in the light | only you |
 | **World** | animals look for shelter and stop running through walls, a fire warms the house | only the host |
 | **Building** | only the piece in the crosshair comes off, with a thin line around it; the game says why something does not fit | only you |
