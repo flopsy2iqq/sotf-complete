@@ -1,0 +1,55 @@
+# Builds the mod on every push to main and every pull request, runs the unit
+# tests on the fake GameAssembly.dll, and checks what the DLL imports. The
+# runners have neither the game nor its dump: the binding check reports itself
+# as skipped and the sound tests pass with a note, both run on a developer's PC.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # Visual Studio 2022 as in docs/DEVELOPING.md; should the image no longer
+      # have it, CMake's default Visual Studio generator, with a warning.
+      - name: Configure
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs2022 = & $vswhere -version '[17.0,18.0)' -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $generator = @()
+          if ($vs2022) {
+              $generator = @('-G', 'Visual Studio 17 2022')
+          } else {
+              Write-Host "::warning::Visual Studio 2022 is not on this runner; configuring with CMake's default Visual Studio generator"
+          }
+          cmake -S . -B build @generator -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Release
+        shell: cmd
+        run: cmake --build build --config Release -- /m /v:m
+
+      - name: Tests
+        shell: cmd
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Upload the DLL and its default settings
+        uses: actions/upload-artifact@v4
+        with:
+          name: sotf-complete
+          path: |
+            build/Release/hid.dll
+            build/Release/sotf-complete.ini
+          if-no-files-found: error
