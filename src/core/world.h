@@ -18,6 +18,10 @@ void Fill(Frame* frame);
 // The player left the world, or the mod is switched off.
 void Reset();
 
+// Seconds of a film that every frame stands for from now on, as the game's own
+// Time.captureDeltaTime; 0 when nothing is recorded.
+void SetFilmStep(float seconds);
+
 // Tests.
 void ForgetForTest();
 // Which of `count` directions over the upper half of the sphere ray i takes.

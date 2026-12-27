@@ -80,6 +80,25 @@ TEST(World_MenuLoadingAndWorldAreToldApart) {
     CHECK(Read().place == Place::kMenu);
 }
 
+// While a film is recorded the game counts a sixtieth of a second for a picture
+// that takes a third of one to write; what the mod fades has to do the same.
+TEST(World_DuringARecordingTimeIsTheFilms) {
+    FakeGame game;
+    REQUIRE(world::Ready(nullptr));
+    game.EnterWorld();
+    ReadAfter(0);  // the first frame has no length
+    const Frame before = ReadAfter(0.02);
+    CHECK(std::fabs(before.dt - 0.02f) < 1e-4f);
+    world::SetFilmStep(1 / 60.0f);
+    const Frame first = ReadAfter(0.3), second = ReadAfter(0.3);
+    CHECK(std::fabs(second.dt - 1 / 60.0f) < 1e-5f);
+    CHECK(std::fabs(second.now - first.now - 1 / 60.0) < 1e-6);
+    world::SetFilmStep(0);
+    const Frame after = ReadAfter(0.02);
+    CHECK(std::fabs(after.dt - 0.02f) < 1e-4f);
+    CHECK(std::fabs(after.now - second.now - 0.02) < 1e-6);
+}
+
 TEST(World_TheMainCameraStandsInWhenThePlayerHasNone) {
     FakeGame game;
     REQUIRE(world::Ready(nullptr));

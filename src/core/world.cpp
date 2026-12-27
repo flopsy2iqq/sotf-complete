@@ -162,7 +162,9 @@ struct Time {
 };
 
 struct State {
-    double start = -1, last = 0;  // RealSeconds
+    double last = -1;  // RealSeconds
+    double now = 0;
+    float film = 0;    // seconds a frame stands for in a recording
     uint64_t number = 0;
     // The world: its LocalPlayer, and how long one is in it (-1: still loading).
     uint32_t world = 1;
@@ -296,14 +298,17 @@ float OpennessOf(float freeShare) {
 
 bool Ready(std::string* error) { return sc_bindings.Resolve(error); }
 
+void SetFilmStep(float seconds) { S().film = seconds; }
+
 void Fill(Frame* f) {
     State& s = S();
     const double t = RealSeconds();
-    if (s.start < 0) s.start = s.last = t;
-    f->number = ++s.number;
-    f->now = t - s.start;
-    f->dt = static_cast<float>(std::min(t - s.last, 0.1));
+    const double passed = s.film > 0 ? s.film : s.last < 0 ? 0 : t - s.last;
     s.last = t;
+    s.now += passed;
+    f->number = ++s.number;
+    f->now = s.now;
+    f->dt = static_cast<float>(std::min(passed, 0.1));
     f->gameDt = unity::DeltaTime();
 
     f->place = Place::kMenu;

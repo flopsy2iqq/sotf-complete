@@ -33,6 +33,7 @@
 #include "host.h"
 #include "runner.h"
 #include "settings.h"
+#include "world.h"
 
 namespace sc {
 
@@ -580,7 +581,7 @@ private:
         part("the clock", [&] {
             if (std::exchange(timeSet_, false)) SetTimeSpeed(1);
             if (std::exchange(scaleSet_, false)) SetTimeScale(1);
-            if (std::exchange(recordStep_, 0.0f) > 0) SetCaptureDelta(0);
+            if (std::exchange(recordStep_, 0.0f) > 0) Film(0);
         });
         part("the season", [&] {
             if (Obj* s = std::exchange(seasonSet_, false) ? unity::OrNull(SeasonsInstance()) : nullptr) UnlockSeason(s);
@@ -1104,7 +1105,7 @@ private:
         if (Same(a[0], "off")) {
             if (recordStep_ > 0) LOGI("autopilot:   %d pictures", recorded_);
             recordStep_ = 0;
-            SetCaptureDelta(0);
+            Film(0);
             return true;
         }
         const float fps = std::clamp(a.size() > 1 ? Number(a[1]) : 60.0f, 10.0f, 240.0f);
@@ -1112,8 +1113,13 @@ private:
         recordFolder_.resize(recordFolder_.size() - 2);
         recorded_ = 0;
         recordStep_ = 1 / fps;
-        SetCaptureDelta(recordStep_);
+        Film(recordStep_);
         return true;
+    }
+    // For the game and for the mod's own fades alike.
+    static void Film(float step) {
+        SetCaptureDelta(step);
+        world::SetFilmStep(step);
     }
 
     bool OnFailure(const Args& a, const Frame&) {
