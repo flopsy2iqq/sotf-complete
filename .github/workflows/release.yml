@@ -1,8 +1,8 @@
 # Publishes a release for a pushed tag v<major.minor.patch>: build.yml builds and
 # tests the tag, then this workflow checks that the tag matches the project
-# VERSION and that CHANGELOG.md has a dated section for it, attests the zip and
-# the two programs in it (GitHub build provenance), and creates the GitHub release
-# with the zip and its checksum attached.
+# VERSION and that CHANGELOG.md has a dated section for it, attests the zip for
+# Windows, the tar.gz for Linux and the programs in them (GitHub build provenance),
+# and creates the GitHub release with both packages and their checksums attached.
 name: release
 
 on:
@@ -37,6 +37,12 @@ jobs:
           name: sotf-complete-${{ needs.build.outputs.version }}
           path: dist
 
+      - name: Download the release tar.gz for Linux
+        uses: actions/download-artifact@v4
+        with:
+          name: sotf-complete-${{ needs.build.outputs.version }}-linux
+          path: dist/linux
+
       # Fails, before anything is published, when the tag is not v<VERSION> or
       # CHANGELOG.md has no dated section for VERSION.
       - name: Write the release notes
@@ -44,16 +50,19 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           powershell -NoProfile -ExecutionPolicy Bypass -File tools\release-notes.ps1 -Tag $env:GITHUB_REF_NAME `
-              -Zip "dist\package\sotf-complete-$env:VERSION.zip" -OutFile dist\release-notes.md
+              -Zip "dist\package\sotf-complete-$env:VERSION.zip" `
+              -Linux "dist\linux\package\sotf-complete-$env:VERSION-linux.tar.gz" -OutFile dist\release-notes.md
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Attest the zip and the two programs in it
+      - name: Attest both packages and the programs in them
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: |
             dist/package/sotf-complete-${{ needs.build.outputs.version }}.zip
             dist/Release/hid.dll
             dist/installer/release/sotf-complete-setup.exe
+            dist/linux/package/sotf-complete-${{ needs.build.outputs.version }}-linux.tar.gz
+            dist/linux/installer/x86_64-unknown-linux-musl/release/sotf-complete-setup
 
       - name: Create the GitHub release
         shell: powershell
@@ -62,10 +71,11 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           $zip = "dist\package\sotf-complete-$env:VERSION.zip"
+          $linux = "dist\linux\package\sotf-complete-$env:VERSION-linux.tar.gz"
           # Versions before 1.0 are betas, and GitHub shows them as pre-releases.
           $beta = @()
           $title = "sotf-complete $env:VERSION"
           if ($env:VERSION -like '0.*') { $beta = @('--prerelease'); $title += ' beta' }
-          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" --verify-tag @beta `
+          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" $linux "$linux.sha256" --verify-tag @beta `
               --title $title --notes-file dist\release-notes.md
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

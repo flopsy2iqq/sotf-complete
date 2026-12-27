@@ -1,7 +1,9 @@
 # Checks every push to main and every pull request: tests and builds the setup
 # program (Rust) and the mod (C++), tests the release scripts, and uploads the
-# release zip with the two programs in it as a workflow artifact. release.yml
-# calls this workflow for a tag and publishes what it built.
+# release zip with the two programs in it as a workflow artifact. A second job does
+# the same for Linux: it builds the setup program for it, packs it with the mod's
+# files out of the zip, and tests that package, with Wine too. release.yml calls this
+# workflow for a tag and publishes what it built.
 #
 # Nothing here needs the game. Tests that do carry the CTest label needs-game.
 name: build
@@ -96,4 +98,86 @@ jobs:
             build/package/sotf-complete-${{ steps.meta.outputs.version }}.zip.sha256
             build/Release/hid.dll
             build/installer/release/sotf-complete-setup.exe
+          if-no-files-found: error
+
+      # A small program that uses hid.dll as the game does, for the test with Wine.
+      - name: Build the stand-in for the game
+        shell: cmd
+        run: |
+          mkdir build\wine-probe
+          rustc --edition 2021 -C target-feature=+crt-static -o build\wine-probe\SonsOfTheForest.exe tools\wine-probe.rs
+
+      - name: Upload the stand-in for the game
+        uses: actions/upload-artifact@v4
+        with:
+          name: wine-probe
+          path: build/wine-probe/SonsOfTheForest.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  linux:
+    needs: build
+    # Not the latest one: the Wine of a later Ubuntu may take the mod's hid.dll by
+    # itself, and the test then could not show what the setup program is needed for.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      TARGET: x86_64-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@v4
+
+      # The runner brings Rust with it; this adds the C library that is linked in.
+      - name: Rust for programs that run on every distribution
+        run: rustup target add "$TARGET"
+
+      # In installer/, because its .cargo/config.toml belongs to this target.
+      - name: Setup program, tests
+        working-directory: installer
+        run: cargo test --locked --offline --no-fail-fast --target "$TARGET"
+
+      - name: Setup program, release build
+        working-directory: installer
+        run: cargo build --release --locked --offline --target "$TARGET"
+
+      - name: Download the release zip
+        uses: actions/download-artifact@v4
+        with:
+          name: sotf-complete-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Build the release tar.gz
+        run: >
+          python3 tools/make-linux-package.py --zip "dist/package/sotf-complete-$VERSION.zip"
+          --setup "build/installer/$TARGET/release/sotf-complete-setup" --out build/package
+
+      - name: Install and uninstall in a made-up Steam
+        run: python3 tools/test-linux-package.py "build/package/sotf-complete-$VERSION-linux.tar.gz"
+
+      - name: Download the stand-in for the game
+        uses: actions/download-artifact@v4
+        with:
+          name: wine-probe
+          path: dist/wine-probe
+
+      - name: Install Wine
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends wine wine64
+
+      - name: Wine takes the mod's hid.dll because of the setup program
+        timeout-minutes: 10
+        run: >
+          python3 tools/test-linux-package.py "build/package/sotf-complete-$VERSION-linux.tar.gz"
+          --wine dist/wine-probe
+
+      - name: Upload the release tar.gz
+        uses: actions/upload-artifact@v4
+        with:
+          name: sotf-complete-${{ needs.build.outputs.version }}-linux
+          path: |
+            build/package/sotf-complete-${{ needs.build.outputs.version }}-linux.tar.gz
+            build/package/sotf-complete-${{ needs.build.outputs.version }}-linux.tar.gz.sha256
+            build/installer/x86_64-unknown-linux-musl/release/sotf-complete-setup
           if-no-files-found: error

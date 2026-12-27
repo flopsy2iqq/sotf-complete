@@ -5,6 +5,8 @@ use std::path::Path;
 
 pub struct Scrubber {
     names: Vec<(Vec<char>, &'static str)>,
+    /// Whether `/home/<name>` is a user's folder, as on Linux.
+    homes: bool,
 }
 
 /// A replacement and how many characters it takes the place of.
@@ -21,9 +23,24 @@ impl Scrubber {
             .map(|(name, mark)| (lower(name), mark))
             .filter(|(name, _)| name.len() >= 3)
             .collect();
-        Scrubber { names }
+        Scrubber { names, homes: false }
     }
 
+    /// The same for texts from Linux, where a user's folder is `/home/<name>`. Wine
+    /// shows it to the game as `Z:\home\<name>`.
+    pub fn with_homes(self) -> Scrubber {
+        Scrubber { homes: true, ..self }
+    }
+
+    #[cfg(unix)]
+    pub fn of_this_pc() -> Scrubber {
+        let var = |name| std::env::var(name).unwrap_or_default();
+        let home = var("HOME");
+        let folder = Path::new(&home).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+        Scrubber::new(&[&var("USER"), &var("LOGNAME"), &folder], &crate::linux::computer_name()).with_homes()
+    }
+
+    #[cfg(windows)]
     pub fn of_this_pc() -> Scrubber {
         let var = |name| std::env::var(name).unwrap_or_default();
         let profile = var("USERPROFILE");
@@ -42,6 +59,7 @@ impl Scrubber {
                 .or_else(|| self.name(&chars, at))
                 .or_else(|| steam_id(&chars, at))
                 .or_else(|| account_folder(&chars, at))
+                .or_else(|| self.homes.then(|| home_folder(&chars, at)).flatten())
                 .or_else(|| network_address(&chars, at));
             match hit {
                 Some((length, mark)) => {
@@ -164,6 +182,15 @@ fn account_folder(text: &[char], at: usize) -> Hit {
     let length = digits(text, at);
     let name = (at - slashes).checked_sub("userdata".len())?;
     (slashes > 0 && length > 0 && starts(text, name, "userdata")).then_some((length, "<id>"))
+}
+
+/// The name in `/home/<name>`, also when it is too short to be looked for alone.
+fn home_folder(text: &[char], at: usize) -> Hit {
+    let slashes = text[..at].iter().rev().take_while(|c| "\\/".contains(**c)).count();
+    let home = (at - slashes).checked_sub("home".len())?;
+    let below_root = home > 0 && "\\/".contains(text[home - 1]);
+    let length = run(text, at, |c| in_name(c) || c == '.');
+    (slashes > 0 && length > 0 && below_root && starts(text, home, "home")).then_some((length, "<user>"))
 }
 
 /// 192.168.1.20:27015. Without a port it may as well be a version number.

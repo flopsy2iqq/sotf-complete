@@ -8,8 +8,9 @@ license = "GPL-3.0-only"
 repository = "https://github.com/flopsy2iqq/sotf-complete"
 publish = false
 
-# No dependencies on purpose: std and a few Windows functions (src\win32.rs) are
-# enough, and a program that changes a game folder should be short to read.
+# No dependencies on purpose: std and a few functions of the system (src\win32.rs,
+# src\linux.rs) are enough, and a program that changes a game folder should be short
+# to read.
 [dependencies]
 
 [lib]

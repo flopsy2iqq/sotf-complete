@@ -7,10 +7,14 @@
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Quality {
+    /// Picked for this computer: the mod starts with the preset that suits the graphics
+    /// card, the processor, the memory and the resolution, and corrects itself by the
+    /// frame times it measures.
     Auto,
     Low,
     Medium,
     High,
+    Ultra,
 }
 
 impl Quality {
@@ -20,6 +24,7 @@ impl Quality {
             "low" => Some(Quality::Low),
             "medium" => Some(Quality::Medium),
             "high" => Some(Quality::High),
+            "ultra" => Some(Quality::Ultra),
             _ => None,
         }
     }
@@ -29,6 +34,7 @@ impl Quality {
             Quality::Low => "low",
             Quality::Medium => "medium",
             Quality::High => "high",
+            Quality::Ultra => "ultra",
         }
     }
     pub fn next(self) -> Quality {
@@ -36,7 +42,8 @@ impl Quality {
             Quality::Auto => Quality::Low,
             Quality::Low => Quality::Medium,
             Quality::Medium => Quality::High,
-            Quality::High => Quality::Auto,
+            Quality::High => Quality::Ultra,
+            Quality::Ultra => Quality::Auto,
         }
     }
 }
@@ -73,18 +80,18 @@ fn kind(line: &[u8]) -> Line {
 }
 
 /// The lines of a text, each with its line ending.
-fn lines(text: &[u8]) -> Vec<&[u8]> {
+pub(crate) fn lines(text: &[u8]) -> Vec<&[u8]> {
     text.split_inclusive(|b| *b == b'\n').collect()
 }
 
-fn newline(text: &[u8]) -> &'static [u8] {
+pub(crate) fn newline(text: &[u8]) -> &'static [u8] {
     match text.iter().position(|b| *b == b'\n') {
         Some(at) if at == 0 || text[at - 1] != b'\r' => b"\n",
         _ => b"\r\n",
     }
 }
 
-fn end_line(out: &mut Vec<u8>, newline: &[u8]) {
+pub(crate) fn end_line(out: &mut Vec<u8>, newline: &[u8]) {
     if !out.is_empty() && !out.ends_with(b"\n") {
         out.extend_from_slice(newline);
     }

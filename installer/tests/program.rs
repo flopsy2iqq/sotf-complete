@@ -8,13 +8,14 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
-use setup::{pe, win32};
+#[cfg(windows)]
+use setup::pe;
 use support::*;
 
 const EXE: &str = env!("CARGO_BIN_EXE_sotf-complete-setup");
 
 fn run(exe: &Path, args: &[&str], input: &str) -> Output {
-    assert!(!win32::process_running(setup::GAME_EXE), "close the game first: the program refuses to work while it runs");
+    assert!(!os::process_running(setup::GAME_EXE), "close the game first: the program refuses to work while it runs");
     let mut child = Command::new(exe)
         .args(args)
         .stdin(Stdio::piped())
@@ -35,19 +36,25 @@ fn code(output: &Output, expected: i32) {
 fn it_installs_and_the_installed_copy_uninstalls() {
     let temp = Temp::new("program");
     let game = fake_game(&temp);
+    let registry = fake_prefix(&temp);
     let before = snapshot(&game);
     let package = package_v1(&temp);
     fs::copy(EXE, &package.exe).unwrap();
     let folder = game.display().to_string();
     code(&run(&package.exe, &["--install", "--game", &folder, "--quality", "high"], ""), 0);
+    assert_eq!(read(&registry).contains("\"hid\"=\"native,builtin\""), cfg!(unix), "only Linux has a Proton to tell");
     assert_eq!(fs::read(game.join("hid.dll")).unwrap(), our_dll("v1"));
-    assert!(read(&game.join(setup::INI)).contains("quality=high"));
+    assert!(read(&within(&game, setup::INI)).contains("quality=high"));
 
     // "n": do not keep the settings.
-    code(&run(&game.join(setup::SETUP), &["--uninstall"], "n\n"), 0);
-    fs::remove_file(game.join(setup::SETUP)).unwrap();
-    fs::remove_dir(game.join("sotf-complete")).unwrap();
+    code(&run(&within(&game, setup::SETUP), &["--uninstall"], "n\n"), 0);
+    if cfg!(windows) {
+        fs::remove_file(within(&game, setup::SETUP)).unwrap();
+        fs::remove_dir(game.join("sotf-complete")).unwrap();
+    }
+    assert!(!game.join("sotf-complete").exists());
     assert_eq!(snapshot(&game), before);
+    assert_eq!(read(&registry), USER_REG);
 }
 
 /// PowerShell 5.1 with a UTF-8 console puts a byte order mark before what it pipes.
@@ -55,6 +62,7 @@ fn it_installs_and_the_installed_copy_uninstalls() {
 fn an_answer_after_a_byte_order_mark_counts() {
     let temp = Temp::new("bom");
     let game = fake_game(&temp);
+    fake_prefix(&temp);
     let before = snapshot(&game);
     let package = package_v1(&temp);
     fs::copy(EXE, &package.exe).unwrap();
@@ -68,6 +76,7 @@ fn an_answer_after_a_byte_order_mark_counts() {
 fn a_menu_without_a_keyboard_ends_with_its_input() {
     let temp = Temp::new("piped");
     let game = fake_game(&temp);
+    fake_prefix(&temp);
     let package = package_v1(&temp);
     fs::copy(EXE, &package.exe).unwrap();
     code(&run(&package.exe, &[&game.display().to_string()], "0\n"), 0);
@@ -83,9 +92,10 @@ fn a_wrong_command_line_has_its_own_exit_code() {
     code(&run(Path::new(EXE), &["--help"], ""), 0);
 }
 
+#[cfg(windows)]
 #[test]
 fn it_says_who_it_is_and_asks_for_no_rights() {
-    let info = win32::file_version(Path::new(EXE)).expect("a version resource; the build needs rc.exe of the Windows SDK");
+    let info = os::file_version(Path::new(EXE)).expect("a version resource; the build needs rc.exe of the Windows SDK");
     assert_eq!(info.product, "sotf-complete");
     assert_eq!(info.version, format!("{}.0", setup::VERSION));
     let bytes = fs::read(EXE).unwrap();
@@ -94,6 +104,7 @@ fn it_says_who_it_is_and_asks_for_no_rights() {
     assert!(holds("longPathAware"));
 }
 
+#[cfg(windows)]
 #[test]
 fn it_runs_without_the_visual_cpp_redistributable() {
     let bytes = fs::read(EXE).unwrap();

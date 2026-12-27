@@ -3,7 +3,7 @@
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
-use crate::{dialog, win32};
+use crate::os;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lang {
@@ -37,9 +37,11 @@ pub trait Ui {
     /// Whether a person sits in front of it, so that a window may open.
     fn interactive(&self) -> bool;
     fn say(&mut self, tone: Tone, text: &str);
+    /// Wipes everything that was said; false when this is no window to wipe.
+    fn clear(&mut self) -> bool;
     /// The next key; `None` when there is nobody to press one.
     fn key(&mut self) -> Option<char>;
-    /// Explorer's folder window; `None` when it was cancelled.
+    /// The system's window for choosing a folder; `None` when it was cancelled.
     fn pick_folder(&mut self, title: &str, start: Option<&Path>) -> Option<PathBuf>;
 }
 
@@ -74,6 +76,7 @@ pub fn ask(ui: &mut dyn Ui, question: &str, default: bool) -> Option<bool> {
 
 pub struct Console {
     lang: Lang,
+    /// The output is a console that understands escape sequences.
     colours: bool,
     keyboard: bool,
 }
@@ -81,16 +84,16 @@ pub struct Console {
 impl Console {
     pub fn new() -> Console {
         Console {
-            lang: if win32::russian() { Lang::Ru } else { Lang::En },
-            colours: win32::enable_colours(),
-            keyboard: win32::keyboard_attached(),
+            lang: if os::russian() { Lang::Ru } else { Lang::En },
+            colours: os::enable_colours(),
+            keyboard: os::keyboard_attached(),
         }
     }
 
     /// Keeps the window open until a key is pressed, when it would close with the
     /// program.
     pub fn hold(&mut self) {
-        if self.keyboard && win32::owns_console() {
+        if self.keyboard && os::owns_console() {
             self.say(Tone::Plain, "");
             self.say(Tone::Plain, &tr!(self.lang, "Press any key to close this window.", "Нажмите любую клавишу, чтобы закрыть окно."));
             self.key();
@@ -131,9 +134,22 @@ impl Ui for Console {
         let _ = out.flush();
     }
 
+    fn clear(&mut self) -> bool {
+        // Text that goes to a file or to another program stays whole.
+        if !self.colours || !self.keyboard {
+            return false;
+        }
+        // The visible part, then what was scrolled out of it. Windows' console moves
+        // its window while it does the first, so the cursor is sent home twice.
+        let mut out = std::io::stdout().lock();
+        let _ = write!(out, "\x1b[H\x1b[2J\x1b[3J\x1b[H");
+        let _ = out.flush();
+        true
+    }
+
     fn key(&mut self) -> Option<char> {
         if self.keyboard {
-            return win32::read_key();
+            return os::read_key();
         }
         let mut line = String::new();
         match std::io::stdin().lock().read_line(&mut line) {
@@ -144,7 +160,7 @@ impl Ui for Console {
     }
 
     fn pick_folder(&mut self, title: &str, start: Option<&Path>) -> Option<PathBuf> {
-        match dialog::pick_folder(title, start) {
+        match os::pick_folder(title, start) {
             Ok(folder) => folder,
             Err(e) => {
                 let text = tr!(

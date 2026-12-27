@@ -3,15 +3,21 @@
 //! Everything lives in Cargo's own temporary folder below the target folder, in a
 //! path with spaces, Cyrillic letters, brackets and an ampersand, and is deleted
 //! when the test ends. No test looks at the real game.
+//!
+//! Paths in the game folder are written with backslashes here, as the program itself
+//! does it; `within` and `snapshot` translate them on Linux.
 #![allow(dead_code)]
 
 use std::collections::{BTreeMap, VecDeque};
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use setup::app::Env;
+pub use setup::os;
+pub use setup::paths::within;
 use setup::ui::{Lang, Tone, Ui};
 
 /// What the game's UnityPlayer.dll takes from hid.dll (build of 2026-09-10).
@@ -34,7 +40,7 @@ impl Temp {
         &self.0
     }
     pub fn join(&self, rel: &str) -> PathBuf {
-        self.0.join(rel)
+        within(&self.0, rel)
     }
 }
 
@@ -61,7 +67,7 @@ pub fn snapshot(dir: &Path) -> BTreeMap<String, Vec<u8>> {
             if path.is_dir() {
                 walk(base, &path, out);
             } else {
-                out.insert(path.strip_prefix(base).unwrap().display().to_string(), fs::read(&path).unwrap());
+                out.insert(path.strip_prefix(base).unwrap().display().to_string().replace('/', "\\"), fs::read(&path).unwrap());
             }
         }
     }
@@ -80,8 +86,33 @@ pub fn fake_game(temp: &Temp) -> PathBuf {
     write(&game.join("SonsOfTheForest.exe"), "the game");
     write(&game.join("GameAssembly.dll"), "the game's code");
     write(&game.join("UnityPlayer.dll"), dll("Unity", &[], &[("KERNEL32.dll", &["Sleep"]), ("HID.DLL", HID_IMPORTS)]));
-    write(&game.join("SonsOfTheForest_Data\\globalgamemanagers"), "data");
+    write(&within(&game, "SonsOfTheForest_Data\\globalgamemanagers"), "data");
     game
+}
+
+/// A registry file the way wineserver writes it.
+pub const USER_REG: &str = "WINE REGISTRY Version 2
+;; All keys relative to \\\\User\\\\S-1-5-21-0-0-0-1000
+
+#arch=win64
+
+[Control Panel\\\\Desktop] 1766800000
+#time=1dc76b0a1b2c3d4
+\"FontSmoothing\"=\"2\"
+\"UserPreferencesMask\"=hex:10,00,02,80,10,00,02,80,10,00,02,80,10,00,02,80,10,\\
+  00,02,80
+
+[Software\\\\Wine\\\\DllOverrides] 1766800000
+#time=1dc76b0a1b2c3d4
+\"*d3dcompiler_47\"=\"native\"
+@=\"\\x43f\\x440\"
+";
+
+/// The Wine prefix that Steam makes for `fake_game`; returns its registry file.
+pub fn fake_prefix(temp: &Temp) -> PathBuf {
+    let file = temp.join("SteamLibrary\\steamapps\\compatdata\\1326470\\pfx\\user.reg");
+    write(&file, USER_REG);
+    file
 }
 
 /// The mod's DLL: it exports what the game imports and carries the mod's name.
@@ -99,13 +130,13 @@ pub struct FakePackage {
 /// An unpacked release zip. `files` are paths in the game folder.
 pub fn fake_package(temp: &Temp, name: &str, files: &[(&str, &[u8])]) -> FakePackage {
     let dir = temp.join(name);
-    let exe = dir.join("sotf-complete-setup.exe");
+    let exe = dir.join(setup::PROGRAM);
     write(&exe, format!("the setup program of {name}"));
     let mut sums = String::new();
     for (rel, bytes) in files {
-        let path = dir.join("files").join(rel);
+        let path = within(&dir.join("files"), rel);
         write(&path, bytes);
-        sums += &format!("{}  files/{}\n", setup::win32::sha256(bytes), rel.replace('\\', "/"));
+        sums += &format!("{}  files/{}\n", os::sha256(bytes), rel.replace('\\', "/"));
     }
     write(&dir.join("SHA256SUMS.txt"), sums);
     FakePackage { dir, exe }
@@ -149,7 +180,47 @@ pub fn env(temp: &Temp, exe: &Path) -> Env {
         writable: Box::new(|_| Ok(true)),
         elevated: false,
         elevate: Box::new(|_| panic!("asked for administrator rights")),
+        proton_busy: None,
     }
+}
+
+/// The hid.dll of Windows, or on Linux a DLL that says the same about itself.
+pub fn windows_hid() -> Vec<u8> {
+    #[cfg(windows)]
+    return fs::read(os::system_dir().join("hid.dll")).unwrap();
+    #[cfg(unix)]
+    return versioned("hid.dll of Windows", [10, 0, 19041, 1], "Microsoft® Windows® Operating System");
+}
+
+/// A DLL with a version resource, as far as `pe::version` reads one.
+pub fn versioned(marker: &str, numbers: [u16; 4], product: &str) -> Vec<u8> {
+    let wide = |text: &str| -> Vec<u8> { text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect() };
+    let mut bytes = dll(marker, HID_IMPORTS, &[]);
+    bytes.extend([0xBD, 0x04, 0xEF, 0xFE, 0, 0, 1, 0]);
+    for i in [1, 0, 3, 2] {
+        bytes.extend(numbers[i].to_le_bytes());
+    }
+    for text in ["FileVersion", "x", "ProductName", "", product] {
+        bytes.extend(wide(text));
+    }
+    bytes
+}
+
+/// Unpacks an archive with a program of the system.
+pub fn unzip(archive: &Path, out: &Path) {
+    fs::create_dir_all(out).unwrap();
+    // tar.exe takes its arguments in the ANSI code page, so on an English Windows it
+    // cannot open a path with Cyrillic letters. A relative name avoids the path.
+    fs::copy(archive, out.join("a.zip")).unwrap();
+    #[cfg(windows)]
+    let mut program = Command::new(os::system_dir().join("tar.exe"));
+    #[cfg(windows)]
+    program.arg("-xf");
+    #[cfg(unix)]
+    let mut program = Command::new("unzip");
+    let done = program.arg("a.zip").current_dir(out).output().unwrap();
+    assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
+    fs::remove_file(out.join("a.zip")).unwrap();
 }
 
 /// Records the command line the program would start with administrator rights.
@@ -171,7 +242,12 @@ pub struct Script {
     pub keys: VecDeque<char>,
     pub folders: VecDeque<Option<PathBuf>>,
     pub offered: Vec<Option<PathBuf>>,
+    /// Everything that was said.
     pub said: String,
+    /// What was said since the window was last wiped.
+    pub screen: String,
+    /// What each wipe took away.
+    pub wiped: Vec<String>,
 }
 
 impl Script {
@@ -183,6 +259,8 @@ impl Script {
             folders: VecDeque::new(),
             offered: Vec::new(),
             said: String::new(),
+            screen: String::new(),
+            wiped: Vec::new(),
         }
     }
     pub fn silent() -> Script {
@@ -208,8 +286,14 @@ impl Ui for Script {
         self.interactive
     }
     fn say(&mut self, _tone: Tone, text: &str) {
-        self.said.push_str(text);
-        self.said.push('\n');
+        for part in [text, "\n"] {
+            self.said.push_str(part);
+            self.screen.push_str(part);
+        }
+    }
+    fn clear(&mut self) -> bool {
+        self.wiped.push(std::mem::take(&mut self.screen));
+        self.interactive
     }
     fn key(&mut self) -> Option<char> {
         self.keys.pop_front()

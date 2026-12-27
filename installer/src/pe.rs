@@ -4,6 +4,15 @@
 //! when a function it needs is missing there. So the installer compares what the
 //! game's own UnityPlayer.dll asks for with what the mod's hid.dll offers.
 
+/// What the version resource of a DLL or program says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileVersion {
+    /// Four numbers, such as 6.8.0.2155.
+    pub version: String,
+    /// ProductName, or an empty text.
+    pub product: String,
+}
+
 struct Image<'a> {
     bytes: &'a [u8],
     /// Address, size and place in the file of every section.
@@ -121,4 +130,27 @@ pub fn imports_from(bytes: &[u8], dll: &str) -> Option<Vec<String>> {
         }
     }
     Some(out)
+}
+
+/// The version resource, for Linux, which has no function for it. `win32` asks
+/// Windows, and a test compares the two. The numbers follow a signature of their own
+/// (VS_FIXEDFILEINFO), and ProductName follows them, in UTF-16 as everything there.
+pub fn version(bytes: &[u8]) -> Option<FileVersion> {
+    // The signature, and the version of this structure, which is always 1.0.
+    const FIXED: [u8; 8] = [0xBD, 0x04, 0xEF, 0xFE, 0, 0, 1, 0];
+    let rest = &bytes[find(bytes, &FIXED)?..];
+    let part = |at| u16_at(rest, at);
+    let version = format!("{}.{}.{}.{}", part(10)?, part(8)?, part(14)?, part(12)?);
+    let name: Vec<u8> = "ProductName\0".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let product = find(rest, &name).map(|at| {
+        // Zeros fill up to the next multiple of four bytes.
+        let text = rest[at + name.len()..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]]));
+        let text: Vec<u16> = text.skip_while(|c| *c == 0).take_while(|c| *c != 0).take(256).collect();
+        String::from_utf16_lossy(&text).trim().to_string()
+    });
+    Some(FileVersion { version, product: product.unwrap_or_default() })
+}
+
+fn find(bytes: &[u8], what: &[u8]) -> Option<usize> {
+    bytes.windows(what.len()).position(|w| w == what)
 }

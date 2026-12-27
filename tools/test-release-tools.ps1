@@ -153,6 +153,14 @@ try {
     Assert-Tool (Invoke-Tool 'release-notes.ps1' ($common + @('-Version', '0.1.0', '-Tag', 'v0.1.0'))) 0 'notes.md' 'the notes are written'
     $text = if (Test-Path -LiteralPath $notes) { [IO.File]::ReadAllText($notes) } else { '' }
     Check ($text.Contains('- first thing') -and -not $text.Contains('later') -and $text.Contains($sha) -and $text.Contains('gh attestation verify')) 'they hold the section, the checksum and the check'
+    Check (-not $text.Contains('Linux')) 'and nothing about Linux without its package'
+    $tar = Join-Path $WorkRoot 'sotf-complete-0.1.0-linux.tar.gz'
+    Write-Text $tar 'the package for Linux'
+    $tarSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $tar).Hash.ToLowerInvariant()
+    Assert-Tool (Invoke-Tool 'release-notes.ps1' ($common + @('-Version', '0.1.0', '-Tag', 'v0.1.0', '-Linux', $tar))) 0 'notes.md' 'the notes are written with the package for Linux'
+    $text = [IO.File]::ReadAllText($notes)
+    Check ($text.Contains("| ``$sha`` |`n| ``sotf-complete-0.1.0-linux.tar.gz`` | ``$tarSha`` |`n") -and $text.Contains('INSTALL.md#linux')) 'they hold both checksums and the way to the Linux guide'
+    Assert-Tool (Invoke-Tool 'release-notes.ps1' ($common + @('-Version', '0.1.0', '-Tag', 'v0.1.0', '-Linux', $zip))) 1 'linux.tar.gz' 'another file is not taken for the package for Linux'
     Assert-Tool (Invoke-Tool 'release-notes.ps1' ($common + @('-Version', '0.1.0', '-Tag', 'v0.1.1'))) 1 'v0.1.1' 'a tag of another version is refused'
     Assert-Tool (Invoke-Tool 'release-notes.ps1' ($common + @('-Version', '0.2.0', '-Tag', 'v0.2.0'))) 1 'unreleased' 'a section without a date is not released'
     Assert-Tool (Invoke-Tool 'release-notes.ps1' @('-Changelog', $log, '-Version', '0.2.0')) 0 'later' 'without a zip the section is only checked'

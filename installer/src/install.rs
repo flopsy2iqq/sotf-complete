@@ -9,7 +9,9 @@ use crate::game::{self, Hid};
 use crate::ini::{self, Quality};
 use crate::manifest::{Entry, Manifest};
 use crate::package::Package;
-use crate::{win32, BACKUP_DIR, HID, INI, MANIFEST, SETUP, VERSION};
+use crate::paths::{replace, within};
+use crate::proton::Written;
+use crate::{os, BACKUP_DIR, HID, INI, MANIFEST, SETUP, VERSION};
 
 pub struct Request<'a> {
     pub game: &'a Path,
@@ -63,18 +65,23 @@ fn copy(request: &Request, undo: &mut Undo) -> Step<Option<Done>> {
     };
     // An unreadable record is replaced by a new one.
     let old = Manifest::load(game).ok().flatten();
-    let mut manifest = Manifest { version: VERSION.into(), files: Vec::new(), backups: old.iter().flat_map(|m| m.backups.clone()).collect() };
+    let mut manifest = Manifest {
+        version: VERSION.into(),
+        files: Vec::new(),
+        backups: old.iter().flat_map(|m| m.backups.clone()).collect(),
+        proton: old.as_ref().and_then(|m| m.proton),
+    };
     let mut done = Done::default();
 
     let foreign = match game::hid(game, old.as_ref()).map_err(at(HID))? {
         Hid::Foreign(_) if !request.replace_foreign => return Ok(None),
-        Hid::Foreign(_) => Some(fs::read(game.join(HID)).map_err(at(HID))?),
+        Hid::Foreign(_) => Some(fs::read(within(game, HID)).map_err(at(HID))?),
         Hid::Absent | Hid::Ours => None,
     };
 
     let mut put = |undo: &mut Undo, path: &str, bytes: &[u8]| -> Step<()> {
-        undo.write(&game.join(path), bytes).map_err(at(path))?;
-        manifest.files.push(Entry { path: path.into(), sha256: win32::sha256(bytes) });
+        undo.write(&within(game, path), bytes).map_err(at(path))?;
+        manifest.files.push(Entry { path: path.into(), sha256: os::sha256(bytes) });
         Ok(())
     };
     let mut dll = None;
@@ -82,7 +89,7 @@ fn copy(request: &Request, undo: &mut Undo) -> Step<Option<Done>> {
         if file.path.eq_ignore_ascii_case(HID) {
             dll = Some(file);
         } else if file.path.eq_ignore_ascii_case(INI) {
-            let (mut text, added) = settings(&game.join(INI), &file.bytes).map_err(at(INI))?;
+            let (mut text, added) = settings(&within(game, INI), &file.bytes).map_err(at(INI))?;
             if let Some(quality) = request.quality {
                 text = ini::set(&text, "general", "quality", quality.text());
             }
@@ -93,21 +100,22 @@ fn copy(request: &Request, undo: &mut Undo) -> Step<Option<Done>> {
         }
     }
     put(undo, SETUP, &fs::read(request.exe).map_err(at(SETUP))?)?;
+    os::make_executable(&within(game, SETUP));
 
     if let Some(old) = &old {
         let dropped = old.files.iter().filter(|e| !e.path.eq_ignore_ascii_case(HID) && manifest.hash_of(&e.path).is_none());
         for entry in dropped {
-            let path = game.join(&entry.path);
+            let path = within(game, &entry.path);
             // A file the user changed is the user's now.
-            if fs::read(&path).is_ok_and(|bytes| win32::sha256(&bytes) == entry.sha256) {
+            if fs::read(&path).is_ok_and(|bytes| os::sha256(&bytes) == entry.sha256) {
                 undo.remove(&path).map_err(at(&entry.path))?;
             }
         }
     }
     if let Some(bytes) = foreign {
-        let sha256 = win32::sha256(&bytes);
+        let sha256 = os::sha256(&bytes);
         let path = format!("{BACKUP_DIR}\\{HID}.{}", &sha256[..8]);
-        undo.write(&game.join(&path), &bytes).map_err(at(&path))?;
+        undo.write(&within(game, &path), &bytes).map_err(at(&path))?;
         manifest.backups.retain(|b| b.path != path);
         manifest.backups.push(Entry { path: path.clone(), sha256 });
         done.backup = Some(path);
@@ -117,9 +125,16 @@ fn copy(request: &Request, undo: &mut Undo) -> Step<Option<Done>> {
     // The record comes before it, so that hid.dll never lies there without one.
     let dll = dll.expect("package::open checks that hid.dll is there");
     manifest.files.push(Entry { path: HID.into(), sha256: dll.sha256.clone() });
-    undo.write(&game.join(MANIFEST), manifest.to_text().as_bytes()).map_err(at(MANIFEST))?;
-    undo.write(&game.join(HID), &dll.bytes).map_err(at(HID))?;
+    undo.write(&within(game, MANIFEST), manifest.to_text().as_bytes()).map_err(at(MANIFEST))?;
+    undo.write(&within(game, HID), &dll.bytes).map_err(at(HID))?;
     Ok(Some(done))
+}
+
+/// Adds what was written into the registry of the game's Wine prefix to the record.
+pub fn record(game: &Path, written: Written) -> io::Result<()> {
+    let mut manifest = Manifest::load(game)?.ok_or(io::ErrorKind::NotFound)?;
+    manifest.proton = Some(written);
+    replace(&within(game, MANIFEST), manifest.to_text().as_bytes())
 }
 
 /// The user's ini with the new options, or the default one.
@@ -196,17 +211,4 @@ impl Undo {
         }
         failed
     }
-}
-
-/// Writes beside the file and renames, so that no half-written file is ever left
-/// under its name.
-fn replace(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(".sotf-complete-new");
-    let new = path.with_file_name(name);
-    let done = fs::write(&new, bytes).and_then(|()| fs::rename(&new, path));
-    if done.is_err() {
-        let _ = fs::remove_file(&new);
-    }
-    done
 }

@@ -8,9 +8,12 @@ use std::path::{Path, PathBuf};
 
 use crate::manifest::Manifest;
 use crate::privacy::Scrubber;
-use crate::win32::{self, registry_number, registry_text, Root};
+use crate::paths::within;
 use crate::zip::Archive;
-use crate::{steam, GAME_EXE, HID, INI, LOG_DIR, MANIFEST, MOD, VERSION};
+use crate::{os, proton, steam, GAME_EXE, HID, INI, LOG_DIR, MANIFEST, MOD, VERSION};
+
+#[cfg(unix)]
+pub use crate::linux::hardware;
 
 /// The most that is taken of one log.
 pub const LIMIT: usize = 8 << 20;
@@ -24,7 +27,7 @@ pub struct Collected {
 /// Writes the archive into the first of `folders` that takes it.
 pub fn collect(game: &Path, folders: &[PathBuf]) -> io::Result<Collected> {
     let scrubber = Scrubber::of_this_pc();
-    let time = win32::local_time();
+    let time = os::local_time();
     let mut zip = Archive::new(time);
     let mut add = |name: &str, bytes: Vec<u8>| {
         let text = String::from_utf8_lossy(&bytes);
@@ -32,13 +35,13 @@ pub fn collect(game: &Path, folders: &[PathBuf]) -> io::Result<Collected> {
     };
     let logs = log_files(game);
     for path in &logs {
-        match fs::read(game.join(path)) {
+        match fs::read(within(game, path)) {
             Ok(bytes) => add(path, shorten(bytes)),
             Err(e) => add(path, format!("this log could not be read: {e}").into_bytes()),
         }
     }
     for path in [INI, MANIFEST] {
-        if let Ok(bytes) = fs::read(game.join(path)) {
+        if let Ok(bytes) = fs::read(within(game, path)) {
             add(path, bytes);
         }
     }
@@ -64,7 +67,7 @@ pub fn collect(game: &Path, folders: &[PathBuf]) -> io::Result<Collected> {
 pub fn log_files(game: &Path) -> Vec<String> {
     let mut out: Vec<String> = [MOD, LOG_DIR]
         .into_iter()
-        .flat_map(|folder| files(&game.join(folder)).into_iter().map(move |name| format!("{folder}\\{name}")))
+        .flat_map(|folder| files(&within(game, folder)).into_iter().map(move |name| format!("{folder}\\{name}")))
         .filter(|path| path.to_lowercase().ends_with(".log"))
         .collect();
     out.sort();
@@ -104,8 +107,9 @@ fn versions(game: &Path) -> String {
         format!("installed: {installed}"),
         format!("game folder: {}", game.display()),
         format!("Steam build: {}", steam::build_id(game).unwrap_or_else(|| "unknown".into())),
-        String::new(),
     ];
+    out.extend(proton::describe(game));
+    out.push(String::new());
     for name in [
         GAME_EXE,
         "UnityPlayer.dll",
@@ -123,7 +127,7 @@ fn versions(game: &Path) -> String {
     out.push(String::new());
     out.push(format!("sotf-dlssg: {}", dlssg_version(game).unwrap_or_else(|| "no log of it".into())));
     for folder in ["Mods", "BepInEx\\plugins"] {
-        for name in files(&game.join(folder)).iter().filter(|n| n.to_lowercase().ends_with(".dll")) {
+        for name in files(&within(game, folder)).iter().filter(|n| n.to_lowercase().ends_with(".dll")) {
             out.extend(describe(game, &format!("{folder}\\{name}")));
         }
     }
@@ -131,22 +135,24 @@ fn versions(game: &Path) -> String {
 }
 
 fn describe(game: &Path, name: &str) -> Option<String> {
-    let path = game.join(name);
+    let path = within(game, name);
     let bytes = fs::read(&path).ok()?;
-    let version = win32::file_version(&path).map(|v| format!("{} {}, ", v.product, v.version)).unwrap_or_default();
-    Some(format!("{name}: {version}{} bytes, SHA-256 {}", bytes.len(), win32::sha256(&bytes)))
+    let version = os::file_version(&path).map(|v| format!("{} {}, ", v.product, v.version)).unwrap_or_default();
+    Some(format!("{name}: {version}{} bytes, SHA-256 {}", bytes.len(), os::sha256(&bytes)))
 }
 
 /// sotf-dlssg's DLL has no version resource; the first line of its log names the
 /// version: "... INFO sotf-dlssg 0.1.0 (DLSS Frame Generation ...".
 fn dlssg_version(game: &Path) -> Option<String> {
-    let bytes = fs::read(game.join("sotf-dlssg\\logs\\bridge.log")).ok()?;
+    let bytes = fs::read(within(game, "sotf-dlssg\\logs\\bridge.log")).ok()?;
     let first = String::from_utf8_lossy(bytes.split(|b| *b == b'\n').next()?).into_owned();
     let version = first.split_once("INFO sotf-dlssg ")?.1.split_whitespace().next()?;
     Some(format!("sotf-dlssg {version} by its last log"))
 }
 
+#[cfg(windows)]
 pub fn hardware() -> String {
+    use crate::win32::{self, registry_number, registry_text, Root};
     const WINDOWS: &str = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
     const CPU: &str = "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0";
     const PC: &str = "HARDWARE\\DESCRIPTION\\System\\BIOS";

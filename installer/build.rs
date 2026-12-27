@@ -1,4 +1,4 @@
-//! Gives the program its version resource and its manifest, with the resource
+//! Gives the program for Windows its version resource and its manifest, with the resource
 //! compiler of the Windows SDK (the linker of the same Visual Studio installation is
 //! needed anyway). `RC` names another rc.exe.
 
@@ -79,6 +79,9 @@ fn resource_compiler() -> Option<PathBuf> {
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=RC");
+    if env::var("CARGO_CFG_TARGET_OS").unwrap_or_default() != "windows" {
+        return;
+    }
     if !env::var("CARGO_CFG_TARGET_FEATURE").unwrap_or_default().contains("crt-static") {
         println!("cargo:warning=without crt-static (.cargo\\config.toml) the program needs the Visual C++ redistributable");
     }

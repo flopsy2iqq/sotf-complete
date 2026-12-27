@@ -4,7 +4,8 @@
 use std::fs;
 use std::path::Path;
 
-use crate::{manifest, win32, HID};
+use crate::paths::within;
+use crate::{manifest, os, HID};
 
 #[derive(Debug)]
 pub struct File {
@@ -26,7 +27,7 @@ pub enum Problem {
     Changed(String),
     /// A file the checksums do not name, or one that has no business in the game.
     Unknown(String),
-    /// Windows refused to read it; antivirus programs do that.
+    /// The system refused to read it; antivirus programs do that.
     Unreadable(String, String),
 }
 
@@ -61,12 +62,12 @@ pub fn open(dir: &Path) -> Result<Option<Package>, Problem> {
     let mut files = Vec::new();
     for (path, sha256) in listed {
         let shown = format!("files\\{path}");
-        let bytes = match fs::read(root.join(&path)) {
+        let bytes = match fs::read(within(&root, &path)) {
             Ok(bytes) => bytes,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(Problem::Missing(shown)),
             Err(e) => return Err(Problem::Unreadable(shown, e.to_string())),
         };
-        if win32::sha256(&bytes) != sha256 {
+        if os::sha256(&bytes) != sha256 {
             return Err(Problem::Changed(shown));
         }
         files.push(File { path, bytes, sha256 });
@@ -77,10 +78,12 @@ pub fn open(dir: &Path) -> Result<Option<Package>, Problem> {
 fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) -> std::io::Result<()> {
     for entry in fs::read_dir(dir)? {
         let path = entry?.path();
-        if path.is_dir() {
+        if cfg!(unix) && path.file_name().is_some_and(|name| name == ".directory") {
+            // KDE's file manager leaves it in a folder whose view was changed.
+        } else if path.is_dir() {
             walk(root, &path, out)?;
         } else if let Ok(rel) = path.strip_prefix(root) {
-            out.push(rel.to_string_lossy().into_owned());
+            out.push(rel.to_string_lossy().replace('/', "\\"));
         }
     }
     Ok(())
