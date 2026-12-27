@@ -1,0 +1,19 @@
+# The mod in the pause menu. In a loaded world; about 15 seconds. Pictures:
+# shots\pause_*.png.
+
+mark the pause menu
+menu pause
+wait 1
+screenshot pause_menu
+mark the page of the mod
+menu options
+menu tab mod
+wait 1
+screenshot pause_mod_page
+menu back
+wait 1
+screenshot pause_menu_again
+menu back
+wait 1
+screenshot pause_left
+mark the end
