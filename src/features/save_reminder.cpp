@@ -2,9 +2,8 @@
 // on. The game saves at a bed or a tent and nowhere by itself, and an evening
 // is lost more easily than one thinks.
 //
-// Every way to save ends with the small file that holds the name of the game;
-// that is where this hears of it. Only time that is played counts, not the
-// pause menu.
+// Every way to save goes through one function that writes the file; that is
+// where this hears of it. Only time that is played counts, not the pause menu.
 #include "events.h"
 #include "feature.h"
 #include "handy_keys.h"
@@ -17,7 +16,9 @@ namespace {
 
 SC_BINDINGS("save_reminder");
 SC_CLASS(Saves, "Sons.Save", "SaveGameManager");
-SC_METHOD(NameSave, Saves, "static System.Void CreateGameNameFile(System.String, System.String)", void(Obj*, Obj*));
+SC_METHOD(WriteSave, Saves,
+          "static System.Void WriteJsonZip(System.String, Sons.Save.SaveGameManager, System.String, System.Boolean)",
+          void(Obj*, Obj*, Obj*, bool));
 SC_CLASS(Actors, "Sons.Ai.Vail", "VailActorManager");
 SC_METHOD(InFight, Actors,
           "static System.Boolean IsPlayerInCombat(UnityEngine.Vector3, System.Single, System.Single, System.Boolean, System.Boolean)",
@@ -44,7 +45,7 @@ public:
     bool Resolve(std::string* error) override {
         instance = this;
         saved_.Remove();  // the tests resolve a feature once per game
-        return saved_.Place(NameSave, &OnSaved, "the game was saved, which leaves nothing in memory to look at", error);
+        return saved_.Place(WriteSave, &OnSaved, "the game was saved, which leaves nothing in memory to look at", error);
     }
 
     void Tick(const Frame& frame) override {
@@ -79,13 +80,13 @@ public:
     }
 
 private:
-    static void OnSaved(Obj* folder, Obj* name, const void* method) {
-        instance->saved_.Original()(folder, name, method);
+    static void OnSaved(Obj* folder, Obj* manager, Obj* name, bool flag, const void* method) {
+        instance->saved_.Original()(folder, manager, name, flag, method);
         instance->justSaved_ = true;
     }
 
     static inline SaveReminder* instance = nullptr;
-    events::Hook<void(Obj*, Obj*)> saved_;
+    events::Hook<void(Obj*, Obj*, Obj*, bool)> saved_;
     float unsaved_ = 0, quiet_ = 0;
     int reminded_ = 0;
     bool justSaved_ = false;

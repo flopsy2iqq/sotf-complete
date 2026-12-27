@@ -118,7 +118,7 @@ TEST(Zoom_AnotherKeyOrNone) {
     Looker w;
     for (sc::OptionBase* o : w.feature->Options())
         if (std::string(o->Key()) == "key") {
-            CHECK(o->Set("mouse5"));
+            CHECK(o->Set("mouse_5"));
             w.game.Ticks(1);
             w.Hold(w.kF);
             w.game.Ticks(5);

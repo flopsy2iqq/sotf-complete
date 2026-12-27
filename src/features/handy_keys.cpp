@@ -38,12 +38,6 @@ SC_ENUM(kN, "UnityEngine.InputSystem.Key.N", 28);
 SC_ENUM(kO, "UnityEngine.InputSystem.Key.O", 29);
 SC_ENUM(kU, "UnityEngine.InputSystem.Key.U", 35);
 SC_ENUM(kY, "UnityEngine.InputSystem.Key.Y", 39);
-SC_ENUM(kComma, "UnityEngine.InputSystem.Key.Comma", 7);
-SC_ENUM(kPeriod, "UnityEngine.InputSystem.Key.Period", 8);
-SC_ENUM(kUp, "UnityEngine.InputSystem.Key.UpArrow", 63);
-SC_ENUM(kDown, "UnityEngine.InputSystem.Key.DownArrow", 64);
-SC_ENUM(kLeft, "UnityEngine.InputSystem.Key.LeftArrow", 61);
-SC_ENUM(kRight, "UnityEngine.InputSystem.Key.RightArrow", 62);
 SC_ENUM(kHome, "UnityEngine.InputSystem.Key.Home", 68);
 SC_ENUM(kEnd, "UnityEngine.InputSystem.Key.End", 69);
 SC_ENUM(kPageUp, "UnityEngine.InputSystem.Key.PageUp", 67);
@@ -73,12 +67,12 @@ struct Named {
     const char* name;
     int32_t key;
 };
+// In capitals, as they stand on the keys: the page shows them so in every language.
 constexpr Named kFree[] = {
-    {"F", kF},         {"H", kH},       {"J", kJ},           {"K", kK},           {"N", kN},
-    {"O", kO},         {"U", kU},       {"Y", kY},           {"Comma", kComma},   {"Period", kPeriod},
-    {"Up", kUp},       {"Down", kDown}, {"Left", kLeft},     {"Right", kRight},   {"Home", kHome},
-    {"End", kEnd},     {"PageUp", kPageUp}, {"PageDown", kPageDown}, {"Insert", kInsert}, {"Delete", kDelete},
-    {"CapsLock", kCapsLock}, {"Mouse4", kMouseBack}, {"Mouse5", kMouseForward}, {"none", 0},
+    {"F", kF}, {"H", kH}, {"J", kJ}, {"K", kK}, {"N", kN}, {"O", kO}, {"U", kU}, {"Y", kY},
+    {"HOME", kHome}, {"END", kEnd}, {"PAGE_UP", kPageUp}, {"PAGE_DOWN", kPageDown},
+    {"INSERT", kInsert}, {"DELETE", kDelete}, {"CAPS_LOCK", kCapsLock},
+    {"MOUSE_4", kMouseBack}, {"MOUSE_5", kMouseForward}, {"none", 0},
 };
 
 Obj* ControlOf(int32_t key) {

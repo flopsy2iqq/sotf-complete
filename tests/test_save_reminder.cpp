@@ -7,7 +7,9 @@ namespace {
 
 SC_BINDINGS("test: save_reminder");
 SC_CLASS(Saves, "Sons.Save", "SaveGameManager");
-SC_METHOD(NameSave, Saves, "static System.Void CreateGameNameFile(System.String, System.String)", void(Obj*, Obj*));
+SC_METHOD(WriteSave, Saves,
+          "static System.Void WriteJsonZip(System.String, Sons.Save.SaveGameManager, System.String, System.Boolean)",
+          void(Obj*, Obj*, Obj*, bool));
 
 struct Evening : HandyPlayer {
     bool fight = false;
@@ -15,7 +17,7 @@ struct Evening : HandyPlayer {
     explicit Evening(std::vector<std::string> omit = {}) : HandyPlayer(std::move(omit)) {
         sc_bindings.Resolve(nullptr);
         game.On("Sons.Ai.Vail.VailActorManager::IsPlayerInCombat", [this](Call& c) { c.Return(fight); });
-        game.On("Sons.Save.SaveGameManager::CreateGameNameFile", [this](Call&) { ++saves; });
+        game.On("Sons.Save.SaveGameManager::WriteJsonZip", [this](Call&) { ++saves; });
         feature = &game.Only("save_reminder");
         game.Ticks(5, 0.5f);
     }
@@ -41,7 +43,7 @@ TEST(SaveReminder_AfterALongTimeAndNotAgainAtOnce) {
 TEST(SaveReminder_ASaveStartsItAnew) {
     Evening e;
     e.Minutes(20);
-    NameSave(nullptr, nullptr);
+    WriteSave(nullptr, nullptr, nullptr, false);
     CHECK_EQ(e.saves, 1);  // the game's own function still runs
     e.Minutes(29);
     CHECK(e.told.empty());
@@ -75,7 +77,7 @@ TEST(SaveReminder_OffIsQuiet) {
     e.Minutes(29);
     e.Switch(false);
     e.Minutes(10);
-    NameSave(nullptr, nullptr);
+    WriteSave(nullptr, nullptr, nullptr, false);
     CHECK_EQ(e.saves, 1);
     e.Switch(true);
     e.Minutes(20);
@@ -83,6 +85,6 @@ TEST(SaveReminder_OffIsQuiet) {
 }
 
 TEST(SaveReminder_AGameWithoutTheName) {
-    Evening e({"Sons.Save.SaveGameManager::CreateGameNameFile"});
+    Evening e({"Sons.Save.SaveGameManager::WriteJsonZip"});
     CHECK(e.State() == sc::runner::State::kUnavailable);
 }
