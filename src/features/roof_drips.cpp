@@ -252,8 +252,10 @@ private:
         const Vec3 downhill{hit.normal.x, 0, hit.normal.z};
         const float slope = Length(downhill);
         s.runs = slope > 0.12f ? downhill * (1 / slope) : s.outwards;
-        float roof = 0;
-        return slope <= 0.12f || !Covered(s.inside + s.runs * 0.07f, &roof);
+        // Looked at from above, because a low roof goes on below the height that
+        // was looked along.
+        const Vec3 next = point + s.runs * 0.07f + Vec3{0, 0.4f, 0};
+        return !unity::Raycast(next, {0, -1, 0}, 0.4f + kLeastFall, mask_, &hit);
     }
 
     void Add(const SearchState& s, const Frame& frame) {

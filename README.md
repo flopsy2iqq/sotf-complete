@@ -1,45 +1,56 @@
 <div align="center">
 
-<img src="docs/logo/sotf-complete-banner.png" alt="sotf-complete: an overhaul mod for Sons Of The Forest" width="100%">
+<img src="docs/media/hero.jpg" alt="sotf-complete: an overhaul for Sons Of The Forest. The sun over pines that stand in golden morning mist" width="100%">
 
 [![English](https://img.shields.io/badge/English-1F1F24?style=for-the-badge)](README.md) [![Русский](https://img.shields.io/badge/Русский-1F1F24?style=for-the-badge)](README.ru.md) [![Install](https://img.shields.io/badge/Install-3B607A?style=for-the-badge&logo=windows&logoColor=white)](docs/INSTALL.md) [![Support on Ko-fi](https://img.shields.io/badge/Support-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/flopsy2iq) [![Support on Patreon](https://img.shields.io/badge/Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/c/flopsy2iq)
 
 ![Status: in development](https://img.shields.io/badge/status-in%20development-FFC233) [![Build](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml/badge.svg)](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml) ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-3B607A) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-One mod for the rough edges of **Sons Of The Forest**: sound, light, weather, small life, building, world rules, interface and speed.
+**One mod that finishes what the game leaves rough: light, weather, sound, building, interface and speed.**<br>
+One file and one folder, no mod loader. The other players do not need it.
 
 </div>
 
 > [!IMPORTANT]
-> **In development, not released yet.** There is nothing to download so far. Of its 52 features, 23 have been seen, heard or measured at work in the real game, 28 run there without errors but still need a close look, and one has not been tried. Co-op has not been tried yet either. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
+> **In development, not released yet.** There is nothing to download so far. Of its 56 features, 25 have been seen, heard or measured at work in the real game, 30 run there without errors but still need a close look, and one has not been tried. Co-op has not been tried yet either. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
 
-<!-- The gameplay trailer goes here once it has been recorded in the game. -->
+<!-- TRAILER -->
 
-Rain that is as loud inside a house as outside, a downpour from a blue sky, a log that comes off behind the one you meant, a red preview that does not say what is wrong: sotf-complete fixes many small things like these at once, and pays for the nicer picture with speed it gains elsewhere. Nights stay as dark as they are.
+## See the difference
 
-<img src="docs/media/before-after-storm.jpg" alt="The same moment of a storm: without the mod the sky is blue, with it the clouds are closed" width="100%">
-<img src="docs/media/before-after-dawn.jpg" alt="The same dawn at a lake, without and with the mod" width="49.6%"> <img src="docs/media/before-after-noon.jpg" alt="The same forest at noon: with the mod the shade can be seen into" width="49.6%">
+<img src="docs/media/compare-dawn.webp" alt="Dawn at a lake: with the mod mist lies on the water and the sun draws shafts through the trees" width="100%">
+<img src="docs/media/compare-storm.webp" alt="A storm: with the mod the rain hides the far shore" width="49.6%"> <img src="docs/media/compare-snow.webp" alt="A snowstorm: with the mod thick flakes fall and the mountain disappears" width="49.6%">
+<img src="docs/media/compare-forest.webp" alt="The forest in the morning: with the mod light falls between the trees" width="49.6%"> <img src="docs/media/compare-stars.webp" alt="A clear night: with the mod the Milky Way stands over a ground that is as dark as before" width="49.6%">
 
-<sub>The same place and the same moment, once without and once with the mod. For the storm the clouds of the game's settings were on Low.</sub>
+<sub>The line moves over the same place at the same moment. Both sides are the running game, filmed by the mod's own camera; the picture of the night is brightened on both sides, so that it can be seen on a screen by day.</sub>
 
-- **One file and one folder.** The mod is `hid.dll` next to the game, and the folder `sotf-complete`. No mod loader is needed.
+## What it changes
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="docs/media/card-mist.jpg" alt="Mist and light shafts below a mountain" width="100%"><br><b>Mist and light</b><br>Mist fills the valleys at dawn and after rain, and the low sun shines through it. At noon the view is clear.</td>
+<td width="33%" valign="top"><img src="docs/media/card-storm.jpg" alt="A log cabin in heavy rain" width="100%"><br><b>Storms</b><br>The clouds close, the colours turn cold, the rain takes the distance away. Thunder comes after its lightning.</td>
+<td width="33%" valign="top"><img src="docs/media/card-inside.jpg" alt="Inside the cabin, a fire burns in the fireplace" width="100%"><br><b>A roof that counts</b><br>Step inside, and rain and wind go quiet: how much depends on how closed the room is. Rain drums on the roof.</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="docs/media/card-night.jpg" alt="The cabin at night under the Milky Way" width="100%"><br><b>Nights</b><br>Thousands of stars and the Milky Way over a ground that stays as dark as it is. Fires sway in the wind and throw embers.</td>
+<td width="33%" valign="top"><img src="docs/media/card-snow.jpg" alt="The cabin in the snow" width="100%"><br><b>Winter</b><br>Thick flakes driven by the wind. You see your breath in the cold, and a fire warms the whole room.</td>
+<td width="33%" valign="top"><img src="docs/media/card-reason.jpg" alt="Words under the crosshair say why a plan does not fit" width="100%"><br><b>It says why</b><br>When something cannot be placed, a few words say what is wrong, and a red line shows what is in the way.</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="docs/media/card-building.jpg" alt="A thin line around the log that would come off" width="100%"><br><b>The right log</b><br>Only the piece in the crosshair comes off, never the one behind it. A thin line shows which one that is.</td>
+<td width="33%" valign="top"><img src="docs/media/card-handful.jpg" alt="Sticks on the ground" width="100%"><br><b>A handful at once</b><br>Take one stick, stone or arrow, and the others of its kind beside it follow.</td>
+<td width="33%" valign="top"><img src="docs/media/card-mark.jpg" alt="COMPLETE over the title in the main menu" width="100%"><br><b>At home in the game</b><br>Every feature has its own switch, on a page in the game's options, in English and Russian.</td>
+</tr>
+</table>
+
+**[All features, and how far each one is](docs/FEATURES.md)**
+
 - **Every feature has its own switch.** Turn off what you do not like and keep the rest.
 - **The game's own files stay as they are.** Uninstalling removes the mod's files and nothing else.
+- **It pays for itself.** The nicer picture is paid for with speed that the mod gains elsewhere.
 
-## What it is about
-
-| Area | Examples | Who needs it in co-op |
-|---|---|---|
-| **Sound** | rain and wind are muffled indoors, rain drums on the roof, thunder arrives after the lightning | only you |
-| **Light and picture** | a storm closes the sky, fires flicker with the wind, mist in the morning and after rain | only you |
-| **Small life** | drips from the roof, breath in the cold, embers over a fire, dust in the light | only you |
-| **World** | animals look for shelter and stop running through walls, a fire warms the house | only the host |
-| **Building** | only the piece in the crosshair comes off, with a thin line around it; the game says why something does not fit | only you |
-| **Interface** | a settings page in the game, larger subtitles, a display that fades when you do not need it | only you |
-| **Speed** | cheaper foliage, shadows, sky and far lights, fewer dips from memory clean-up | only you |
-| **Cinema mode** | a free camera with smooth flights, for photos and videos | only you |
-
-The whole list, with the state of every feature: **[docs/FEATURES.md](docs/FEATURES.md)**.
+<img src="docs/media/wide-night.jpg" alt="A cabin at night, the fire inside shines through the gable" width="100%">
 
 ## Speed
 
@@ -124,7 +135,15 @@ Ideas, bug reports and code are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Support
 
-sotf-complete is free, and every feature stays free. If you want to thank the author, you can [buy a coffee on Ko-fi](https://ko-fi.com/flopsy2iq) or [join on Patreon](https://www.patreon.com/c/flopsy2iq). It is optional.
+<div align="center">
+
+<a href="https://ko-fi.com/flopsy2iq"><img src="https://img.shields.io/badge/Buy_me_a_coffee-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Buy me a coffee on Ko-fi" height="46"></a>
+&nbsp;
+<a href="https://www.patreon.com/c/flopsy2iq"><img src="https://img.shields.io/badge/Join_on-Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=white" alt="Join on Patreon" height="46"></a>
+
+sotf-complete is free, and every feature stays free. If you want to say thank you, this is the place. It is optional.
+
+</div>
 
 ## License
 

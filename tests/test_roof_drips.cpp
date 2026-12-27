@@ -44,6 +44,14 @@ TEST(RoofDrips_NotThroughAGapIntoTheRoom) {
     for (const Emitted& e : w.Drops()) CHECK(e.position.x > 2.8f);
 }
 
+TEST(RoofDrips_NotFromTheMiddleOfALeanTo) {
+    Hut w;
+    w.roofs.clear();
+    w.roofs.push_back({-3, 3, -3, 3, 2.6f, 0.4f});  // comes down to 20 cm above the ground
+    w.game.Ticks(60 * 30, 1.0f / 60);
+    CHECK(w.Drops().empty());
+}
+
 TEST(RoofDrips_EveryDropEndsInASplash) {
     Hut w;
     w.game.Ticks(60 * 20, 1.0f / 60);
