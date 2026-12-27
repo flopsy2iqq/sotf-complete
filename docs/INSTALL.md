@@ -11,7 +11,7 @@ You need **Sons Of The Forest** from Steam and **Windows 10 or 11** (64-bit). No
 3. **Unpack it.** Right-click the zip, **Extract All**. The program does not work from inside the zip.
 4. **Double-click `sotf-complete-setup.exe`** in the unpacked folder. If Windows shows a blue warning, see [below](#windows-warns-about-the-program).
 5. **Look at the game folder** that the program shows. If it is the wrong one, press **5** and choose another. If the game is not found through Steam, a window for choosing the folder opens by itself.
-6. Press **2** if you want to change the quality. `auto` is a good start: it chooses by your graphics card, processor and memory. You can also set `low`, `medium`, `high` or `ultra` yourself.
+6. Press **2** if you want to change the quality. `auto` is recommended: it is picked for this computer, by its graphics card, processor, memory and screen resolution, and corrects itself while you play. You can also set `low`, `medium`, `high` or `ultra` yourself.
 7. **Press Enter** to install, and wait for "Installed". You can delete the zip and the unpacked folder now.
 8. Start the game as usual.
 
@@ -32,7 +32,7 @@ If the double click opens nothing, right-click an empty place in the unpacked fo
 
 **To update,** do the same with the new archive. **To uninstall or to collect logs,** open the game folder (in Steam, right-click the game, **Manage**, **Browse local files**), then the folder `sotf-complete`, and double-click `sotf-complete-setup`: **3** uninstalls, **4** collects logs.
 
-**What it does there.** It installs the same files as on Windows and adds one entry to a settings file of Proton, `steamapps/compatdata/1326470/pfx/user.reg` in your Steam library. Without it, Proton takes a `hid.dll` of its own and the mod does not start. The entry counts for this game only. A copy of the file from before lies next to it, and uninstalling takes the entry and the copy away again. If you ever delete Proton's folder for the game, run the setup program once more.
+**What it does there.** It installs the same files as on Windows and adds one entry to a settings file of Proton, `steamapps/compatdata/1326470/pfx/user.reg` in your Steam library. Without it, Proton takes a `hid.dll` of its own and the mod does not start. The entry counts for this game only. A copy of the file from before lies next to it, and uninstalling takes the entry and the copy away again. An update of Proton keeps the entry. If you switch the game to an older Proton, or delete Proton's folder for the game, the entry is gone: run the setup program once more.
 
 **By hand:** copy everything inside the folder `files` into the game folder. Then right-click the game in Steam, choose **Properties**, and put this into the launch options: `WINEDLLOVERRIDES="hid=n,b" %command%`
 
@@ -127,7 +127,7 @@ The program also works without the menu. On Linux it is called `sotf-complete-se
 | `--uninstall` | removes the mod |
 | `--collect-logs` | makes the zip for a bug report |
 | `--game "D:\Games\Sons Of The Forest"` | takes this game folder instead of looking for it |
-| `--quality low` | `low`, `medium`, `high`, `ultra`, or `auto` to choose by the graphics card, processor and memory; together with `--install` |
+| `--quality auto` | `auto` (recommended: picked for this computer), `low`, `medium`, `high` or `ultra`; together with `--install` |
 | `--yes` | answers yes: moves another program's `hid.dll` aside, and keeps the settings when uninstalling |
 | `--help` | shows this list |
 

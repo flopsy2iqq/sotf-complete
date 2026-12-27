@@ -113,8 +113,8 @@ Without switches it shows a menu.
   --uninstall        remove the mod
   --collect-logs     make a zip for a bug report
   --game <folder>    the folder with {GAME_EXE}; found through Steam without it
-  --quality <tier>   low, medium, high, ultra, or auto: chosen by your graphics
-                     card, processor and memory; with --install
+  --quality <tier>   auto: picked for this computer (recommended),
+                     or low, medium, high, ultra; with --install
   --yes              answer yes: move another program's hid.dll aside, keep the settings
   --help             this text
 
@@ -127,8 +127,8 @@ Exit codes: 0 done, 1 refused or failed, 2 wrong command line.",
   --uninstall        удалить мод
   --collect-logs     собрать zip для сообщения об ошибке
   --game <папка>     папка с {GAME_EXE}; без параметра ищется через Steam
-  --quality <режим>  low, medium, high, ultra или auto: по компьютеру (видеокарта,
-                     процессор, память); вместе с --install
+  --quality <режим>  auto: подбирается под компьютер (рекомендуется),
+                     или low, medium, high, ultra; вместе с --install
   --yes              отвечать «да»: убрать чужой hid.dll в копию, оставить настройки
   --help             этот текст
 
@@ -308,12 +308,16 @@ fn menu(mut game: PathBuf, args: &Args, env: &Env, ui: &mut dyn Ui) {
 
 fn say_quality(ui: &mut dyn Ui, quality: Quality) {
     let lang = ui.lang();
-    let quality = match quality {
-        Quality::Auto => tr!(lang, "auto, chosen by your graphics card, processor and memory", "auto, по компьютеру: видеокарта, процессор и память"),
-        fixed => fixed.text().into(),
-    };
+    let quality = quality.text();
     ui.say(Tone::Plain, &tr!(lang, "  2  Quality: {quality}", "  2  Качество: {quality}"));
-    ui.say(Tone::Plain, &tr!(lang, "     (auto, low, medium, high, ultra)", "     (auto, low, medium, high, ultra)"));
+    ui.say(
+        Tone::Plain,
+        &tr!(
+            lang,
+            "     auto (recommended: picked for this computer), low, medium, high, ultra",
+            "     auto (рекомендуется: подбирается под компьютер), low, medium, high, ultra"
+        ),
+    );
 }
 
 // ---- what install and uninstall share

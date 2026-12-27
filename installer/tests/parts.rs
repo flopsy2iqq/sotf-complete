@@ -147,6 +147,20 @@ fn merging_keeps_the_users_file_and_adds_new_options_with_their_comments() {
 }
 
 #[test]
+fn an_update_keeps_the_first_line_by_which_the_mod_knows_an_old_file() {
+    // The mod renews a file whose first line names another version (Renew in
+    // src\core\settings.cpp). So that line has to survive an update.
+    let user = "; Settings of sotf-complete 0.1.0. Some words.\r\n\r\n[general]\r\nquality=high\r\n";
+    let defaults = "; Settings of sotf-complete 0.1.1. Other words.\r\n\r\n[general]\r\nquality=auto\r\nlanguage=auto\r\n";
+    let merged = ini::merge(user.as_bytes(), defaults.as_bytes());
+    let text = ini::set(&merged.text, "general", "quality", "ultra");
+    assert_eq!(
+        String::from_utf8(text).unwrap(),
+        "; Settings of sotf-complete 0.1.0. Some words.\r\n\r\n[general]\r\nquality=ultra\r\nlanguage=auto\r\n"
+    );
+}
+
+#[test]
 fn merging_a_complete_file_changes_no_byte_of_it() {
     // Comments in the old Russian code page are not UTF-8 and stay as they are.
     let user = b"[general]\n; \xEC\xEE\xB8\nquality=high\nlog_level=debug";
@@ -407,7 +421,7 @@ fn the_scrubber_of_this_pc_knows_this_user() {
     #[cfg(windows)]
     let (user, computer) = (std::env::var("USERNAME").unwrap(), std::env::var("COMPUTERNAME").unwrap());
     #[cfg(unix)]
-    let (user, computer) = (std::env::var("USER").unwrap(), os::computer_name());
+    let (user, computer) = (PathBuf::from(std::env::var("HOME").unwrap()).file_name().unwrap().to_string_lossy().into_owned(), os::computer_name());
     let clean = Scrubber::of_this_pc().scrub(&format!("x {user} y {computer}"));
     assert_eq!(clean, "x <user> y <computer>");
 }

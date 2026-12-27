@@ -7,7 +7,9 @@
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Quality {
-    /// The mod chooses by the graphics card, the processor and the memory.
+    /// Picked for this computer: the mod starts with the preset that suits the graphics
+    /// card, the processor, the memory and the resolution, and corrects itself by the
+    /// frame times it measures.
     Auto,
     Low,
     Medium,

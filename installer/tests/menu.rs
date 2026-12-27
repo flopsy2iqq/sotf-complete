@@ -53,7 +53,7 @@ fn the_menu_says_what_auto_means() {
     let temp = Temp::new("auto");
     let game = fake_game(&temp);
     let env = env(&temp, &package_v1(&temp).exe);
-    for (lang, said) in [(Lang::En, "auto, chosen by your graphics card, processor and memory"), (Lang::Ru, "auto, по компьютеру")] {
+    for (lang, said) in [(Lang::En, "Quality: auto\n     auto (recommended: picked for this computer), low"), (Lang::Ru, "Качество: auto\n     auto (рекомендуется: подбирается под компьютер), low")] {
         let mut ui = Script::new("0");
         ui.lang = lang;
         assert_eq!(app::run(&at(&game), &env, &mut ui), 0);
