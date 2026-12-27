@@ -116,7 +116,11 @@ IniFile IniFile::Parse(const std::string& text) {
     return ini;
 }
 
+static int g_loads = 0;
+int IniFile::LoadsForTest() { return g_loads; }
+
 std::optional<IniFile> IniFile::Load(const std::wstring& path) {
+    ++g_loads;
     HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE) return std::nullopt;

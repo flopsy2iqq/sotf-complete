@@ -66,6 +66,7 @@ bool Loaded(const char* name) {
 const std::vector<std::string>& Mods() { return g_mods; }
 
 bool SotfDlssgLoaded() { return g_dlssg; }
+void SetSotfDlssgForTest(bool loaded) { g_dlssg = loaded; }
 
 void SetModsForTest(std::vector<std::string> files) {
     g_mods.clear();

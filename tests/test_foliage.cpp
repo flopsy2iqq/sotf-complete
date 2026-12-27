@@ -1,4 +1,12 @@
 // foliage: the table of distances and the grass, on the fake game.
+#include <windows.h>
+
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+#include "compat.h"
+#include "ini.h"
 #include "speed_test.h"
 #include "test_framework.h"
 
@@ -65,6 +73,32 @@ struct PlantWorld {
         }
         CHECK_EQ(Distance(), 60.0f);
         CHECK(game.Field<bool>(grass, "DoRenderGrass"));
+    }
+};
+
+// sotf-dlssg next to the program, with its settings file.
+struct Dlssg {
+    std::filesystem::path dir;
+    std::filesystem::file_time_type stamp;
+
+    Dlssg() {
+        wchar_t path[MAX_PATH] = {};
+        GetModuleFileNameW(nullptr, path, MAX_PATH);
+        dir = std::filesystem::path(path).parent_path() / "sotf-dlssg";
+        std::filesystem::create_directories(dir);
+        sc::compat::SetSotfDlssgForTest(true);
+        Write("less");
+        stamp = std::filesystem::last_write_time(Ini());
+    }
+    ~Dlssg() {
+        sc::compat::SetSotfDlssgForTest(false);
+        std::error_code ec;
+        std::filesystem::remove(Ini(), ec);
+        std::filesystem::remove(dir, ec);
+    }
+    std::filesystem::path Ini() const { return dir / "sotf-dlssg.ini"; }
+    void Write(const char* level) const {
+        std::ofstream(Ini(), std::ios::trunc) << "[bridge]\nfoliage = " << level << "\n";
     }
 };
 
@@ -140,4 +174,37 @@ TEST(Foliage_LivesWithoutTheObjectsAndWithoutTheNames) {
     const sc::Feature& f = older.Only("foliage");
     older.Ticks(3, 0.5f);
     CHECK(StateOf(f) == sc::runner::State::kUnavailable);
+}
+
+TEST(Foliage_LeavesThePlantsToSotfDlssg) {
+    const Dlssg other;
+    PlantWorld w;
+    SetOption(*w.feature, "level", "low");
+    w.game.Ticks(10, 0.5f);
+    w.CheckUntouched();
+    other.Write("game");
+    std::filesystem::last_write_time(other.Ini(), other.stamp + std::chrono::seconds(5));
+    w.game.Ticks(70, 0.5f);
+    CHECK_EQ(w.Distance(), 30.0f);
+    std::filesystem::remove(other.Ini());
+    w.game.Ticks(70, 0.5f);
+    CHECK_EQ(w.Distance(), 30.0f);
+    other.Write("less");
+    w.game.Ticks(70, 0.5f);
+    w.CheckUntouched();
+}
+
+// Reading the settings file of the other mod took 17 ms in the middle of play.
+TEST(Foliage_ReadsTheOtherModsSettingsOnlyWhenItHasTo) {
+    const Dlssg other;
+    PlantWorld w;
+    int before = sc::IniFile::LoadsForTest();
+    w.game.Ticks(300, 0.5f);  // medium: all plants stay, whatever stands there
+    CHECK_EQ(sc::IniFile::LoadsForTest(), before);
+    SetOption(*w.feature, "level", "low");
+    w.game.Ticks(300, 0.5f);
+    CHECK_EQ(sc::IniFile::LoadsForTest(), before + 1);
+    std::filesystem::last_write_time(other.Ini(), other.stamp + std::chrono::seconds(5));
+    w.game.Ticks(70, 0.5f);
+    CHECK_EQ(sc::IniFile::LoadsForTest(), before + 2);
 }

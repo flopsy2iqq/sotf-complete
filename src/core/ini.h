@@ -17,6 +17,7 @@ public:
     static IniFile Parse(const std::string& text);
     // nullopt when the file does not exist or cannot be read.
     static std::optional<IniFile> Load(const std::wstring& path);
+    static int LoadsForTest();  // how often Load was called
 
     std::optional<std::string> Get(const std::string& section, const std::string& key) const;
 

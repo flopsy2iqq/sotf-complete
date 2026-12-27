@@ -92,15 +92,25 @@ bool Same(const GrassValues& a, const GrassValues& b) {
     return true;
 }
 
-// The row of sotf-dlssg, when that build has one and it is in use.
-bool OtherModThinsPlants() {
-    if (!compat::SotfDlssgLoaded()) return false;
+std::wstring OtherModsSettings() {
     wchar_t path[MAX_PATH] = {};
     const DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) return false;
+    if (n == 0 || n >= MAX_PATH) return {};
     std::wstring dir(path, n);
     dir.resize(dir.find_last_of(L'\\') + 1);
-    const auto ini = IniFile::Load(dir + L"sotf-dlssg\\sotf-dlssg.ini");
+    return dir + L"sotf-dlssg\\sotf-dlssg.ini";
+}
+
+// When the file was written last; 0 when there is none.
+uint64_t WrittenAt(const std::wstring& path) {
+    WIN32_FILE_ATTRIBUTE_DATA data{};
+    if (path.empty() || !GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data)) return 0;
+    return static_cast<uint64_t>(data.ftLastWriteTime.dwHighDateTime) << 32 | data.ftLastWriteTime.dwLowDateTime;
+}
+
+// The row of sotf-dlssg, when that build has one and it is in use.
+bool ThinsPlants(const std::wstring& path) {
+    const auto ini = IniFile::Load(path);
     const auto level = ini ? ini->Get("bridge", "foliage") : std::nullopt;
     return level && !level->empty() && _stricmp(level->c_str(), "game") != 0;
 }
@@ -122,13 +132,8 @@ public:
     Choice level{this, "level", 0, {"auto", "game", "less", "low", "minimum"}, {"Level", "Уровень"}};
 
     void Tick(const Frame& frame) override {
-        if (frame.now >= askOtherAt_) {
-            askOtherAt_ = frame.now + 30;
-            const bool other = OtherModThinsPlants();
-            if (other && !other_) LOGI("foliage: sotf-dlssg thins the plants already, left to it");
-            other_ = other;
-        }
-        const PlantLevel wanted = other_ ? PlantLevel::kGame : speed::PlantLevelFor(level, frame.tier);
+        PlantLevel wanted = speed::PlantLevelFor(level, frame.tier);
+        if (wanted != PlantLevel::kGame && LeftToOther(frame.now)) wanted = PlantLevel::kGame;
         // Nothing was ever changed: nothing to look after.
         if (wanted == PlantLevel::kGame) {
             if (applied_ != PlantLevel::kGame) Restore();
@@ -147,10 +152,25 @@ public:
     void Reset() override {
         Restore();
         askOtherAt_ = 0;
+        otherWritten_ = 0;
         other_ = false;
     }
 
 private:
+    // Looks every half a minute whether the settings of sotf-dlssg have
+    // changed. Reading them takes some 17 ms, so that happens only then.
+    bool LeftToOther(double now) {
+        if (!compat::SotfDlssgLoaded() || now < askOtherAt_) return other_;
+        askOtherAt_ = now + 30;
+        const std::wstring path = OtherModsSettings();
+        const uint64_t written = WrittenAt(path);
+        if (written == otherWritten_) return other_;
+        otherWritten_ = written;
+        const bool other = written != 0 && ThinsPlants(path);
+        if (other && !other_) LOGI("foliage: sotf-dlssg thins the plants already, left to it");
+        return other_ = other;
+    }
+
     struct Step {
         ManagedRef object;  // a LodRangeDefinition: plain C#, it lives as long as this does
         std::array<Borrowed<float>, 5> ranges;
@@ -243,6 +263,7 @@ private:
     PlantLevel applied_ = PlantLevel::kGame;
     bool other_ = false;
     double askOtherAt_ = 0;
+    uint64_t otherWritten_ = 0;
 };
 SC_FEATURE(Foliage);
 
