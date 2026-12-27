@@ -31,6 +31,12 @@ struct NightWorld : LightWorld {
 
 }  // namespace
 
+// Until the picture has been seen in the real game. The world switches it on.
+TEST(NightMood_IsOffByDefault) {
+    NightWorld w;
+    CHECK(w.feature.Info().mode == sc::Mode::kOff);
+}
+
 TEST(NightMood_DaysAreTheGames) {
     NightWorld w;
     w.game.frame.night = false;

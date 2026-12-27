@@ -36,6 +36,8 @@ public:
     NightMood()
         : Feature({.id = "night_mood",
                    .section = "light",
+                   // Off until it has been seen to work in the real game.
+                   .mode = Mode::kOff,
                    .title = {"Readable nights", "Читаемые ночи"},
                    .help = {"Moonlit nights in which you can make out trees, water and the ground around you. Without a "
                             "moon or in a storm they are darker.",
