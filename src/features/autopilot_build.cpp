@@ -26,6 +26,8 @@ namespace {
 
 SC_BINDINGS("autopilot: building");
 
+constexpr const char* kExpect = "expect logs AMOUNT, expect plan on|off, expect usable NAME|nothing";
+
 // ---- Logs
 SC_CLASS(System, "Construction", "ConstructionSystem");
 SC_METHOD(GetModule, System, "static Construction.IConstructionModule GetModule(System.Int32)", Obj*(int32_t));
@@ -64,6 +66,8 @@ SC_CLASS(Grid, "Construction", "GridSnapSize");
 SC_METHOD(HalfLog, Grid, "static System.Single get_HalfLength()", float());
 SC_CLASS(Items, "Sons.Items.Core", "ItemDatabaseManager");
 SC_METHOD(ItemById, Items, "static Sons.Items.Core.ItemData ItemById(System.Int32)", Obj*(int32_t));
+SC_CLASS(Grabber, "Sons.Gameplay.Grabber", "Grabber");
+SC_METHOD(FocusedThing, Grabber, "static UnityEngine.GameObject get_FocusedItemGO()", Obj*());
 SC_CLASS(Renderer, "UnityEngine", "Renderer");
 SC_METHOD(BoundsOf, Renderer, "UnityEngine.Bounds get_bounds()", Bounds(Obj*));
 
@@ -249,16 +253,29 @@ bool Plan(const Args& a, const Frame& f, const Step& s) {
     return false;
 }
 
-// ---- For scripts about building
+// ---- For scripts that judge by themselves
+
+// What the key E would take or use now, as the game has chosen it; empty when
+// there is nothing.
+std::string Usable() {
+    Obj* thing = unity::OrNull(FocusedThing());
+    return thing ? unity::Name(thing) : std::string{};
+}
 
 // Waits a moment for it; what is not so by then is a failure.
 bool Expect(const Args& a, const Frame& f, const Step& s) {
+    if (Same(a[0], "usable")) {
+        const std::string thing = Usable();
+        s.note = thing.empty() ? "there is nothing for the key E" : "the key E would take " + thing;
+        if (Same(a[1], "nothing")) return thing.empty();
+        return Lower(thing).find(Lower(a[1])) != std::string::npos;
+    }
     if (Same(a[0], "logs")) {
         const size_t there = Standing();
         s.note = std::to_string(there) + " of the logs stand, not " + a[1];
         return there == static_cast<size_t>(std::max(0.0f, Number(a[1])));
     }
-    if (!Same(a[0], "plan") || (!Same(a[1], "on") && !Same(a[1], "off"))) Fail("expect logs AMOUNT, expect plan on|off");
+    if (!Same(a[0], "plan") || (!Same(a[1], "on") && !Same(a[1], "off"))) Fail(kExpect);
     Obj* action = build::PlaceAction(f.now);
     const bool held = action && PlanInHand(action);
     s.note = held ? "the plan is still in the hand" : "no plan is in the hand";
@@ -343,7 +360,7 @@ std::vector<MoreCommand> BuildCommands() {
     return {
         {"plan", 1, 1, 10, true, &Plan, "plan NAME, plan off"},
         {"clearing", 0, 1, 60, true, &Clearing, "clearing [METRES]"},
-        {"expect", 2, 2, 3, true, &Expect, "expect logs AMOUNT, expect plan on|off"},
+        {"expect", 2, 2, 3, true, &Expect, kExpect},
     };
 }
 

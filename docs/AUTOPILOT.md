@@ -96,6 +96,7 @@ quit
 | `clearing [METRES]` | To the nearest flat, empty and dry ground with that radius (5 unless said): new games start anywhere. A new building site: `look at built` and `expect logs` count from here. |
 | `plan NAME`, `plan off` | Takes the plan of a building in hand, as from the book; puts it away. |
 | `expect logs AMOUNT`, `expect plan on\|off` | Fails when not that many logs of this site stand, or the plan is not in the hand. |
+| `expect usable NAME\|nothing` | Fails when the key E would not take a thing with this in its name, or would take one. |
 | `console LINE` | A line for the game's own debug console. |
 | `feature ID\|all on\|off\|always\|preset` | One feature of the mod, or all but the camera. |
 | `option ID NAME VALUE` | One option of a feature, as in the ini. |

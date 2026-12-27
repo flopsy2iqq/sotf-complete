@@ -454,6 +454,21 @@ TEST(AutopilotBuild_ExpectsWhatTheScriptSays) {
     CHECK(p.Logged("no plan is in the hand"));
 }
 
+TEST(AutopilotBuild_ExpectsSomethingToUse) {
+    Carpenter p;
+    Obj* offered = nullptr;
+    p.game.On("Sons.Gameplay.Grabber.Grabber::get_FocusedItemGO", [&](Call& c) { c.Return(offered); });
+    CHECK(p.Play("expect usable nothing"));
+    offered = p.game.NewGameObject("StickPickup(Clone)");
+    CHECK(p.PlayNext("expect usable stick"));
+    CHECK(!p.PlayNext("expect usable log"));
+    CHECK(p.Logged("the key E would take StickPickup(Clone)"));
+    CHECK(!p.PlayNext("expect usable nothing"));
+    offered = nullptr;
+    CHECK(!p.PlayNext("expect usable stick"));
+    CHECK(p.Logged("there is nothing for the key E"));
+}
+
 TEST(AutopilotBuild_FindsAClearing) {
     Pilot p;
     p.EnterWorld();  // at 10 5 20
