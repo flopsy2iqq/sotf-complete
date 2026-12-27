@@ -251,8 +251,11 @@ void FakeGame::OnCall(const void* method, void* const* args, const int* sizes, i
     c.count = count - (isStatic ? 0 : 1);
     c.result = result;
     c.resultSize = resultSize;
-    if (const auto it = g.handlers_.find(full); it != g.handlers_.end()) {
-        const Handler handler = it->second;  // it may set another
+    // A copy, because the handler may set another. No iterator is alive during
+    // the call: a handler may crash on purpose, and nothing is unwound then.
+    Handler handler;
+    if (const auto it = g.handlers_.find(full); it != g.handlers_.end()) handler = it->second;
+    if (handler) {
         handler(c);
         return;
     }

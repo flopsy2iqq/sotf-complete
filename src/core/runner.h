@@ -38,6 +38,8 @@ bool Suspended();
 // Resets every running feature: the mod is switched off or cannot go on.
 void ResetAll(const char* why);
 float TotalMs();  // average of all features together per frame
+// What reading the state of the game took this frame; only for the log.
+void NoteCoreCost(double milliseconds);
 
 // Tests: a clock in seconds instead of the real one, and a clean slate.
 void SetClockForTest(double (*seconds)());

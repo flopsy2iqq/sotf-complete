@@ -71,6 +71,9 @@ void Frame_() {
     State& s = S();
     if (!s.started) FirstTick();
     if (s.broken) return;
+    LARGE_INTEGER before, after, perSecond;
+    QueryPerformanceFrequency(&perSecond);
+    QueryPerformanceCounter(&before);
     Frame frame;
     world::Fill(&frame);
     if (settings::Poll(frame.now)) runner::SettingsChanged();
@@ -84,6 +87,9 @@ void Frame_() {
     }
     if (frame.place != Place::kLoading) s.wasInWorld = frame.InWorld();
     frame.tier = quality::Update(frame);
+    QueryPerformanceCounter(&after);
+    runner::NoteCoreCost(static_cast<double>(after.QuadPart - before.QuadPart) * 1000 /
+                         static_cast<double>(perSecond.QuadPart));
     runner::Tick(frame);
 }
 

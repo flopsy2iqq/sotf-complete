@@ -468,6 +468,37 @@ TEST(Chain_AFunctionSomebodyElsePatchedIsChained) {
     g_chainHook = nullptr;
 }
 
+// How nearly every il2cpp function starts: a frame, then a test of a flag that
+// is addressed relative to the instruction and has an immediate behind it.
+TEST(InlineHook_RelocatesTheUsualIl2cppPrologue) {
+    uint8_t code[] = {0x40, 0x53,                    // push rbx
+                      0x48, 0x83, 0xEC, 0x20,        // sub rsp, 0x20
+                      0x80, 0x3D, 0, 0, 0, 0, 0,     // cmp byte [rip + flag], 0
+                      0x48, 0x8B, 0xD9,              // mov rbx, rcx
+                      0x75, 0x04,                    // jne +4
+                      0x8B, 0xC3, 0xEB, 0x03,        // mov eax, ebx; jmp +3
+                      0x8D, 0x43, 0x07,              // lea eax, [rbx + 7]
+                      0x48, 0x83, 0xC4, 0x20, 0x5B, 0xC3};  // add rsp, 0x20; pop rbx; ret
+    auto* fn = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    REQUIRE(fn != nullptr);
+    const int32_t toFlag = 0x200 - 13;
+    std::memcpy(code + 8, &toFlag, 4);
+    std::memcpy(fn, code, sizeof(code));
+    const IntFn f = reinterpret_cast<IntFn>(fn);
+    CHECK_EQ(f(5), 5);
+    InlineHook hook;
+    g_chainHook = &hook;
+    std::string err;
+    REQUIRE(hook.Install(fn, reinterpret_cast<void*>(&OurDetour), &err));
+    CHECK_EQ(f(5), 1005);
+    fn[0x200] = 1;
+    CHECK_EQ(f(5), 1012);
+    hook.Remove();
+    CHECK_EQ(f(5), 12);
+    g_chainHook = nullptr;
+    VirtualFree(fn, 0, MEM_RELEASE);
+}
+
 TEST(Chain_AFreshFunctionIsNotChained) {
     uint8_t* fn = MakePlusOne();
     REQUIRE(fn != nullptr);

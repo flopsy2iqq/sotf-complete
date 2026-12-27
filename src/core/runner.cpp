@@ -34,6 +34,8 @@ struct Runner {
     double (*clock)() = nullptr;
     double windowStart = -1, statsAt = -1;
     int frames = 0;
+    double coreSpent = 0;
+    float coreMs = 0;
     bool decide = true;
     bool suspended = false;
     Role role = Role::kSingle;
@@ -161,6 +163,8 @@ void EndWindow(double now) {
         Slot& s = r.slots[dearest];
         SlowDown(*dearest, s, s.averageMs / 2, frameSeconds);
     }
+    r.coreMs = static_cast<float>(r.coreSpent / r.frames);
+    r.coreSpent = 0;
     r.frames = 0;
     r.windowStart = now;
 }
@@ -179,7 +183,7 @@ void WriteStats(const Frame& frame) {
         top += text;
     }
     constexpr const char* kTiers[] = {"low", "medium", "high"};
-    LOGI("cost: %.3f ms per frame, quality %s; %s", TotalMs(), kTiers[static_cast<int>(frame.tier)],
+    LOGI("cost: %.3f ms per frame and %.3f for the core, quality %s; %s", TotalMs(), R().coreMs, kTiers[static_cast<int>(frame.tier)],
          top.empty() ? "nothing ran" : top.c_str());
     for (auto& [f, s] : R().slots) s.worst = 0;
 }
@@ -290,6 +294,8 @@ void Suspend(bool suspended) {
     LOGI("features %s", suspended ? "suspended" : "on again");
 }
 bool Suspended() { return R().suspended; }
+
+void NoteCoreCost(double milliseconds) { R().coreSpent += milliseconds; }
 
 void SettingsChanged() { R().decide = true; }
 
