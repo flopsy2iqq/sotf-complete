@@ -12,11 +12,11 @@
 // The /Inside_buildings snapshot of the game would be the obvious way, but
 // nothing plays it, and it only takes 5 dB off the rain (measured), all above
 // 8 kHz.
-#include <algorithm>
 #include <vector>
 
 #include "feature.h"
 #include "fmod.h"
+#include "sound_instances.h"
 #include "sound_space.h"
 
 namespace sc {
@@ -86,12 +86,19 @@ public:
         volume_.Update(
             bus_.Volume(), [&](float base) { return base * now.volume * DbToGain(kDeepDb * deep_); },
             [&](float v) { bus_.SetVolume(v); });
-        FollowInstances(now);
+        single_.Step(
+            past_, kMostInstances,
+            [&](const fmod::Instance& instance, fmod::Filter& filter) {
+                filter.On(instance);
+                now.Apply(&filter);
+                filter.Update();
+            },
+            [](const fmod::Instance&, fmod::Filter& filter) { filter.Remove(); });
         if (attached && !told_ && now.closed > 0.5f) {
             told_ = true;
             LOGI("indoor_muffle: indoors for the first time: %.0f %% closed, low-pass %.0f Hz, %zu trees and thunder "
                  "with an effect of their own",
-                 now.closed * 100, now.cutoff, single_.size());
+                 now.closed * 100, now.cutoff, single_.Count());
         }
     }
 
@@ -105,54 +112,19 @@ public:
     }
 
 private:
-    struct Single {
-        fmod::Instance instance;
-        fmod::Filter filter;
-        bool here = true;
-    };
-
     void Remove() {
         filter_.Remove();
         if (volume_.Held()) volume_.Restore(bus_.Volume(), [&](float v) { bus_.SetVolume(v); });
-        for (Single& s : single_) s.filter.Remove();
-        single_.clear();
+        single_.Clear([](const fmod::Instance&, fmod::Filter& filter) { filter.Remove(); });
         sound::g_muffle = {};
         used_ = false;
-    }
-
-    void FollowInstances(const sound::Muffle& now) {
-        for (Single& s : single_) s.here = false;
-        fmod::Instance playing[kMostInstances];
-        for (const fmod::Event& event : past_)
-            for (const fmod::Instance& instance : event.Instances(playing)) {
-                auto it = std::find_if(single_.begin(), single_.end(),
-                                       [&](const Single& s) { return s.instance == instance; });
-                if (it == single_.end()) {
-                    if (single_.size() >= kMostInstances) continue;
-                    single_.push_back({instance, fmod::Filter()});
-                    it = single_.end() - 1;
-                    it->filter.On(instance);
-                }
-                it->here = true;
-                now.Apply(&it->filter);
-                it->filter.Update();
-            }
-        for (size_t i = 0; i < single_.size();) {
-            if (single_[i].here) {
-                ++i;
-                continue;
-            }
-            single_[i].filter.Remove();
-            if (i + 1 < single_.size()) single_[i] = std::move(single_.back());
-            single_.pop_back();
-        }
     }
 
     fmod::Bus bus_;
     fmod::Filter filter_;
     Borrowed<float> volume_;
     std::vector<fmod::Event> past_;
-    std::vector<Single> single_;
+    sound::Followers<fmod::Filter> single_;
     double lastClosed_ = -1e9;
     float deep_ = 0;
     bool used_ = false, missing_ = false, told_ = false;
