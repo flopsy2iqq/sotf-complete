@@ -101,12 +101,13 @@ TEST(CinemaKeys_NamesOfKeys) {
     CHECK(!cinema::ParseKey("Banana"));
 }
 
-// What hangs on the camera, like the trigger that finds what "E" can use, has
-// the size of the camera. The engine keeps the size in the world when the
-// camera leaves the head, so its own scale changes when the head's is not 1.
+// The camera hangs on an object of the scale 0.4, and the engine keeps its size
+// in the world when it leaves. 0.1.0 brought it back 0.4 times as large each
+// time, and with it the trigger that finds what "E" can use: the prompt showed
+// only right beside a thing.
 TEST(Cinema_TheCameraComesBackInItsOwnSize) {
     Photo p;
-    const Vec3 head{1.25f, 1.25f, 1.25f};
+    const Vec3 head{0.4f, 0.4f, 0.4f};
     p.game.Set(p.head, "localScale", head);
     p.game.On("UnityEngine.Transform::SetParent", [&](Call& c) {
         Obj* before = p.game.Get<Obj*>(c.self, "parent");

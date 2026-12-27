@@ -141,7 +141,9 @@ void CameraHold::Release() {
     if (transform && parent) {
         unity::SetParent(transform, parent, false);
         unity::SetLocalPose(transform, localPosition_, localRotation_);
-        // Without the parent it had its size in the world as its own.
+        // Without the parent it had its size in the world as its own, 0.4: the
+        // LookObject it hangs on has that scale. The trigger that finds what
+        // "E" can use is a child of the camera and would stay that much smaller.
         unity::SetLocalScale(transform, localScale_);
     }
     if (Obj* camera = unity::OrNull(camera_.Get())) {
