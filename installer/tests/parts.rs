@@ -76,6 +76,17 @@ fn every_switch_is_understood() {
 }
 
 #[test]
+fn every_quality_can_be_named_and_the_menu_goes_through_all_of_them() {
+    let mut quality = Quality::Auto;
+    for name in ["auto", "low", "medium", "high", "ultra"] {
+        assert_eq!(quality.text(), name);
+        assert_eq!(parse(&["--install", "--quality", name]).unwrap().quality, Some(quality));
+        quality = quality.next();
+    }
+    assert_eq!(quality, Quality::Auto, "after the last one the first comes again");
+}
+
+#[test]
 fn a_folder_dropped_on_the_program_is_the_game_folder() {
     let args = parse(&["D:\\Games\\Sons Of The Forest"]).unwrap();
     assert_eq!(args.action, Action::Menu);
@@ -92,7 +103,7 @@ fn a_quote_left_over_from_a_trailing_backslash_is_dropped() {
 fn mistakes_on_the_command_line_are_refused_and_named() {
     for (args, named) in [
         (vec!["--instal"], "--instal"),
-        (vec!["--quality", "ultra"], "ultra"),
+        (vec!["--quality", "extreme"], "extreme"),
         (vec!["--quality"], "--quality"),
         (vec!["--game"], "--game"),
         (vec!["--install", "--uninstall"], "--uninstall"),

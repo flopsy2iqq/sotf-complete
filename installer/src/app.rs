@@ -58,7 +58,7 @@ pub fn run(args: &Args, env: &Env, ui: &mut dyn Ui) -> i32 {
         help(ui);
         return 0;
     }
-    ui.say(Tone::Title, &format!("{MOD} {VERSION}, {GAME}"));
+    say_title(ui);
     let Some(game) = find_game(args, env, ui) else { return 1 };
     let done = match args.action {
         Action::Install => install(&game, args.quality, args.yes, env, ui),
@@ -70,6 +70,10 @@ pub fn run(args: &Args, env: &Env, ui: &mut dyn Ui) -> i32 {
         }
     };
     i32::from(!done)
+}
+
+fn say_title(ui: &mut dyn Ui) {
+    ui.say(Tone::Title, &format!("{MOD} {VERSION}, {GAME}"));
 }
 
 pub fn help(ui: &mut dyn Ui) {
@@ -86,7 +90,8 @@ Without switches it shows a menu.
   --uninstall        remove the mod
   --collect-logs     make a zip for a bug report
   --game <folder>    the folder with {GAME_EXE}; found through Steam without it
-  --quality <tier>   auto, low, medium or high, with --install
+  --quality <tier>   low, medium, high, ultra, or auto: chosen by your graphics
+                     card, processor and memory; with --install
   --yes              answer yes: move another program's hid.dll aside, keep the settings
   --help             this text
 
@@ -99,7 +104,8 @@ Exit codes: 0 done, 1 refused or failed, 2 wrong command line.",
   --uninstall        удалить мод
   --collect-logs     собрать zip для сообщения об ошибке
   --game <папка>     папка с {GAME_EXE}; без параметра ищется через Steam
-  --quality <режим>  auto, low, medium или high, вместе с --install
+  --quality <режим>  low, medium, high, ultra или auto: по компьютеру (видеокарта,
+                     процессор, память); вместе с --install
   --yes              отвечать «да»: убрать чужой hid.dll в копию, оставить настройки
   --help             этот текст
 
@@ -192,12 +198,18 @@ fn menu(mut game: PathBuf, args: &Args, env: &Env, ui: &mut dyn Ui) {
     let lang = ui.lang();
     let has_package = env.folder().join("files").is_dir();
     let mut chosen = args.quality;
+    let mut first = true;
     loop {
+        // The first menu stands below what the program said so far. Whoever comes
+        // back finds the menu alone; a run with --yes keeps everything it wrote.
+        if !std::mem::take(&mut first) && !args.yes && ui.clear() {
+            say_title(ui);
+        }
         let manifest = Manifest::load(&game);
         let removable = !matches!(manifest, Ok(None));
         let present = removable || matches!(game::hid(&game, None), Ok(Hid::Ours));
         let set = std::fs::read(game.join(INI)).ok().and_then(|text| Quality::parse(&ini::get(&text, "general", "quality")?));
-        let mut quality = chosen.or(set).unwrap_or(Quality::Auto);
+        let quality = chosen.or(set).unwrap_or(Quality::Auto);
         let state = match &manifest {
             Ok(Some(m)) if !matches!(game::hid(&game, Some(m)), Ok(Hid::Ours)) => {
                 tr!(lang, "The mod is there only in part: {HID} is missing or another program's.", "Мод на месте лишь частично: {HID} нет или он от другой программы.")
@@ -239,10 +251,8 @@ fn menu(mut game: PathBuf, args: &Args, env: &Env, ui: &mut dyn Ui) {
                     }
                 }
                 '2' if has_package => {
-                    quality = quality.next();
-                    chosen = Some(quality);
-                    say_quality(ui, quality);
-                    continue;
+                    chosen = Some(quality.next());
+                    break;
                 }
                 '3' if removable => {
                     uninstall(&game, args.yes, env, ui);
@@ -254,8 +264,8 @@ fn menu(mut game: PathBuf, args: &Args, env: &Env, ui: &mut dyn Ui) {
                     if let Some(other) = pick(ui, Some(game.clone())) {
                         game = other;
                         chosen = args.quality;
+                        break;
                     }
-                    break;
                 }
                 '0' | '\u{1b}' => return,
                 _ => continue,
@@ -271,8 +281,13 @@ fn menu(mut game: PathBuf, args: &Args, env: &Env, ui: &mut dyn Ui) {
 }
 
 fn say_quality(ui: &mut dyn Ui, quality: Quality) {
-    let (lang, quality) = (ui.lang(), quality.text());
-    ui.say(Tone::Plain, &tr!(lang, "  2  Quality: {quality} (auto, low, medium, high)", "  2  Качество: {quality} (auto, low, medium, high)"));
+    let lang = ui.lang();
+    let quality = match quality {
+        Quality::Auto => tr!(lang, "auto, chosen by your graphics card, processor and memory", "auto, по компьютеру: видеокарта, процессор и память"),
+        fixed => fixed.text().into(),
+    };
+    ui.say(Tone::Plain, &tr!(lang, "  2  Quality: {quality}", "  2  Качество: {quality}"));
+    ui.say(Tone::Plain, &tr!(lang, "     (auto, low, medium, high, ultra)", "     (auto, low, medium, high, ultra)"));
 }
 
 // ---- what install and uninstall share

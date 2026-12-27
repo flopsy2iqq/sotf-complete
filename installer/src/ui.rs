@@ -37,6 +37,8 @@ pub trait Ui {
     /// Whether a person sits in front of it, so that a window may open.
     fn interactive(&self) -> bool;
     fn say(&mut self, tone: Tone, text: &str);
+    /// Wipes everything that was said; false when this is no window to wipe.
+    fn clear(&mut self) -> bool;
     /// The next key; `None` when there is nobody to press one.
     fn key(&mut self) -> Option<char>;
     /// Explorer's folder window; `None` when it was cancelled.
@@ -74,6 +76,7 @@ pub fn ask(ui: &mut dyn Ui, question: &str, default: bool) -> Option<bool> {
 
 pub struct Console {
     lang: Lang,
+    /// The output is a console that understands escape sequences.
     colours: bool,
     keyboard: bool,
 }
@@ -129,6 +132,19 @@ impl Ui for Console {
             writeln!(out, "{text}")
         };
         let _ = out.flush();
+    }
+
+    fn clear(&mut self) -> bool {
+        // Text that goes to a file or to another program stays whole.
+        if !self.colours || !self.keyboard {
+            return false;
+        }
+        // The visible part, then what was scrolled out of it. Windows' console moves
+        // its window while it does the first, so the cursor is sent home twice.
+        let mut out = std::io::stdout().lock();
+        let _ = write!(out, "\x1b[H\x1b[2J\x1b[3J\x1b[H");
+        let _ = out.flush();
+        true
     }
 
     fn key(&mut self) -> Option<char> {

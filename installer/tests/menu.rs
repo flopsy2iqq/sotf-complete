@@ -9,6 +9,7 @@ use std::process::Command;
 
 use setup::app::{self, Env};
 use setup::cli::{Action, Args};
+use setup::ui::Lang;
 use setup::{ini, logs, win32};
 use support::*;
 
@@ -46,6 +47,73 @@ fn the_quality_goes_round_and_is_installed() {
     // Without a choice an update leaves it alone.
     assert_eq!(app::run(&at(&game), &env, &mut Script::new("1 0")), 0);
     assert_eq!(quality(), "high");
+}
+
+#[test]
+fn the_menu_says_what_auto_means() {
+    let temp = Temp::new("auto");
+    let game = fake_game(&temp);
+    let env = env(&temp, &package_v1(&temp).exe);
+    for (lang, said) in [(Lang::En, "auto, chosen by your graphics card, processor and memory"), (Lang::Ru, "auto, по компьютеру")] {
+        let mut ui = Script::new("0");
+        ui.lang = lang;
+        assert_eq!(app::run(&at(&game), &env, &mut ui), 0);
+        ui.heard(said);
+        ui.heard("ultra");
+    }
+}
+
+#[test]
+fn whoever_comes_back_finds_the_menu_alone_on_the_screen() {
+    let temp = Temp::new("clean");
+    let game = fake_game(&temp);
+    let env = env(&temp, &package_v1(&temp).exe);
+    let mut ui = Script::new("1 4 20");
+    assert_eq!(app::run(&at(&game), &env, &mut ui), 0, "{}", ui.said);
+    // Every result was on the screen, with the question for a key below it, until
+    // that key was pressed.
+    assert_eq!(ui.wiped.len(), 3, "{:?}", ui.wiped);
+    for (screen, result) in ui.wiped.iter().zip(["Installed.", "Attach this file"]) {
+        assert!(screen.contains(result), "{result} in:\n{screen}");
+        assert!(screen.trim_end().ends_with("Press any key for the menu."), "{screen}");
+    }
+    // The last menu: only itself, with the name of the program above it.
+    assert!(ui.screen.starts_with("sotf-complete "), "{}", ui.screen);
+    assert_eq!(ui.screen.matches("Exit").count(), 1);
+    assert!(ui.screen.contains("2  Quality: low"), "{}", ui.screen);
+    for old in ["Installed.", "Attach this file", "Press any key"] {
+        assert!(!ui.screen.contains(old), "{old} in:\n{}", ui.screen);
+    }
+}
+
+#[test]
+fn cancelling_the_folder_window_can_be_read_before_the_menu_comes_back() {
+    let temp = Temp::new("clean cancel");
+    let game = fake_game(&temp);
+    let env = env(&temp, &package_v1(&temp).exe);
+    let mut ui = Script::new("5 0");
+    ui.folders = [None].into();
+    assert_eq!(app::run(&at(&game), &env, &mut ui), 0);
+    assert_eq!(ui.wiped.len(), 1);
+    assert!(ui.wiped[0].contains("No game folder was chosen"), "{}", ui.wiped[0]);
+    assert!(ui.wiped[0].trim_end().ends_with("Press any key for the menu."), "{}", ui.wiped[0]);
+}
+
+#[test]
+fn nothing_is_wiped_by_a_command_at_the_first_menu_or_with_yes() {
+    let temp = Temp::new("not wiped");
+    let game = fake_game(&temp);
+    let env = env(&temp, &package_v1(&temp).exe);
+    let run = |args: Args, keys: &str| {
+        let mut ui = Script::new(keys);
+        assert_eq!(app::run(&args, &env, &mut ui), 0, "{}", ui.said);
+        assert!(ui.wiped.is_empty(), "{:?}", ui.wiped);
+    };
+    run(at(&game), "0");
+    run(Args { yes: true, ..at(&game) }, "1 0");
+    for action in [Action::Install, Action::CollectLogs, Action::Help, Action::Uninstall] {
+        run(Args { action, ..at(&game) }, "n");
+    }
 }
 
 #[test]
@@ -160,7 +228,8 @@ fn another_folder_can_be_chosen_from_the_menu() {
     let (first, env) = with_steam(&temp);
     let second = temp.join("second");
     write(&second.join("SonsOfTheForest.exe"), "the game");
-    let mut ui = Script::new("551 0");
+    // Whoever cancels the window reads so, presses a key and is back in the menu.
+    let mut ui = Script::new("5 51 0");
     ui.folders = [None, Some(second.clone())].into();
     assert_eq!(app::run(&MENU, &env, &mut ui), 0, "{}", ui.said);
     assert_eq!(ui.offered, [Some(first.clone()), Some(first.clone())]);

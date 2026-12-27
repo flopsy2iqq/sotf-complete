@@ -7,10 +7,12 @@
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Quality {
+    /// The mod chooses by the graphics card, the processor and the memory.
     Auto,
     Low,
     Medium,
     High,
+    Ultra,
 }
 
 impl Quality {
@@ -20,6 +22,7 @@ impl Quality {
             "low" => Some(Quality::Low),
             "medium" => Some(Quality::Medium),
             "high" => Some(Quality::High),
+            "ultra" => Some(Quality::Ultra),
             _ => None,
         }
     }
@@ -29,6 +32,7 @@ impl Quality {
             Quality::Low => "low",
             Quality::Medium => "medium",
             Quality::High => "high",
+            Quality::Ultra => "ultra",
         }
     }
     pub fn next(self) -> Quality {
@@ -36,7 +40,8 @@ impl Quality {
             Quality::Auto => Quality::Low,
             Quality::Low => Quality::Medium,
             Quality::Medium => Quality::High,
-            Quality::High => Quality::Auto,
+            Quality::High => Quality::Ultra,
+            Quality::Ultra => Quality::Auto,
         }
     }
 }

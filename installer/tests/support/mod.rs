@@ -171,7 +171,12 @@ pub struct Script {
     pub keys: VecDeque<char>,
     pub folders: VecDeque<Option<PathBuf>>,
     pub offered: Vec<Option<PathBuf>>,
+    /// Everything that was said.
     pub said: String,
+    /// What was said since the window was last wiped.
+    pub screen: String,
+    /// What each wipe took away.
+    pub wiped: Vec<String>,
 }
 
 impl Script {
@@ -183,6 +188,8 @@ impl Script {
             folders: VecDeque::new(),
             offered: Vec::new(),
             said: String::new(),
+            screen: String::new(),
+            wiped: Vec::new(),
         }
     }
     pub fn silent() -> Script {
@@ -208,8 +215,14 @@ impl Ui for Script {
         self.interactive
     }
     fn say(&mut self, _tone: Tone, text: &str) {
-        self.said.push_str(text);
-        self.said.push('\n');
+        for part in [text, "\n"] {
+            self.said.push_str(part);
+            self.screen.push_str(part);
+        }
+    }
+    fn clear(&mut self) -> bool {
+        self.wiped.push(std::mem::take(&mut self.screen));
+        self.interactive
     }
     fn key(&mut self) -> Option<char> {
         self.keys.pop_front()
