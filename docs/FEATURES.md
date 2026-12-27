@@ -72,6 +72,15 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `hot_food` | Hot food warms you. | host | not measured | planned |
 | `season_matters` | Seasons make more of a difference. | host | not measured | planned |
 
+## Building
+
+| Feature | What it does | In co-op | Cost | Status |
+|---|---|---|---|---|
+| `exact_dismantle` | Only the piece in the crosshair comes off, never one behind or beside it. When it is unclear which piece is meant, nothing comes off. | you | not measured | written |
+| `dismantle_outline` | A thin line around the piece that would come off. It fills while the key is held and turns amber when something rests on the piece. | you | not measured | written |
+| `build_reason` | A few words under the crosshair say why something cannot be placed, and a red line shows what is in the way. | you | not measured | written |
+| `build_help` | Bushes, small stones and dropped things no longer block a building, and what barely does not fit moves up to 25 cm aside. Slopes, supports and forbidden zones keep their rules. Materials are not taken from nearby storage: a host without the mod could not carry that out. | you | not measured | written |
+
 ## Interface
 
 | Feature | What it does | In co-op | Cost | Status |

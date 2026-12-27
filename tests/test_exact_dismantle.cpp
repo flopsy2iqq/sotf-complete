@@ -169,6 +169,26 @@ TEST(ExactDismantle_AShelfBehindAWallStays) {
     CHECK(w.Gives(w.ShelfOf(shelf)) == w.ShelfOf(shelf));
 }
 
+TEST(ExactDismantle_TheZoneAroundAThing) {
+    World w;
+    w.game.Field<float>(w.relocate, "_maxDistance") = 3;
+    bool can = true;
+    w.game.On("Construction.PlayerRelocateScrewStructureAction::CanBeDismantled", [&](Call& c) { c.Return(can); });
+    sc::Obj *chair = w.Shelf("chair"), *shelf = w.Shelf("shelf");
+    sc::Obj* zone = w.Under(chair, w.game.NewGameObject("zone", {"UnityEngine.Collider"}));
+    w.game.Set(w.game.Component(zone, "UnityEngine.Collider"), "isTrigger", true);
+    // Only the zone, and the ground behind it: near enough, as in the game.
+    sc::Obj* ground = w.game.NewGameObject("ground", {"UnityEngine.Collider"});
+    w.game.Set(ground, "layer", BuildWorld::LayerNumber("Terrain"));
+    w.line = {{zone, 1.0f}, {ground, 2.0f}};
+    CHECK(w.Gives(w.ShelfOf(chair)) == w.ShelfOf(chair));
+    // Another thing is what one sees through the zone: that one, if it may be taken.
+    w.line = {{zone, 1.0f}, {shelf, 1.5f}};
+    CHECK(w.Gives(w.ShelfOf(chair)) == w.ShelfOf(shelf));
+    can = false;
+    CHECK(w.Gives(w.ShelfOf(chair)) == nullptr);
+}
+
 TEST(ExactDismantle_SwitchedOffItIsTheGameAlone) {
     World w;
     const int handles = Fake()->handles();

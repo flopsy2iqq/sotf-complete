@@ -44,6 +44,9 @@ SC_VIRTUAL(TryGetRemoveable, Structure,
            bool(Obj*, Vec3, Obj**));
 SC_CLASS(Relocate, "Construction", "PlayerRelocateScrewStructureAction");
 SC_FIELD(IsDismantling, Relocate, "System.Boolean _isDismantling", bool);
+SC_FIELD(MaxDistance, Relocate, "System.Single _maxDistance", float);
+SC_METHOD(CanBeDismantled, Relocate,
+          "System.Boolean CanBeDismantled(Sons.Crafting.Structures.IScrewStructure)", bool(Obj*, Obj*));
 SC_METHOD(SetTargetStructure, Relocate,
           "System.Void SetTargetStructure(Sons.Crafting.Structures.IScrewStructure)", void(Obj*, Obj*));
 
@@ -136,13 +139,21 @@ private:
         return false;
     }
 
+    // The ray of the game also stops at the zones around things, which are
+    // larger than the things. A zone alone is good enough where nothing else is.
+    static Obj* Meant(Obj* action, Obj* found, const build::Aim& aim) {
+        if (!aim.known || aim.crafted == found) return found;
+        if (aim.crafted)
+            return aim.distance <= MaxDistance.Get(action) && CanBeDismantled(action, aim.crafted) ? aim.crafted : nullptr;
+        return !aim.structure && aim.zone == found ? found : nullptr;
+    }
+
     static void OnSetTarget(Obj* self, Obj* thing, const void* method) {
         ExactDismantle& me = *instance;
         if (me.on_ && thing)
             me.Checked([&] {
                 if (IsDismantling.Get(self)) return;  // the key is down: it stays the one that was chosen
-                const build::Aim& aim = build::Look();
-                if (aim.known && aim.crafted != thing) thing = nullptr;
+                thing = Meant(self, thing, build::Look());
             });
         me.crafted_.Original()(self, thing, method);
     }

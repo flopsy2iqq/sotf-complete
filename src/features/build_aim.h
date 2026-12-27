@@ -28,6 +28,7 @@ struct Aim {
     Obj* structure = nullptr;   // Construction.Structure: a wall, a floor, a beam
     Obj* element = nullptr;     // Construction.StructureElement: one log of it
     Obj* crafted = nullptr;     // IScrewStructure: a finished thing out of the book
+    Obj* zone = nullptr;        // IScrewStructure: one whose zone of use the line crosses before all this
     Vec3 point{};
     float distance = 0;
     bool beside = false;        // the crosshair is beside it, not on it

@@ -88,8 +88,9 @@ bool HasSolid(Obj* thing) {
     return s.solid;
 }
 
-// Whether the hit counts, and what it is.
-bool Judge(const RaycastHit& hit, Aim* out) {
+// Whether the hit counts, and what it is. When not, *zone may get the thing
+// whose zone it was.
+bool Judge(const RaycastHit& hit, Aim* out, Obj** zone = nullptr) {
     Obj* collider = unity::HitCollider(hit);
     if (!collider) return false;
     Aim a;
@@ -111,7 +112,10 @@ bool Judge(const RaycastHit& hit, Aim* out) {
         if (trigger && HasSolid(a.element ? a.element : a.structure)) return false;
     } else {
         a.crafted = unity::GetComponentInParent(collider, ScrewStructure);
-        if (trigger && (!a.crafted || HasSolid(a.crafted))) return false;
+        if (trigger && (!a.crafted || HasSolid(a.crafted))) {
+            if (zone && !*zone) *zone = a.crafted;
+            return false;
+        }
     }
     // The pale plan of something not built yet is looked through.
     if (!a.Piece() && (unity::GetComponentInParent(collider, CraftingNode) || !CanBeSeen(collider))) return false;
@@ -134,8 +138,10 @@ Aim First(Vec3 origin, Vec3 direction) {
     if (!s.hits) s.hits.Set(Il2CppApi::Get().NewArray(HitClass.Get(), kMostHits));
     Aim best;
     best.known = true;
+    Obj* zone = nullptr;
     for (const RaycastHit& hit : Sorted(CastAll(origin, direction, s.hits.Get(), kReach, Mask(), kCollide)))
-        if (Judge(hit, &best)) break;
+        if (Judge(hit, &best, &zone)) break;
+    best.zone = zone;
     return best;
 }
 
