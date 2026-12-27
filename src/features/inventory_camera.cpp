@@ -13,6 +13,10 @@ SC_BINDINGS("inventory_camera");
 SC_CLASS(InventoryCamera, "Sons.Inventory", "InventoryCameraController");
 SC_FIELD(PanTime, InventoryCamera, "System.Single _panSmoothTime", float);
 SC_FIELD(TiltTime, InventoryCamera, "System.Single _tiltSmoothTime", float);
+SC_CLASS(LocalPlayer, "TheForest.Utils", "LocalPlayer");
+SC_FIELD(PlayerItems, LocalPlayer, "static TheForest.Items.Inventory.PlayerInventory <Inventory>k__BackingField", Obj*);
+SC_CLASS(Inventory, "TheForest.Items.Inventory", "PlayerInventory");
+SC_METHOD(CameraOf, Inventory, "Sons.Inventory.InventoryCameraController get_CameraController()", Obj*(Obj*));
 
 class FasterInventoryCamera final : public Feature {
 public:
@@ -37,7 +41,8 @@ public:
             if (missed_) return;  // once each time the inventory opens
             pan_.Forget();
             tilt_.Forget();
-            camera = unity::FindAny(InventoryCamera, true);
+            Obj* items = PlayerItems.Get();
+            camera = unity::Alive(items) ? unity::OrNull(CameraOf(items)) : nullptr;
             camera_.Set(camera);
             if (!camera) {
                 missed_ = true;

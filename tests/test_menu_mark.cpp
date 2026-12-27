@@ -25,7 +25,7 @@ struct Title {
         runner::SettingsChanged();
     }
     void Open() {
-        menu = ui.Make("TitleMenu", nullptr, {"Sons.Gui.MenuTooltipActivator"});
+        menu = ui.Make("TitleMenu", nullptr, {"UnityEngine.Canvas", "Sons.Gui.MenuTooltipActivator"});
         logo = ui.Make("GameLogo", ui.Make("MenuBottomStripWithLogo", menu), {"UnityEngine.UI.Image"});
         Obj* image = ui.Get(logo, "UnityEngine.UI.Image");
         Obj* sprite = game.New("UnityEngine.Sprite");
@@ -34,7 +34,7 @@ struct Title {
         game.Set(image, "sprite", sprite);
         game.Set(image, "color", Color{1, 1, 1, 1});
         Node* root = ui.Make("VersionReadout", nullptr, {"Sons.Gui.VersionGui"});
-        readout = ui.Make("Text", root, {"TMPro.TextMeshProUGUI"});
+        readout = ui.Make("Text", ui.Make("VersionCanvas", root, {"UnityEngine.Canvas"}), {"TMPro.TextMeshProUGUI"});
         game.Set(ui.Get(readout, "TMPro.TMP_Text"), "text", game.String("53951"));
         game.Field<Obj*>(ui.Get(root, "Sons.Gui.VersionGui"), "_versionText") = ui.Get(readout, "TMPro.TMP_Text");
     }
@@ -132,7 +132,7 @@ TEST(MenuMark_AnotherTitleGetsTheMenusFont) {
 
 TEST(MenuMark_WithoutATitleItStaysAway) {
     Title t;
-    t.menu = t.ui.Make("TitleMenu", nullptr, {"Sons.Gui.MenuTooltipActivator"});
+    t.menu = t.ui.Make("TitleMenu", nullptr, {"UnityEngine.Canvas", "Sons.Gui.MenuTooltipActivator"});
     const size_t objects = t.ui.Count();
     t.game.Ticks(50, 0.1f);
     CHECK_EQ(t.ui.Count(), objects);

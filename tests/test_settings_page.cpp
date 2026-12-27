@@ -59,7 +59,7 @@ struct Options {
     Obj* menu = nullptr;
 
     void Open() {
-        Node* root = ui.Make("PauseMenu", nullptr, {"Sons.Gui.PauseMenu"});
+        Node* root = ui.Make("PauseMenu", nullptr, {"Sons.Gui.PauseMenu", "UnityEngine.Canvas"});
         menu = ui.Get(root, "Sons.Gui.PauseMenu");
         panel = ui.Make("OptionsPanel", root, {kNs + "OptionsGuiManager"}, !inWorld);
         manager = ui.Get(panel, kNs + "OptionsGuiManager");
@@ -407,7 +407,7 @@ TEST(SettingsPage_TheSetupOfACustomGameIsNotTheOptions) {
     Options o;
     o.ui.Remove(o.ui.Of(o.menu));
     o.ui.scene = 2;
-    Node* setup = o.ui.Make("Setup", nullptr, {kNs + "CustomGameSetupGuiManager"});
+    Node* setup = o.ui.Make("Setup", nullptr, {kNs + "CustomGameSetupGuiManager", "UnityEngine.Canvas"});
     const size_t objects = o.ui.Count();
     o.game.Ticks(20, 0.1f);
     CHECK_EQ(o.ui.Count(), objects);

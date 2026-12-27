@@ -94,14 +94,26 @@ void ListAdd(Obj* list, Obj* item, Il2CppClass* element);
 void ListRemove(Obj* list, Obj* item);
 void ListClear(Obj* list);
 
+// ---- Finding pieces of the interface. A search of the scene for a script
+// costs some 40 ms in a world (it walks every script there is), so neither of
+// these does one.
+
+// In a world: the Transform everything of the player's display hangs on. A
+// field: for every frame. nullptr when there is none.
+Obj* GameUi();
+// In a menu: every component of the class on, above or below a canvas that is
+// shown, the sleeping ones too. Some milliseconds: when the scene changes.
+std::vector<Obj*> OnCanvases(const ClassRef& cls);
+
 // ---- Around
 
 // Tells settings::Say the game's language, at most once a second.
 void FollowGameLanguage(double now);
 // Changes when another scene becomes the active one. For every frame.
 int32_t ActiveScene();
-// "TMPro.TMP_Text", "UnityEngine.UI.Image": for GetComponent.
+// "TMPro.TMP_Text", "UnityEngine.UI.Image", "UnityEngine.UI.RawImage": for GetComponent.
 const ClassRef& TextClass();
 const ClassRef& ImageClass();
+const ClassRef& RawImageClass();
 
 }  // namespace sc::ui

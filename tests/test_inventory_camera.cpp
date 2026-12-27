@@ -22,6 +22,10 @@ struct Mat {
         Pan() = 1.5f;
         Tilt() = 1.0f;
         game.frame.inInventory = true;
+        game.StaticField<Obj*>("TheForest.Utils.LocalPlayer", "<Inventory>k__BackingField") =
+            game.New("TheForest.Items.Inventory.PlayerInventory");
+        game.On("TheForest.Items.Inventory.PlayerInventory::get_CameraController",
+                [this](Call& c) { c.Return(camera); });
     }
     float& Pan() { return game.Field<float>(camera, "_panSmoothTime"); }
     float& Tilt() { return game.Field<float>(camera, "_tiltSmoothTime"); }
@@ -75,6 +79,11 @@ TEST(InventoryCamera_SurvivesANewOrMissingCamera) {
     m.game.Kill(m.camera);
     m.game.Ticks(3);
     m.feature->Reset();  // with a dead one
+    m.game.Ticks(3);
+    CHECK_EQ(m.game.Calls("UnityEngine.Object::FindAnyObjectByType"), 0);  // costs 40 ms in a world
+    m.game.frame.inInventory = false;
+    m.game.Ticks(1);
+    m.game.frame.inInventory = true;
     m.camera = m.game.Component(m.game.NewGameObject("InventoryCamera", {kCamera}), kCamera);
     m.Pan() = 1.5f;
     m.Tilt() = 1.0f;

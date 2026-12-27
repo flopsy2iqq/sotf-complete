@@ -12,6 +12,7 @@
 // menu's font instead.
 #include <array>
 #include <cmath>
+#include <vector>
 
 #include "feature.h"
 #include "ui_kit.h"
@@ -98,9 +99,10 @@ public:
             next_ = frame.now;
         }
         if (frame.now < next_) return;
-        next_ = frame.now + (++looks_ < 20 ? 0.1 : 1.0);
-        Obj* menu = unity::FindAny(TitleMenu, true);
-        if (!menu) return;  // another menu
+        next_ = frame.now + (++looks_ < 20 ? 0.1 : 2.0);
+        const std::vector<Obj*> found = ui::OnCanvases(TitleMenu);
+        if (found.empty()) return;  // another menu
+        Obj* menu = found.front();
         const char* how = Draw(menu);
         if (how) {
             LOGI("menu_mark: %s", how);
@@ -136,7 +138,8 @@ private:
         const float width = kPictureWidth * scale;
         const float top = known ? kPictureHeight * scale / 2 : box.height / 2;
 
-        Obj* readout = VersionText.Get(unity::FindAny(VersionReadout, true));
+        const std::vector<Obj*> versions = ui::OnCanvases(VersionReadout);
+        Obj* readout = versions.empty() ? nullptr : VersionText.Get(versions.front());
         Obj* letters = known ? ui::SpriteTexture(sprite) : nullptr;
         if (!letters && !unity::Alive(readout)) return nullptr;
         Obj* mark = ui::AddGroup(title, "SotfCompleteMark");

@@ -277,8 +277,8 @@ private:
             nextSearch_ = frame.now;
         }
         if (frame.place != Place::kMenu || frame.now < nextSearch_) return nullptr;
-        nextSearch_ = frame.now + (++looks_ < 10 ? 0.1 : 1.0);
-        for (Obj* found : unity::FindAll(Manager))
+        nextSearch_ = frame.now + (++looks_ < 10 ? 0.1 : 2.0);
+        for (Obj* found : ui::OnCanvases(Manager))
             if (IsOptions(found)) return found;
         return nullptr;
     }

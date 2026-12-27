@@ -106,6 +106,10 @@ SC_ENUM(kModeObject, "UnityEngine.Events.PersistentListenerMode.Object", 2);
 SC_CLASS(ArgumentCache, "UnityEngine.Events", "ArgumentCache");
 SC_FIELD(ObjectArgument, ArgumentCache, "UnityEngine.Object m_ObjectArgument", Obj*);
 
+SC_CLASS(Canvas, "UnityEngine", "Canvas");
+SC_CLASS(Hud, "", "HudGui");  // sits on PlayerUI
+SC_FIELD(HudInstance, Hud, "static HudGui _instance", Obj*);
+
 SC_CLASS(SceneManager, "UnityEngine.SceneManagement", "SceneManager");
 SC_METHOD(GetActiveScene, SceneManager, "static UnityEngine.SceneManagement.Scene GetActiveScene()", SceneHandle());
 
@@ -360,7 +364,27 @@ void FollowGameLanguage(double now) {
 
 int32_t ActiveScene() { return GetActiveScene().handle; }
 const ClassRef& TextClass() { return Text; }
+Obj* GameUi() {
+    Obj* hud = HudInstance.Get();
+    return unity::Alive(hud) ? unity::TransformOf(hud) : nullptr;
+}
+
+std::vector<Obj*> OnCanvases(const ClassRef& cls) {
+    std::vector<Obj*> found;
+    const auto add = [&](Obj* component) {
+        if (unity::Alive(component) && std::find(found.begin(), found.end(), component) == found.end())
+            found.push_back(component);
+    };
+    for (Obj* canvas : unity::FindAll(Canvas)) {
+        if (!unity::Alive(canvas)) continue;
+        add(unity::GetComponentInParent(canvas, cls));
+        for (Obj* component : unity::GetComponentsInChildren(canvas, cls, true)) add(component);
+    }
+    return found;
+}
+
 const ClassRef& ImageClass() { return Image; }
+const ClassRef& RawImageClass() { return RawImage; }
 
 }  // namespace ui
 }  // namespace sc
