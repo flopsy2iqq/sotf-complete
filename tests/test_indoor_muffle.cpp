@@ -177,6 +177,7 @@ TEST(IndoorMuffle_RainWindAndThunderIndoors) {
     const fmod::Bus bus = fmod::FindBus(sound::kSurfaceBus);
 
     const auto hear = [&](const char* path, Vec3 position, float wait, float listen, const char* what) {
+        w.Preload(path);
         fmod::OwnEvent own;
         REQUIRE(own.Start(fmod::Find(path), position));
         own.Get().Set("size", 1);
@@ -186,6 +187,21 @@ TEST(IndoorMuffle_RainWindAndThunderIndoors) {
         heard.Print(what);
         own.Stop(false);
         w.Run(0.3f);
+        return heard;
+    };
+    // The game picks one of several recordings each time, some 10 dB apart: only
+    // the average of many says what the feature does.
+    const auto often = [&](const char* path, Vec3 position, int takes, float seconds, const char* what) {
+        w.Preload(path);
+        const auto from = w.Now();
+        for (int i = 0; i < takes; ++i) {
+            fmod::OwnEvent own;
+            REQUIRE(own.Start(fmod::Find(path), position));
+            w.Run(seconds);
+            own.Stop(false);
+        }
+        const Levels heard = w.Measure(from, w.Now());
+        heard.Print(what);
         return heard;
     };
     const auto inside = [&](bool door) {
@@ -210,16 +226,16 @@ TEST(IndoorMuffle_RainWindAndThunderIndoors) {
     CHECK(rainDoor.all < rainOut.all - 5 && rainDoor.all > rainIn.all + 2);
     // Thunder keeps its body: duller, still big.
     outside();
-    const Levels thunderOut = hear(kThunder, {0, 700, 700}, 0, 4, "thunder, outside");
+    const Levels thunderOut = often(kThunder, {0, 700, 700}, 14, 4, "14 thunderclaps, outside");
     inside(false);
-    const Levels thunderIn = hear(kThunder, {0, 700, 700}, 0, 4, "thunder, inside, all closed");
+    const Levels thunderIn = often(kThunder, {0, 700, 700}, 14, 4, "14 thunderclaps, inside");
     CHECK(thunderIn.Low() < thunderOut.Low() - 2 && thunderIn.Low() > thunderOut.Low() - 9);
     CHECK(thunderIn.High() < thunderOut.High() - 15);
     // The wind in the trees leaves the mix like thunder does.
     fmod::SetGlobal("wind", 0.8f);
-    const Levels treesIn = hear(kTrees, {0, 3, 6}, 2, 4, "wind in a tree, inside, all closed");
+    const Levels treesIn = often(kTrees, {0, 3, 6}, 5, 6, "wind in a tree, inside");
     outside();
-    const Levels treesOut = hear(kTrees, {0, 3, 6}, 2, 4, "wind in a tree, outside");
+    const Levels treesOut = often(kTrees, {0, 3, 6}, 5, 6, "wind in a tree, outside");
     CHECK(treesIn.all < treesOut.all - 5 && treesIn.High() < treesOut.High() - 20);
 
     // Switched on and off: nothing of it stays on the bus.
