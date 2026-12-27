@@ -104,7 +104,7 @@ void Option<float>::Take(double v) { value_ = std::clamp(static_cast<float>(v), 
 bool Choice::Read(std::string_view text) {
     const std::string s = Lower(text);
     for (size_t i = 0; i < names_.size(); ++i) {
-        if (s == names_[i]) {
+        if (s == Lower(names_[i])) {  // names like "PageUp" too
             value_ = static_cast<int>(i);
             return true;
         }
