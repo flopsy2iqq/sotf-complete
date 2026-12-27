@@ -188,7 +188,11 @@ fn unpack(temp: &Temp, dir: &Path) -> BTreeMap<String, String> {
     let out = temp.join("unpacked");
     fs::create_dir_all(&out).unwrap();
     let tar = win32::system_dir().join("tar.exe");
-    assert!(Command::new(tar).arg("-xf").arg(dir.join(&archives[0])).current_dir(&out).status().unwrap().success());
+    // tar.exe takes its arguments in the ANSI code page, so on an English Windows it
+    // cannot open a path with Cyrillic letters. A relative name avoids the path.
+    fs::copy(dir.join(&archives[0]), out.join("logs.zip")).unwrap();
+    assert!(Command::new(tar).args(["-xf", "logs.zip"]).current_dir(&out).status().unwrap().success());
+    fs::remove_file(out.join("logs.zip")).unwrap();
     snapshot(&out).into_iter().map(|(name, bytes)| (name, String::from_utf8(bytes).unwrap())).collect()
 }
 
