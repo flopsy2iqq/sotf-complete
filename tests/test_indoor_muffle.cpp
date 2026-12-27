@@ -13,6 +13,7 @@ namespace {
 constexpr const char* kRain = "event:/ambient/amb_streamed/rain";
 constexpr const char* kThunder = "event:/SotF Events/Ambient/Thunder/thunder_close";
 constexpr const char* kTrees = "event:/ambient/wind/wind_trees";
+constexpr const char* kBrook = "event:/SotF Events/Ambient/Water/stream_babbling";
 
 // Lets the space look around for some seconds without any feature.
 float Look(FakeGame& game, float seconds, float dt = 0.016f) {
@@ -139,8 +140,33 @@ TEST(Space_KnowsRoofsTentsAndCaves) {
         Look(game, 3);
         CHECK(sound::Space::Get().Underground());
     }
-    CHECK(sound::RoofFromName("RockCliffA") == sound::Roof::kStone);
-    CHECK(sound::RoofFromName("ShippingContainer_01") == sound::Roof::kMetal);
+    const auto roof = [](const char* name) {
+        sound::Roof r = sound::Roof::kCloth;
+        return sound::RoofFromName(name, &r) ? r : sound::Roof::kCloth;
+    };
+    CHECK(roof("GrayRockCliffGBCollider") == sound::Roof::kStone);
+    CHECK(roof("CrashedHelicopterCollisionPrimitives") == sound::Roof::kMetal);
+    CHECK(roof("_TreeArbutusAColliderA") == sound::Roof::kNone);
+    CHECK(roof("LogPlankQuarterX1Element(Clone)") == sound::Roof::kWood);
+    CHECK(roof("Collider") == sound::Roof::kCloth);  // says nothing
+}
+
+TEST(Space_ATreeOverheadIsNoRoof) {
+    FakeGame game;
+    House house(game, "Collider");
+    house.walls = false;
+    game.EnterWorld();
+    game.frame.cameraPos = {0, 0, 0};
+    game.frame.now += 500;
+    game.frame.openness = 0.7f;  // among trees, one of them leans over the head
+    game.frame.room = Room::kNone;
+    Look(game, 3);
+    CHECK(sound::Space::Get().RoofAbove() == sound::Roof::kNone);
+    CHECK_EQ(sound::Space::Get().Drum(), 0.0f);
+    game.frame.room = Room::kCeiling;  // a roof on posts the player built
+    Look(game, 3);
+    CHECK(sound::Space::Get().RoofAbove() == sound::Roof::kWood);
+    CHECK_EQ(sound::Space::Get().Drum(), 1.0f);
 }
 
 TEST(IndoorMuffle_RainWindAndThunderIndoors) {
@@ -218,6 +244,31 @@ TEST(IndoorMuffle_RainWindAndThunderIndoors) {
     const Levels off = w.Listen(5);
     off.Print("rain, switched off again, inside");
     CHECK(off.High() > rainOut.High() - 4);
+}
+
+TEST(IndoorMuffle_ABrookToo) {
+    SoundWorld w;
+    if (!w.Open()) return;
+    House house(w.game);
+    w.game.Only("indoor_muffle");
+    w.Preload(kBrook);
+    fmod::OwnEvent brook;
+    REQUIRE(brook.Start(fmod::Find(kBrook), {0, -1.6f, 12}));
+    w.Settle();
+    w.Run(4);
+    const Levels outside = w.Listen(4);
+    outside.Print("a brook, outside");
+    w.game.frame.openness = 0;
+    w.game.frame.room = Room::kSealed;
+    w.Run(4);
+    const Levels inside = w.Listen(4);
+    inside.Print("a brook, inside, all closed");
+    CHECK(inside.High() < outside.High() - 20 && inside.all < outside.all - 8);
+    w.game.frame.inCave = true;  // water in a cave is not behind a wall
+    w.Run(4);
+    const Levels cave = w.Listen(4);
+    cave.Print("a brook, in a cave");
+    CHECK(cave.High() > outside.High() - 4);
 }
 
 TEST(IndoorMuffle_LeavesTheBusAsItWasWhenTheWorldEnds) {

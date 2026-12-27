@@ -37,10 +37,10 @@ inline const char* NameOf(Roof roof) {
     }
 }
 
-// The material of a roof by the name of the object with the collider. The
-// player's own buildings are named after their parts: LogPlankElement,
-// PresetTentTarpFlatElement, RockWallElement.
-inline Roof RoofFromName(std::string name) {
+// The material of a roof by the name of an object. False when the name says
+// nothing. The player's own buildings are named after their parts:
+// LogPlankElement, PresetTentTarpFlatElement, RockWallElement.
+inline bool RoofFromName(std::string name, Roof* roof) {
     for (char& c : name)
         if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + 32);
     const auto has = [&](std::initializer_list<const char*> words) {
@@ -48,12 +48,22 @@ inline Roof RoofFromName(std::string name) {
             if (name.find(w) != name.npos) return true;
         return false;
     };
-    if (has({"tarp", "tent", "cloth", "canvas", "fabric"})) return Roof::kCloth;
-    if (has({"log", "plank", "wood", "stick", "beam", "roof", "leaf", "leaves"})) return Roof::kWood;
-    if (has({"rock", "stone", "cliff", "cave", "terrain", "boulder", "concrete", "ground"})) return Roof::kStone;
-    if (has({"metal", "steel", "container", "heli", "car", "van", "truck", "boat", "yacht", "tin", "bunker", "hatch"}))
-        return Roof::kMetal;
-    return Roof::kWood;
+    if (has({"tarp", "tent", "cloth", "canvas", "fabric"})) *roof = Roof::kCloth;
+    else if (has({"log", "plank", "wood", "stick", "beam", "cabin", "roof", "leaf"})) *roof = Roof::kWood;
+    else if (has({"tree", "trunk", "branch", "bush", "maple", "spruce", "birch"})) *roof = Roof::kNone;
+    else if (has({"rock", "stone", "cliff", "cave", "terrain", "boulder", "concrete"})) *roof = Roof::kStone;
+    else if (has({"metal", "steel", "container", "helicopter", "van", "truck", "boat", "yacht", "bunker", "hatch"}))
+        *roof = Roof::kMetal;
+    else return false;
+    return true;
+}
+// Many colliders are called "Collider"; then the objects they belong to know.
+inline Roof RoofOf(Obj* collider) {
+    Roof roof = Roof::kWood;
+    Obj* transform = unity::TransformOf(collider);
+    for (int i = 0; i < 4 && transform; ++i, transform = unity::Parent(transform))
+        if (RoofFromName(unity::Name(unity::GameObjectOf(transform)), &roof)) break;
+    return roof;
 }
 
 class Space {
@@ -81,6 +91,12 @@ public:
         if (covered) {
             LookAround(f, dt);
             LookUp(f);
+            // Something overhead with nothing around it is no roof, unless the
+            // game says that it is one.
+            if (f.room == Room::kNone && OpenShare() > 0.6f) {
+                roof_ = Roof::kNone;
+                columns_ = {};
+            }
         } else {
             known_ = next_ = 0;
             roof_ = Roof::kNone;
@@ -182,15 +198,15 @@ private:
             if (middle) roof_ = Roof::kNone;
             return 0;
         }
-        if (hit.collider != seen_ || hit.collider == 0) {  // the name costs an allocation: only for a new one
+        if (hit.collider != seen_ || hit.collider == 0) {  // names cost an allocation: only for a new one
             seen_ = hit.collider;
-            seenRoof_ = RoofFromName(unity::Name(unity::GameObjectOf(unity::HitCollider(hit))));
+            seenRoof_ = RoofOf(unity::HitCollider(hit));
         }
         if (middle) {
             roof_ = seenRoof_;
             roofHeight_ = hit.distance;
         }
-        if (seenRoof_ == Roof::kStone || underground_) return 0;
+        if (seenRoof_ == Roof::kStone || seenRoof_ == Roof::kNone || underground_) return 0;
         RaycastHit above{};
         if (!unity::Raycast(hit.point + Vec3{0, 0.7f, 0}, {0, 1, 0}, 30, houseMask_, &above)) return 1;
         return above.distance < 5 ? 0.35f : 0;  // another floor
