@@ -24,6 +24,16 @@ SC_FIELD(UpdateWhen, SkySettings, "UnityEngine.Rendering.HighDefinition.EnvUpdat
 SC_FIELD(UpdatePeriod, SkySettings, "UnityEngine.Rendering.MinFloatParameter updatePeriod", Obj*);
 SC_ENUM(kRealtime, "UnityEngine.Rendering.HighDefinition.EnvironmentUpdateMode.Realtime", 2);
 
+// The sky that UpdateEnvironment computes the light from.
+SC_CLASS(HDCamera, "UnityEngine.Rendering.HighDefinition", "HDCamera");
+SC_METHOD(HDCameraOf, HDCamera,
+          "static UnityEngine.Rendering.HighDefinition.HDCamera GetOrCreate(UnityEngine.Camera, System.Int32)",
+          Obj*(Obj*, int32_t));
+SC_METHOD(LightingSky, HDCamera, "UnityEngine.Rendering.HighDefinition.SkyUpdateContext get_lightingSky()",
+          Obj*(Obj*));
+SC_CLASS(SkyContext, "UnityEngine.Rendering.HighDefinition", "SkyUpdateContext");
+SC_FIELD(ContextSettings, SkyContext, "UnityEngine.Rendering.HighDefinition.SkySettings m_SkySettings", Obj*);
+
 constexpr float kLowSeconds = 0.5f;
 
 class SkyUpdate final : public Feature {
@@ -61,15 +71,24 @@ public:
             hdrp::Override(UpdatePeriod.Get(settings_.Get()), wanted);
         }
         if (told_ || frame.now < checkAt_) return;
-        // What the camera drawn last got from all volumes together. That may
-        // have been one that does not see the sky, so a no is asked again.
+        // What the player's camera really computes its light from. Not
+        // VolumeManager.stack: HDRP gives every camera a stack of its own and
+        // never fills that one. A place with another kind of sky, like a cave,
+        // says nothing, so the question is asked again later.
         checkAt_ = frame.now + 2;
-        if (hdrp::Value<int32_t>(UpdateWhen.Get(hdrp::Blended(PhysicalSky))) == kRealtime) {
+        Obj* hd = HDCameraOf(frame.camera, 0);
+        Obj* context = hd ? LightingSky(hd) : nullptr;
+        Obj* sky = context ? ContextSettings.Get(context) : nullptr;
+        if (!sky || !PhysicalSky.Is(sky)) return;
+        const int32_t mode = hdrp::Value<int32_t>(UpdateWhen.Get(sky));
+        if (mode == kRealtime) {
             told_ = true;
-            LOGI("sky_update: the light of the sky is computed every %.2f s", static_cast<double>(wanted));
+            LOGI("sky_update: the light of the sky is computed every %.2f s",
+                 static_cast<double>(hdrp::Value<float>(UpdatePeriod.Get(sky))));
         } else if (++missed_ == 15) {
             told_ = true;
-            LOGW("sky_update: the camera does not take the setting; the sky is computed as before");
+            LOGW("sky_update: the camera does not take the setting (its sky has mode %d); the sky is computed as before",
+                 mode);
         }
     }
 
@@ -77,6 +96,8 @@ public:
         volume_.Destroy();
         settings_.Set(nullptr);
         period_ = 0;
+        missed_ = 0;
+        told_ = false;
     }
 
 private:
