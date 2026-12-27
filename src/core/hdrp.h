@@ -101,10 +101,6 @@ inline void ClearOverride(Obj* parameter) {
     if (parameter) *detail::OverrideState(parameter) = false;
 }
 
-// What all volumes together gave the camera rendered last, the mod's own
-// included: the component of this class on the stack. For reading only.
-Obj* Blended(const ClassRef& component);
-
 // A global volume of the mod's own.
 class OwnVolume {
 public:
