@@ -426,6 +426,17 @@ TEST(Autopilot_MeasuresAndTakesPictures) {
     CHECK_EQ(p.game.GetStatic<float>("UnityEngine.Time", "captureDeltaTime"), 0.0f);
 }
 
+// A recording runs in the game's time: a second is as many pictures as it has,
+// however long the computer takes for one.
+TEST(Autopilot_ASecondOfARecordingIsASecondOfFilm) {
+    Pilot p;
+    p.EnterWorld();
+    int pictures = 0;
+    p.game.On("UnityEngine.ScreenCapture::CaptureScreenshot", [&](Call&) { ++pictures; });
+    CHECK(p.Play("record film 60\nwait 1\nrecord off"));  // at 20 frames a second
+    CHECK(pictures >= 60 && pictures <= 63);
+}
+
 TEST(Autopilot_FindsObjectsOfAClassByName) {
     Pilot p;
     p.EnterWorld();

@@ -374,7 +374,13 @@ public:
                G().save.Place(Save, &OnSave, "a session with a script must not write a save", error);
     }
 
-    void Tick(const Frame& frame) override {
+    void Tick(const Frame& real) override {
+        // The script's own clock. A recording takes longer than what it shows, and
+        // a second of film has to be a second for the script as well.
+        clock_ += recordStep_ > 0 ? recordStep_ : std::max(0.0, real.now - realNow_);
+        realNow_ = real.now;
+        Frame frame = real;
+        frame.now = clock_;
         if (!begun_) {
             begun_ = true;
             Load();
@@ -1130,6 +1136,7 @@ private:
     std::string file_ = "autopilot.txt";
     bool begun_ = false, running_ = false;
     uint64_t stamp_ = 0;
+    double clock_ = 0, realNow_ = 0;
     double nextLook_ = 0, nextWatch_ = 0, lastNow_ = 0, scriptStart_ = -1;
     std::vector<Command> commands_;
     size_t next_ = 0;

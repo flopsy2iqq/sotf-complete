@@ -63,7 +63,7 @@ quit
 |---|---|
 | `newgame [normal\|hard\|hardsurvival\|peaceful\|creative]` | From the main menu, with the menu's own buttons. |
 | `wait_world` | Until the world is there and still for three seconds; skips the opening and the crash. |
-| `wait SECONDS` | |
+| `wait SECONDS` | While `record` runs, seconds of the film; that also holds for keys. |
 | `time H[:M]`, `freeze_time on\|off`, `time_speed X` | Time of day; how fast it goes (1 is normal, 60 for a time lapse). |
 | `timescale X` | Slow motion, 0.05 to 4, for everything in the game. |
 | `season spring\|summer\|autumn\|winter` | At once, and it stays. |
