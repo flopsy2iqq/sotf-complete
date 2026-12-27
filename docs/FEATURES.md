@@ -20,15 +20,15 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 
 | Feature | What it does | In co-op | Cost | Status |
 |---|---|---|---|---|
-| `indoor_muffle` | Rain, wind and forest are quieter and duller indoors, depending on how closed the room is. | you | not measured | planned |
-| `roof_rain` | Rain drums on the roof above you. | you | not measured | planned |
-| `thunder_delay` | Thunder arrives after the lightning, later when it is far away. | you | not measured | planned |
-| `wall_muffle` | Sounds behind a wall are duller than sounds in the open. | you | not measured | planned |
-| `room_echo` | Rooms, caves and open land have their own echo. | you | not measured | planned |
-| `storm_house` | A house creaks and a tent flaps in a storm. | you | not measured | planned |
-| `wildlife_hush` | Birds and insects fall silent in rain, at night and when danger is near. | you | not measured | planned |
-| `cooking_cues` | You hear when food is done and when it burns. | you | not measured | planned |
-| `inventory_world_sound` | The world stays audible while the inventory is open. | you | not measured | planned |
+| `indoor_muffle` | Rain, wind, thunder, forest and running water are quieter and duller indoors, depending on how closed the room is: an open door or window lets them in again, a tent holds little back. | you | not measured | written |
+| `roof_rain` | Rain drums on the roof above you, on wood, cloth or metal, louder the harder it rains and quieter with another floor above. | you | not measured | written |
+| `thunder_delay` | Thunder arrives after the lightning, three seconds for each kilometre and six at most. | you | not measured | written |
+| `wall_muffle` | Voices, steps, fires, traps and radios behind a wall, a closed door or a hill are duller than in the open. A tree does not count. | you | not measured | written |
+| `room_echo` | Your steps, tools and shots have a short echo in a house, longer in a larger room. Caves and bunkers keep the echo the game gives them; tents and open land have none. | you | not measured | written |
+| `storm_house` | In a strong wind a wooden house creaks now and then and a tent flaps. | you | not measured | written |
+| `wildlife_hush` | Birds, frogs and insects fall silent in rain and when a cannibal or creature is near, and come back little by little. The game itself already changes them between day and night. | you | not measured | written |
+| `cooking_cues` | Meat and fish on a fire sizzle louder as they cook, and you hear when they are done, about to burn and burnt. As a guest you hear what the game plays: only the host knows the times. | you | not measured | written |
+| `inventory_world_sound` | The world stays audible while the inventory is open. | you | none | dropped: the game already does it. Opening the inventory changes no volume, snapshot or time, and the listener stays with the player. |
 
 ## Light and picture
 
