@@ -11,11 +11,13 @@
 // shape. So the same puddles come back with every rain. They need flat ground
 // that is no higher than what is around it, under the open sky.
 #include "feature.h"
+#include "log.h"
 #include "unity.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <future>
 #include <vector>
 
 namespace sc {
@@ -86,7 +88,31 @@ float Depth(float x, float y, uint32_t shape) {
 struct Pixel {
     uint8_t r, g, b, a;
 };
+using Pixels = std::vector<Pixel>;
 uint8_t Byte(float v) { return static_cast<uint8_t>(Clamp01(v) * 255 + 0.5f); }
+
+// Two pictures for each shape. First the wet earth, which reaches further than
+// the water. Then the water as a mask map: red is metal, green the shade of
+// small things, blue how much the decal counts, alpha how smooth it is.
+std::vector<Pixels> Paint() {
+    std::vector<Pixels> out;
+    for (uint32_t shape = 0; shape < kShapes; ++shape) {
+        Pixels earth(kPicture * kPicture), water(kPicture * kPicture);
+        for (int y = 0; y < kPicture; ++y)
+            for (int x = 0; x < kPicture; ++x) {
+                const auto at = [](int i) { return (static_cast<float>(i) + 0.5f) * (2.0f / kPicture) - 1; };
+                const float deep = Depth(at(x), at(y), shape * 31 + 3);
+                const float rim = SmoothStep(InverseLerp(0.98f, 0.85f, std::max(std::fabs(at(x)), std::fabs(at(y)))));
+                const size_t i = static_cast<size_t>(y * kPicture + x);
+                earth[i] = {255, 255, 255, Byte(rim * (0.55f * InverseLerp(-0.16f, 0.02f, deep) +
+                                                       0.45f * InverseLerp(0, 0.12f, deep)))};
+                water[i] = {0, 255, Byte(rim * SmoothStep(InverseLerp(-0.02f, 0.05f, deep))), 250};
+            }
+        out.push_back(std::move(earth));
+        out.push_back(std::move(water));
+    }
+    return out;
+}
 
 class Puddles final : public Feature {
 public:
@@ -114,7 +140,7 @@ public:
             if (!laid_.empty()) Clear();
             return;
         }
-        if (!materials_[0].Get() && !Prepare(frame)) return;
+        if (!ready_ && !Prepare(frame)) return;
         Obj* terrain = ActiveTerrain();
         if (!terrain) return;
         const float base = TerrainPosition(terrain).y;
@@ -150,8 +176,12 @@ public:
 
     void Reset() override {
         Clear();
-        for (ManagedRef& m : materials_) Drop(m);
+        for (ManagedRef& m : made_) Drop(m);
         for (ManagedRef& t : pictures_) Drop(t);
+        games_.Reset();
+        painted_.clear();
+        ready_ = false;
+        shape_ = 0;
         started_ = false;
         level_ = 0;
         retry_ = 0;
@@ -212,11 +242,12 @@ private:
         const float turn = Unit(Hash(x, z, 5)) * 3.14159f;
         const float s = std::sin(turn / 2), c = std::cos(turn / 2), r = 0.70710678f;
         unity::SetPose(p.object.Transform(), p.at, Quat{c * r, s * r, -s * r, c * r});
-        SetMaterial(projector, materials_[Hash(x, z, 6) % kShapes].Get());
+        SetMaterial(projector, made_[Hash(x, z, 6) % kShapes].Get());
         SetPivot(projector, Vec3{0, 0, 0});
         SetDrawDistance(projector, 90);
         SetFade(projector, 0);
         p.fade = 0;
+        LOGD("puddles: %.1f m at %.1f %.2f %.1f", p.size, p.at.x, p.at.y, p.at.z);
         laid_.push_back(std::move(p));
     }
 
@@ -248,36 +279,35 @@ private:
         return !unity::Raycast(p->at + Vec3{0, 25, 0}, Vec3{0, -1, 0}, 24.8f, solid_);  // a roof, a floor, a rock
     }
 
+    // A step per tick: paint on another thread, find the material, then one
+    // shape after the other.
     bool Prepare(const Frame& frame) {
-        if (frame.now < retry_) return false;
-        retry_ = frame.now + 60;
-        Obj* games = unity::FindAsset(Material, kGamesPuddle);
-        if (!games) throw std::runtime_error(std::string("the game has no material ") + kGamesPuddle);
-        for (int shape = 0; shape < kShapes; ++shape) {
-            // The wet earth around it, and the water: the red channel of a mask
-            // map is metal, green the shade of small things, blue how much the
-            // decal counts, alpha how smooth it is.
-            std::vector<Pixel> earth(kPicture * kPicture), water(kPicture * kPicture);
-            for (int y = 0; y < kPicture; ++y)
-                for (int x = 0; x < kPicture; ++x) {
-                    const auto at = [](int i) { return (static_cast<float>(i) + 0.5f) * (2.0f / kPicture) - 1; };
-                    const float deep = Depth(at(x), at(y), static_cast<uint32_t>(shape) * 31 + 3);
-                    const float rim = SmoothStep(InverseLerp(0.98f, 0.85f, std::max(std::fabs(at(x)), std::fabs(at(y)))));
-                    const size_t i = static_cast<size_t>(y * kPicture + x);
-                    earth[i] = {255, 255, 255, Byte(rim * (0.55f * InverseLerp(-0.16f, 0.02f, deep) +
-                                                           0.45f * InverseLerp(0, 0.12f, deep)))};
-                    water[i] = {0, 255, Byte(rim * SmoothStep(InverseLerp(-0.02f, 0.05f, deep))), 250};
-                }
-            Obj* material = unity::NewMaterial(games);
-            materials_[static_cast<size_t>(shape)].Set(material);
-            unity::SetTexture(material, ids_[0], Picture(&pictures_[static_cast<size_t>(shape) * 2], earth));
-            unity::SetTexture(material, ids_[1], Picture(&pictures_[static_cast<size_t>(shape) * 2 + 1], water));
-            unity::SetColor(material, ids_[2], {0.075f, 0.066f, 0.052f, 0.9f});
+        if (!paint_.valid() && painted_.empty()) paint_ = std::async(std::launch::async, &Paint);
+        if (painted_.empty()) {
+            if (paint_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return false;
+            painted_ = paint_.get();
         }
+        if (!games_.Get()) {
+            if (frame.now < retry_) return false;
+            retry_ = frame.now + 60;
+            games_.Set(unity::FindAsset(Material, kGamesPuddle));
+            if (!games_.Get()) throw std::runtime_error(std::string("the game has no material ") + kGamesPuddle);
+            shape_ = 0;
+            return false;
+        }
+        const size_t i = shape_++;
+        Obj* material = unity::NewMaterial(games_.Get());
+        made_[i].Set(material);
+        unity::SetTexture(material, ids_[0], Picture(&pictures_[i * 2], painted_[i * 2]));
+        unity::SetTexture(material, ids_[1], Picture(&pictures_[i * 2 + 1], painted_[i * 2 + 1]));
+        unity::SetColor(material, ids_[2], {0.19f, 0.155f, 0.115f, 0.7f});
+        if (shape_ < kShapes) return false;
+        ready_ = true;
+        std::vector<Pixels>().swap(painted_);
         return true;
     }
 
-    static Obj* Picture(ManagedRef* keep, const std::vector<Pixel>& pixels) {
+    static Obj* Picture(ManagedRef* keep, const Pixels& pixels) {
         keep->Set(Il2CppApi::Get().NewObject(Texture2D.Get()));
         TextureCtor(keep->Get(), kPicture, kPicture, kRgba32, true, true);
         unity::Keep(keep->Get());
@@ -290,8 +320,13 @@ private:
 
     std::array<int32_t, 3> ids_{};
     int32_t solid_ = 0;
-    std::array<ManagedRef, kShapes> materials_;
+    std::array<ManagedRef, kShapes> made_;
     std::array<ManagedRef, kShapes * 2> pictures_;
+    std::future<std::vector<Pixels>> paint_;
+    std::vector<Pixels> painted_;
+    ManagedRef games_;
+    size_t shape_ = 0;
+    bool ready_ = false;
     std::vector<Laid> laid_;
     float level_ = 0;
     int32_t next_ = 0;

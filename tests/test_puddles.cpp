@@ -29,6 +29,13 @@ struct RainyWorld : LightWorld {
         game.frame.rain = sc::Rain::kHeavy;
         game.frame.wetness = 0.9f;
     }
+    // The pictures are painted on a thread of their own; that takes a second or less.
+    void Painted() {
+        for (int i = 0; i < 2000 && pictures < 6; ++i) {
+            game.Ticks(1, 0.01f);
+            Sleep(2);
+        }
+    }
     int Count() { return game.Living(kDecal); }
     float MostVisible() {
         float most = 0;
@@ -42,6 +49,7 @@ struct RainyWorld : LightWorld {
 
 TEST(Puddles_StandOnFlatGroundInTheRain) {
     RainyWorld w;
+    w.Painted();
     w.game.Ticks(400, 0.05f);
     CHECK(w.Count() > 15 && w.Count() <= 48);
     CHECK_EQ(w.pictures, 6);
@@ -61,12 +69,15 @@ TEST(Puddles_TheSameOnesComeBack) {
         std::sort(out.begin(), out.end());
         return out;
     };
+    w.Painted();
     w.game.Ticks(400, 0.05f);
     const auto first = places();
     w.Switch(false);
     w.game.Ticks(2, 0.05f);
     CHECK_EQ(w.Count(), 0);
     w.Switch(true);
+    w.pictures = 0;
+    w.Painted();
     w.game.Ticks(400, 0.05f);
     CHECK(first == places());
 }
@@ -74,6 +85,8 @@ TEST(Puddles_TheSameOnesComeBack) {
 TEST(Puddles_NoneOnASlopeOrUnderARoof) {
     RainyWorld w;
     w.ground = [](sc::Vec3 at) { return 50 + at.x * 0.3f; };
+    w.Painted();
+    CHECK_EQ(w.pictures, 6);
     w.game.Ticks(300, 0.05f);
     CHECK_EQ(w.Count(), 0);
     w.ground = [](sc::Vec3) { return 50.0f; };
@@ -90,7 +103,9 @@ TEST(Puddles_FillInTheRainAndDryUpAfterwards) {
     CHECK_EQ(w.Count(), 0);
     w.game.frame.rain = sc::Rain::kHeavy;
     w.game.frame.wetness = 0.9f;
-    w.game.Ticks(100, 0.05f);
+    w.game.Ticks(20, 0.05f);  // enough water to start
+    w.Painted();
+    w.game.Ticks(80, 0.05f);
     CHECK(w.MostVisible() < 0.5f);  // the first five seconds
     w.game.Ticks(700, 0.1f);
     CHECK(w.MostVisible() > 0.95f);
@@ -105,6 +120,7 @@ TEST(Puddles_FillInTheRainAndDryUpAfterwards) {
 TEST(Puddles_FewerOnASlowComputerAndNoneInWinter) {
     RainyWorld w;
     w.game.frame.tier = sc::Tier::kLow;
+    w.Painted();
     w.game.Ticks(400, 0.05f);
     CHECK(w.Count() > 3 && w.Count() <= 10);
     w.game.frame.season = sc::Season::kWinter;
@@ -114,7 +130,11 @@ TEST(Puddles_FewerOnASlowComputerAndNoneInWinter) {
 
 TEST(Puddles_RestWithoutTheGamesMaterial) {
     RainyWorld w(false);
-    w.game.Ticks(100, 0.05f);
+    w.game.Ticks(1);
+    for (int i = 0; i < 2000 && w.Runs(); ++i) {
+        w.game.Ticks(1);
+        Sleep(2);
+    }
     CHECK_EQ(w.Count(), 0);
     CHECK(!w.Runs());
 }
