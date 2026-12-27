@@ -1,0 +1,118 @@
+# The four building features, each without and with it. In a loaded world,
+# creative is best; about a minute. The game's window has to stay in
+# front: keys are only taken there.
+#
+# A line "FAILED" at an "expect" in sotf-complete.log is a test that did not
+# pass; the script goes on to the next one. Pictures: shots\build_*.png.
+
+godmode on
+enemies none
+weather clear
+time 11
+freeze_time on
+hud on
+feature exact_dismantle on
+feature dismantle_outline off
+feature build_reason off
+feature build_help off
+
+# ---- exact_dismantle
+mark exact_dismantle: the log in the crosshair comes off
+clearing
+build beam here 1.7
+look at built 1
+wait 0.5
+key c 1
+wait 1
+try expect logs 0
+key g 0.1                    # out of the hands again
+
+# One log lies on another, and the crosshair is on the lower one, 14 to 16 cm
+# from the upper one. The lower one cannot come off, the upper one was not meant.
+mark exact_dismantle on: nothing comes off
+clearing
+build wall here 1.7 0 1
+look at built 2 0.12
+wait 0.5
+screenshot build_exact_before
+key c 1
+wait 1
+try expect logs 2
+screenshot build_exact_on
+mark exact_dismantle off: the game takes the upper log
+feature exact_dismantle off
+wait 0.3
+key c 1
+wait 1
+try expect logs 1
+screenshot build_exact_off
+feature exact_dismantle on
+key g 0.1
+
+# ---- dismantle_outline
+mark dismantle_outline off
+clearing
+build wall here 1.8 0 3
+look at built 1
+wait 1
+screenshot build_outline_off
+mark dismantle_outline on: a thin line around the log that would come off
+feature dismantle_outline on
+wait 1
+screenshot build_outline_on
+mark dismantle_outline on: the key is held
+key c down
+wait 0.2
+screenshot build_outline_held
+wait 0.8
+key c up
+try expect logs 3
+key g 0.1
+
+# ---- build_reason: a log holder (96) into a wall
+mark build_reason off
+clearing
+build wall here 2.3 0 3
+plan 96
+look at here 1.9
+wait 1.5
+key lmb 0.1
+wait 0.5
+screenshot build_reason_off
+mark build_reason on: the reason in words, and a line around the wall
+feature build_reason on
+wait 1.5
+screenshot build_reason_on
+key lmb 0.1
+wait 0.5
+screenshot build_reason_pressed
+try expect plan on           # it says why; it does not place
+plan off
+feature build_reason off
+
+# ---- build_help: a log holder onto a log that lies about (78)
+mark build_help off: the log is in the way
+clearing
+look at here 2
+console spawnitem 78
+wait 2
+plan 96
+look at here 2
+wait 1
+screenshot build_help_off
+key lmb 0.1
+wait 1
+try expect plan on
+mark build_help on: it is not
+feature build_help on
+wait 1
+screenshot build_help_on
+key lmb 0.1
+wait 1
+try expect plan off
+screenshot build_help_placed
+plan off
+
+feature build_reason on
+mark the end
+state

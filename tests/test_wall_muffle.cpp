@@ -110,3 +110,37 @@ TEST(WallMuffle_ManySourcesStayCheap) {
     w.Run(0.2f);
     CHECK(runner::StatusOf(*Feature::Find("wall_muffle")).state == runner::State::kWaiting);
 }
+
+// The banks carry a fire 85 m. One at 900 m took rays and one of the few places.
+TEST(WallMuffle_WhatNobodyCanHearIsLeftAlone) {
+    SoundWorld w;
+    if (!w.Open()) return;
+    House house(w.game);
+    Warm(w);
+    const fmod::Event event = fmod::Find(kFire);
+    const float reach = event.MaxDistance();
+    std::printf("  a fire reaches %.0f m\n", reach);
+    REQUIRE(reach > 20 && reach < 500);
+    fmod::OwnEvent fire;
+    REQUIRE(fire.Start(event, {0, -1.6f, 2 * reach + 10}));
+    w.Settle();
+    const auto rays = [&](float seconds) {
+        const int before = house.rays;
+        w.Run(seconds);
+        return house.rays - before;
+    };
+    rays(3);
+    CHECK_EQ(rays(2), 0);
+    fire.Get().SetPosition({0, -1.6f, reach + 5});  // the player comes nearer; it is not quite silent there
+    CHECK(rays(2) > 0);
+    fire.Get().SetPosition({0, -1.6f, 2 * reach + 10});
+    rays(1);
+    CHECK_EQ(rays(2), 0);
+    // The game can give one source a distance of its own.
+    using SetProperty = int(__stdcall*)(void*, int, float);
+    const auto set = reinterpret_cast<SetProperty>(reinterpret_cast<void*>(
+        GetProcAddress(GetModuleHandleW(L"fmodstudio.dll"), "FMOD_Studio_EventInstance_SetProperty")));
+    REQUIRE(set);
+    REQUIRE(set(fire.Get().handle, 4, reach + 20) == 0);
+    CHECK(rays(2) > 0);
+}

@@ -20,6 +20,24 @@ SC_METHOD(StaminaShare, Vitals, "System.Single GetStaminaFactor()", float(Obj*))
 constexpr float kFirst = 8, kFull = -3;  // degrees at which breath begins to show, and is at its thickest
 constexpr float kPuffsPerSecond = 9;
 
+const life::Recipe kBreath{.look = {.name = "sotf-complete breath",
+                                    .maxParticles = 60,
+                                    .rate = 0,
+                                    .gravity = -0.012f,
+                                    .turbulence = 0.06f,
+                                    .turbulenceScale = 1.2f,
+                                    .fade = 0.12f,
+                                    .fadeOut = 0.8f},
+                           .shape = life::Shape::kPuff,
+                           .soft = 0.15f,
+                           // It leaves the mouth right below the eye: whole only at arm's length.
+                           .nearFrom = 0.14f,
+                           .nearTo = 0.5f,
+                           .growFrom = 0.4f,
+                           .growTo = 2.4f,
+                           .brake = 0.07f,
+                           .largest = 0.8f};
+
 class BreathCold final : public Feature {
 public:
     BreathCold()
@@ -34,6 +52,7 @@ public:
     Option<float> amount{this, "amount", 1, 0.25f, 2, {"How thick the breath is", "Насколько густой пар"}, 0.25f};
 
     void Tick(const Frame& frame) override {
+        puffs_.WarmUp(kBreath, frame);
         const float cold = Cold(frame);
         const Vec3 moved = frame.cameraPos - lastPos_;
         lastPos_ = frame.cameraPos;
@@ -41,23 +60,6 @@ public:
             breathAt_ = frame.now + 1;
             return;
         }
-        static const life::Recipe kBreath{.look = {.name = "sotf-complete breath",
-                                                   .maxParticles = 60,
-                                                   .rate = 0,
-                                                   .gravity = -0.012f,
-                                                   .turbulence = 0.06f,
-                                                   .turbulenceScale = 1.2f,
-                                                   .fade = 0.12f,
-                                                   .fadeOut = 0.8f},
-                                          .shape = life::Shape::kPuff,
-                                          .soft = 0.15f,
-                                          // It leaves the mouth right below the eye: whole only at arm's length.
-                                          .nearFrom = 0.14f,
-                                          .nearTo = 0.5f,
-                                          .growFrom = 0.4f,
-                                          .growTo = 2.4f,
-                                          .brake = 0.07f,
-                                          .largest = 0.8f};
         if (!puffs_.Make(kBreath, frame.now)) return;
 
         // Walking carries the breath along; a step to the side of the screen (a door, a teleport) does not.

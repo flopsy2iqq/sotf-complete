@@ -263,8 +263,10 @@ TEST(Unity_ScriptsAreFoundOnlyWhileNobodyLooksAndOneSearchPerFrame) {
     CHECK_EQ(searches(), 0);
     unity::SearchMoment(7, true);
     CHECK(a.First() == script);
-    CHECK(b.First() == nullptr);  // its turn is in the next frame
+    CHECK(b.First() == nullptr);  // its turn is in the next frame, whether it asks then or not
     unity::SearchMoment(7, true);
+    CHECK_EQ(searches(), 2);
+    unity::SearchMoment(7, false);
     CHECK(a.First() == script && b.First() == script);
     CHECK_EQ(searches(), 2);
     unity::SearchMoment(8, false);  // another world: the old objects are gone with theirs

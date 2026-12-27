@@ -80,3 +80,61 @@ TEST(LifeFx_NoDustInTheRainAndAlwaysSomeUnderARoof) {
     frame.room = Room::kWalls;
     CHECK_EQ(life::Dryness(frame), 1.0f);
 }
+
+TEST(LifeFx_TheGamesEffectsAreWalkedOnce) {
+    LifeWorld w("rain_splash");
+    std::string why;
+    REQUIRE(life::Ready(&why));
+    const char* const walk = "UnityEngine.GameObject::GetComponentsInChildren";
+    const int before = w.game.Calls(walk);
+    life::Recipe sparks = kRecipe;
+    sparks.glows = true;
+    life::Emitter lit, glowing, another;
+    CHECK(lit.Make(kRecipe, 1) && glowing.Make(sparks, 1) && another.Make(kRecipe, 1));
+    CHECK(w.game.Calls(walk) - before <= 3);  // there are three prefabs
+    // Another world has other prefabs.
+    Obj* old = w.manager;
+    w.AddImpactEffects();
+    w.game.Kill(old);
+    lit.Destroy();
+    CHECK(lit.Make(kRecipe, 2));
+    CHECK(w.game.Calls(walk) - before <= 6);
+    for (life::Emitter* emitter : {&lit, &glowing, &another}) emitter->Destroy();
+}
+
+// The first use of an effect costs up to 0.2 s: the walk through the prefabs,
+// the material, the texture, and the shader when the first particle is drawn.
+TEST(LifeFx_TheFirstUseOfEveryEffectIsBehindTheBlackScreen) {
+    const std::pair<const char*, int> features[] = {{"rain_splash", 1}, {"fire_embers", 1}, {"roof_drips", 2},
+                                                    {"breath_cold", 1}, {"dust_motes", 1},  {"hit_dust", 2},
+                                                    {"log_weight", 2}};
+    for (const auto& [id, systems] : features) {
+        LifeWorld w(id);
+        // It rains nowhere, nothing burns and nothing falls.
+        w.game.Ticks(10, 0.1f);
+        REQUIRE(w.game.frame.unseen);
+        CHECK_EQ(w.game.Living("UnityEngine.ParticleSystem") - 3, systems);  // three are the game's prefabs
+        CHECK_EQ(static_cast<int>(w.warmed.size()), systems);
+        for (const Emitted& e : w.warmed) {
+            const Vec3 away = e.position - w.game.frame.cameraPos;  // only what is in the picture is drawn
+            CHECK(Dot(away, w.game.frame.cameraForward) > 0.99f * Length(away) && Length(away) > 0.5f);
+        }
+        const int made = w.game.Living("UnityEngine.Material");
+        w.game.Ticks(20, 0.1f);
+        CHECK(!w.game.frame.unseen);
+        CHECK_EQ(w.game.Living("UnityEngine.Material"), made);
+        CHECK(w.emitted.empty());
+        w.Switch(false);
+        CHECK_EQ(w.game.Living("UnityEngine.ParticleSystem"), 3);
+    }
+}
+
+TEST(LifeFx_NothingIsWarmedUpDuringPlay) {
+    LifeWorld w("rain_splash");
+    w.Switch(false);
+    w.game.Ticks(30, 0.1f);
+    REQUIRE(!w.game.frame.unseen);
+    w.Switch(true);
+    w.game.Ticks(5, 0.1f);
+    CHECK_EQ(w.game.Living("UnityEngine.ParticleSystem"), 3);
+}

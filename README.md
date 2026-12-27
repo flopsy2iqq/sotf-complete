@@ -6,12 +6,12 @@
 
 ![Status: in development](https://img.shields.io/badge/status-in%20development-FFC233) [![Build](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml/badge.svg)](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml) ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-3B607A) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-One mod for the rough edges of **Sons Of The Forest**: sound, light, weather, small life, world rules, interface and speed.
+One mod for the rough edges of **Sons Of The Forest**: sound, light, weather, small life, building, world rules, interface and speed.
 
 </div>
 
 > [!IMPORTANT]
-> **In development, not released yet.** There is nothing to download so far. What you read below is the plan, and no feature has been tried in the game yet. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
+> **In development, not released yet.** There is nothing to download so far. The features are written, and they are being tried in the real game one by one. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
 
 <!-- The gameplay trailer goes here once it has been recorded in the game. -->
 
@@ -27,10 +27,11 @@ Rain that sounds the same inside a house as outside, caves that are either black
 |---|---|---|
 | **Sound** | rain and wind are muffled indoors, rain drums on the roof, thunder arrives after the lightning | only you |
 | **Light and picture** | eyes adapt to caves, fires flicker with the wind, fog in the morning and after rain | only you |
-| **Small life** | drips from the roof, breath in the cold, falling leaves, fireflies | only you |
+| **Small life** | drips from the roof, breath in the cold, embers over a fire, dust in the light | only you |
 | **World** | animals look for shelter and stop running through walls, a fire warms the house | only the host |
-| **Interface** | a settings page in the game, labels on storage, a display that fades when you do not need it | only you |
-| **Speed** | cheaper foliage, shadows and far lights, smoother loading | only you |
+| **Building** | only the piece in the crosshair comes off, with a thin line around it; the game says why something does not fit | only you |
+| **Interface** | a settings page in the game, larger subtitles, a display that fades when you do not need it | only you |
+| **Speed** | cheaper foliage, shadows, sky and far lights, fewer dips from memory clean-up | only you |
 | **Cinema mode** | a free camera with smooth flights, for photos and videos | only you |
 
 The whole list, with the state of every feature: **[docs/FEATURES.md](docs/FEATURES.md)**.
@@ -67,7 +68,7 @@ To update, run the setup program of the new version: your settings are kept. To 
 
 ## Settings
 
-`<game>\sotf-complete\sotf-complete.ini` holds every setting with a comment. Each feature is `on`, `off` or `auto`. `auto` means on, unless you have another mod that does the same thing. You can edit the file while the game runs. A settings page inside the game is planned.
+`<game>\sotf-complete\sotf-complete.ini` holds every setting with a comment. Each feature is `on`, `off` or `auto`. `auto` means on, unless you have another mod that does the same thing. You can edit the file while the game runs, or change everything inside the game: **Options**, tab **SOTF-COMPLETE**.
 
 ## Co-op
 

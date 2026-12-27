@@ -14,6 +14,9 @@ struct Indoors : LifeWorld {
 TEST(DustMotes_OnlyInARoomAndNotInACave) {
     Indoors w;
     w.game.frame.room = sc::Room::kOpenRoof;
+    w.Switch(false);
+    w.game.Ticks(25, 0.1f);  // past the black screen, behind which the system is made anyway
+    w.Switch(true);
     w.game.Ticks(10, 0.1f);
     CHECK_EQ(w.Systems(), 0);
     w.game.frame.room = sc::Room::kWalls;

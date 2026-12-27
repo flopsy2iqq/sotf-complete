@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "bind.h"
+#include "clock.h"
 #include "events.h"
 #include "guard.h"
 #include "log.h"
@@ -79,15 +80,17 @@ constexpr int kTriesPerFrame = 3;
 constexpr float kLevel = 0.06f;        // m the ground may differ there
 constexpr float kSameSlope = 0.98f;    // cosine
 constexpr int32_t kMostColliders = 32;
+// Seconds an answer counts. The game asks on every frame; a feature may ask for
+// the answer less often than that, so ticks are no measure.
+constexpr double kFresh = 0.2;
 
 struct State {
     bool helping = false, watching = false;
     Help help;
-    uint64_t tick = 0;
 
     ManagedRef blocker;
     InTheWay what = InTheWay::kNothing;
-    uint64_t blockedAt = 0;
+    double blockedAt = -1e9;  // RealSeconds
 
     ManagedRef found;  // Collider[]
     int32_t water = 0, blockerLayer = 0, terrain = 0, tree = 0, pickUp = 0;
@@ -99,7 +102,7 @@ struct State {
     int next = 0, left = 0;
     bool shifted = false;
     float by = 0;
-    uint64_t shiftedAt = 0;
+    double shiftedAt = -1e9;
 };
 State& S() {
     static State state;
@@ -139,7 +142,7 @@ void Remember(Obj* collider) {
     State& s = S();
     if (!s.watching) return;
     s.blocker.Set(collider);
-    s.blockedAt = s.tick;
+    s.blockedAt = RealSeconds();
     const int32_t layer = collider ? unity::Layer(collider) : -1;
     s.what = layer == s.blockerLayer ? InTheWay::kForbidden
              : collider && IsBuilding(collider) ? InTheWay::kBuilding
@@ -257,7 +260,7 @@ bool OnSpace(Obj* self, Obj* node, float height, const void* method) {
     if (!s.helping) return false;
     // What is in the way is what was in the way here, not next to it.
     const InTheWay what = s.what;
-    const uint64_t at = s.blockedAt;
+    const double at = s.blockedAt;
     ManagedRef blocker;
     blocker.Set(s.blocker.Get());
 
@@ -280,7 +283,7 @@ bool OnSpace(Obj* self, Obj* node, float height, const void* method) {
     if (fits) {
         s.what = InTheWay::kNothing;
         s.by = s.shifted ? Length(s.shift) : 0;
-        s.shiftedAt = s.tick;
+        s.shiftedAt = RealSeconds();
         LOG_LIMITED(Info, 1, "build_help: the first thing that would not have fitted does, %.0f cm aside", s.by * 100);
     } else {
         s.what = what;
@@ -387,16 +390,15 @@ void SetHelp(const Help* help) {
     else s.shifted = false;
 }
 void SetWatching(bool on) { S().watching = on; }
-void NewTick(uint64_t number) { S().tick = number; }
 
 Refusal LastRefusal() {
     const State& s = S();
-    if (s.what == InTheWay::kNothing || s.blockedAt + 1 < s.tick) return {};
+    if (s.what == InTheWay::kNothing || RealSeconds() - s.blockedAt > kFresh) return {};
     return {s.what, unity::OrNull(s.blocker.Get())};
 }
 float ShiftedBy() {
     const State& s = S();
-    return s.shiftedAt + 1 >= s.tick ? s.by : 0;
+    return RealSeconds() - s.shiftedAt <= kFresh ? s.by : 0;
 }
 
 void ForgetChecks() {

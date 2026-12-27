@@ -36,15 +36,13 @@ struct Help {
 };
 void SetHelp(const Help* help);  // nullptr: none. Copied.
 void SetWatching(bool on);
-// Both features call this first on each tick.
-void NewTick(uint64_t number);
 
 enum class InTheWay { kNothing, kThing, kBuilding, kForbidden };
 struct Refusal {
     InTheWay what = InTheWay::kNothing;
     Obj* collider = nullptr;
 };
-// What the last check since the previous tick stumbled over.
+// What the last check stumbled over, if that was a moment ago.
 Refusal LastRefusal();
 // How far the thing in the hand was moved to make it fit, metres.
 float ShiftedBy();

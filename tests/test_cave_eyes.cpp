@@ -41,6 +41,17 @@ TEST(CaveEyes_AdaptSlowlyInACave) {
     CHECK(w.Overrides("ShadowsMidtonesHighlights", "shadows"));
 }
 
+TEST(CaveEyes_BrighterUnderALampButNotInTheInventory) {
+    CaveWorld w;
+    w.Enter(true);
+    w.game.Ticks(150, 0.1f);
+    CHECK(About(w.Value("Exposure", "compensation"), 0.5f));
+    w.game.frame.inInventory = true;
+    w.game.Ticks(10, 0.1f);
+    CHECK(!w.Overrides("Exposure", "compensation"));
+    CHECK(About(w.Floor(), 2.4f));
+}
+
 TEST(CaveEyes_TheLightStandsBehindTheHead) {
     CaveWorld w;
     w.Enter(true);

@@ -63,7 +63,7 @@ quit
 |---|---|
 | `newgame [normal\|hard\|hardsurvival\|peaceful\|creative]` | From the main menu, with the menu's own buttons. |
 | `wait_world` | Until the world is there and still for three seconds; skips the opening and the crash. |
-| `wait SECONDS` | |
+| `wait SECONDS` | While `record` runs, seconds of the film; that also holds for keys. |
 | `time H[:M]`, `freeze_time on\|off`, `time_speed X` | Time of day; how fast it goes (1 is normal, 60 for a time lapse). |
 | `timescale X` | Slow motion, 0.05 to 4, for everything in the game. |
 | `season spring\|summer\|autumn\|winter` | At once, and it stays. |
@@ -73,6 +73,12 @@ quit
 | `goto CLASS [NUMBER] [METRES]` | To the nearest object of a class, or the second, third... |
 | `find CLASS [AMOUNT]` | Lists the nearest objects with their positions. `Construction.FireStructure`, or a bare name. |
 | `where` | Player and camera in the log, the camera as a line for `cam` and for a path file. |
+| `look YAW PITCH` | The player's own view, until the crosshair is there. Not while the film camera has the view. |
+| `look at X Y Z`, `look at CLASS [NUMBER]` | At a point; at the nearest object of a class, or the second, third... |
+| `look at here METRES [SIDEWAYS]` | At the ground in front of the player. |
+| `look at built [NUMBER] [HIGHER]` | At the near side of a log from `build`; 1 is the last one that still stands. |
+| `key NAME [SECONDS]`, `key NAME down\|up` | Presses a key or mouse button, below. |
+| `menu pause\|options\|back`, `menu tab NAME` | The pause menu, the options page and its tabs `gameplay`, `display`, `graphics`, `audio`, `controls`, `mod`, with the menus' own buttons. |
 | `cam X Y Z YAW PITCH [ROLL] [FOV]` | Puts the camera there, as a cut. `cam here [FOV]` stops it where it is, `cam off` gives it back. |
 | `path FILE [SECONDS] [async]` | Flies along the points of a file, below. With `async` the script goes on meanwhile. |
 | `wait_path` | Until that flight has ended. |
@@ -82,6 +88,13 @@ quit
 | `give ITEM [AMOUNT]`, `equip ITEM` | By name, part of a name, or number. |
 | `build list` | All buildings and prefabs of this version, in the log. |
 | `build fire\|tarp\|NAME [METRES]` | Finished, on the ground in front of the player. `build prefab NAME` for a prefab. |
+| `build at X Y Z YAW NAME` | The same at a place of your own. |
+| `build beam X Y Z YAW` | One log on the ground, its middle there, pointing to YAW. |
+| `build wall X Y Z YAW [LOGS]` | The same with LOGS more on top of it, 4 unless said, until the wall is complete. |
+| `build beam here [METRES] [SIDEWAYS]`, `build wall here [METRES] [SIDEWAYS] [LOGS]` | In front of the player, across the view. |
+| `clearing [METRES]` | To the nearest flat, empty and dry ground with that radius (5 unless said): new games start anywhere. A new building site: `look at built` and `expect logs` count from here. |
+| `plan NAME`, `plan off` | Takes the plan of a building in hand, as from the book; puts it away. |
+| `expect logs AMOUNT`, `expect plan on\|off` | Fails when not that many logs of this site stand, or the plan is not in the hand. |
 | `console LINE` | A line for the game's own debug console. |
 | `feature ID\|all on\|off\|auto` | One feature of the mod, or all but the camera. |
 | `option ID NAME VALUE` | One option of a feature, as in the ini. |
@@ -95,6 +108,33 @@ quit
 | `onfail quit\|stay` | Closes the game when the script stops. |
 | `release` | Puts everything back, as after a fault. |
 | `quit` | Closes the game without saving. |
+
+`ground` works for Y wherever `teleport` takes it. For a log that lies about, look at the ground a little ahead and use
+`console spawnitem 78`.
+
+### Keys
+
+`a` to `z`, `0` to `9`, `f1` to `f12`, `space`, `enter`, `tab`, `shift`, `ctrl`, `escape`, `backspace`, the arrows `left`,
+`right`, `up`, `down`, and the mouse buttons `lmb`, `rmb`, `mmb`. Nothing else, so no Alt and no Windows key.
+
+- They are pressed inside the game's own input system. Windows never hears of them: they cannot reach another program, and
+  the mod's own hotkeys, which ask Windows, do not see them either.
+- The game takes keys only while its window is in front. When it is not, the command fails.
+- All of them go up when the script ends or fails and when the window goes to the back.
+
+## The scripts in tools/autopilot
+
+Copy them next to the ini, and name one there.
+
+| Script | Start it in | |
+|---|---|---|
+| `interface.txt` | the main menu | The mark under the title, the mod's page in the options. |
+| `interface_pause.txt` | a loaded world | The same page from the pause menu. |
+| `building.txt` | a loaded world | The four building features, each off and on. |
+| `all.txt` | the main menu | All of them, with a new creative game in between. |
+
+What a script can judge it says with `expect`; `FAILED` in the log is a test that did not pass. The rest is in the
+pictures.
 
 ## A path
 

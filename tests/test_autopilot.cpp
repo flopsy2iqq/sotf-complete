@@ -6,86 +6,20 @@
 
 #include "../src/features/autopilot.h"
 #include "../src/features/autopilot_script.h"
-#include "fake_game.h"
+#include "autopilot_pilot.h"
 #include "probe_feature.h"
-#include "runner.h"
-#include "temp_dir.h"
-#include "test_framework.h"
 
 using namespace sc;
 using namespace sc_test;
 
 namespace {
 
-const std::string kPlayer = "TheForest.Utils.LocalPlayer";
 const std::string kWeather = "TheForest.World.WeatherSystem";
 
 SC_BINDINGS("test: autopilot");
 SC_CLASS(SaveGame, "Sons.Save", "SaveGameManager");
 SC_METHOD(Save, SaveGame, "static System.Void Save(System.String, System.String, System.Boolean)",
           void(Obj*, Obj*, bool));
-
-struct Pilot {
-    TempDir dir{L"autopilot"};
-    FakeGame game;
-    Feature* feature = nullptr;
-    int saves = 0;
-    std::vector<int> buttonsPressed;
-
-    Pilot() {
-        LogOpen(dir.Str() + L"\\log.txt", LogLevel::Info);
-        autopilot::ForgetForTest();
-        autopilot::SetFolderForTest(dir.Str());
-        game.On("Sons.Save.SaveGameManager::Save", [this](Call&) { ++saves; });
-        feature = &game.Only("autopilot");
-        game.mayAlwaysSearch = true;
-    }
-    ~Pilot() {
-        settings::SetMode(*feature, Mode::kOff);  // the next test starts anew
-        runner::SettingsChanged();
-        game.Ticks(1);
-        autopilot::ForgetForTest();
-        LogClose();
-    }
-    void EnterWorld() {
-        game.EnterWorld({10, 5, 20});
-        game.SetStatic(kPlayer, "GameObject", unity::GameObjectOf(game.frame.player));
-        const std::string character = "FirstPersonCharacter", rotator = "SimpleMouseRotator";
-        game.SetStatic(kPlayer, "FpCharacter", game.Component(game.NewGameObject("body", {character}), character));
-        Obj* rot = game.Component(game.NewGameObject("rotator", {rotator}), rotator);
-        game.Set(rot, "enabled", true);
-        game.SetStatic(kPlayer, "CamRotator", rot);
-        Obj* head = game.Component(game.NewGameObject("head"), "UnityEngine.Transform");
-        game.Set(game.frame.cameraTransform, "parent", head);
-    }
-    void Script(const std::string& text, const char* name = "t.txt") {
-        dir.Write(ToWideName(name), text);
-        CHECK(feature->SetFromText(name));
-    }
-    static std::wstring ToWideName(const std::string& s) { return {s.begin(), s.end()}; }
-    std::string Read(const wchar_t* name) {
-        std::ifstream f(dir.Path() / name, std::ios::binary);
-        std::ostringstream all;
-        all << f.rdbuf();
-        return all.str();
-    }
-    bool Logged(const char* text) { return Read(L"log.txt").find(text) != std::string::npos; }
-    // Runs until the script has ended, at most so many seconds.
-    bool Finish(double seconds = 60, float dt = 0.05f) {
-        for (double t = 0; t < seconds; t += dt) {
-            game.Ticks(1, dt);
-            if (Logged(" finished: ") || Logged(" STOPPED ")) return Logged(" finished: ");
-        }
-        return false;
-    }
-    // Runs a whole script in the world and says whether it went through.
-    bool Play(const std::string& text) {
-        if (!game.frame.InWorld()) EnterWorld();
-        Script(text);
-        return Finish();
-    }
-    Obj* camera() { return game.frame.cameraTransform; }
-};
 
 std::vector<std::string> Parse(const std::map<std::string, std::string>& files, std::string* error) {
     const auto read = [&](const std::string& name) -> std::optional<std::string> {
@@ -490,6 +424,17 @@ TEST(Autopilot_MeasuresAndTakesPictures) {
     CHECK(std::filesystem::exists(p.dir.Path() / L"shots" / L"a.png"));
     CHECK(std::filesystem::exists(p.dir.Path() / L"shots" / L"film" / L"000001.png"));
     CHECK_EQ(p.game.GetStatic<float>("UnityEngine.Time", "captureDeltaTime"), 0.0f);
+}
+
+// A recording runs in the game's time: a second is as many pictures as it has,
+// however long the computer takes for one.
+TEST(Autopilot_ASecondOfARecordingIsASecondOfFilm) {
+    Pilot p;
+    p.EnterWorld();
+    int pictures = 0;
+    p.game.On("UnityEngine.ScreenCapture::CaptureScreenshot", [&](Call&) { ++pictures; });
+    CHECK(p.Play("record film 60\nwait 1\nrecord off"));  // at 20 frames a second
+    CHECK(pictures >= 60 && pictures <= 63);
 }
 
 TEST(Autopilot_FindsObjectsOfAClassByName) {

@@ -166,7 +166,7 @@ private:
     std::map<Obj*, Obj*> owner_;                   // component -> GameObject
     sc::ManagedRef player_;
     const char* chosen_ = nullptr;
-    double enteredAt_ = -1e9;
+    double inWorld_ = 0;  // seconds, a frame counting for 0.1 at most
     bool ticking_ = false;
 };
 

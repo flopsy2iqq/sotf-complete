@@ -37,7 +37,17 @@ SC_METHOD(SetSize, RectTransform, "System.Void set_sizeDelta(UnityEngine.Vector2
 
 constexpr float kBelow = 90;       // units of the interface under the crosshair, clear of the game's key icons
 constexpr double kAgain = 2.0;
-constexpr Color kPaper{0.93f, 0.90f, 0.83f, 1};
+constexpr Color kPaper{0.96f, 0.94f, 0.88f, 1};
+// What stands where, from back to front: two shadows around the words, so that
+// they can be read on bright leaves and on snow.
+struct Look {
+    const char* name;
+    Vec2 aside;
+    Color color;
+};
+constexpr Look kLooks[] = {{"sotf-complete reason shadow", {1.6f, -1.6f}, {0, 0, 0, 0.9f}},
+                           {"sotf-complete reason shadow", {-1.0f, 1.0f}, {0, 0, 0, 0.7f}},
+                           {"sotf-complete reason", {0, 0}, kPaper}};
 
 }  // namespace
 
@@ -53,36 +63,39 @@ bool CrosshairText::Create() {
     if (!canvas && hud) canvas = unity::GetComponentInChildren(hud, Canvas);
     if (!pattern || !canvas) return false;
 
-    Obj* go = object_.Create("sotf-complete reason", unity::TransformOf(canvas));
-    unity::SetActive(go, false);
-    unity::SetLayer(go, unity::Layer(canvas));
-    // Unity puts the RectTransform in the place of the object's Transform, so
-    // the one object_ knows is of no more use.
-    Obj* rect = unity::AddComponent(go, RectTransform);
-    Obj* label = unity::AddComponent(go, TmpUgui);
-    if (!label || !rect) {
-        object_.Destroy();
-        return false;
+    for (size_t i = 0; i < std::size(kLooks); ++i) {  // the last one is drawn on top
+        Copy& copy = copies_[i];
+        Obj* go = copy.object.Create(kLooks[i].name, unity::TransformOf(canvas));
+        unity::SetActive(go, false);
+        unity::SetLayer(go, unity::Layer(canvas));
+        // Unity puts the RectTransform in the place of the object's Transform, so
+        // the one the object knows is of no more use.
+        Obj* rect = unity::AddComponent(go, RectTransform);
+        Obj* label = unity::AddComponent(go, TmpUgui);
+        if (!label || !rect) {
+            for (Copy& c : copies_) c.object.Destroy();
+            return false;
+        }
+        copy.label.Set(label);
+        SetFont(label, GetFont(pattern));
+        SetFontMaterial(label, GetFontMaterial(pattern));
+        SetFontSize(label, std::clamp(GetFontSize(pattern), 24.0f, 32.0f));
+        SetAlignment(label, kTop);
+        SetWrapping(label, false);
+        SetRaycastTarget(label, false);
+        SetAnchorMin(rect, {0.5f, 0.5f});
+        SetAnchorMax(rect, {0.5f, 0.5f});
+        SetPivot(rect, {0.5f, 1});
+        SetSize(rect, {900, 60});
+        SetPosition(rect, {kLooks[i].aside.x, kLooks[i].aside.y - kBelow});
     }
-    label_.Set(label);
-    SetFont(label, GetFont(pattern));
-    SetFontMaterial(label, GetFontMaterial(pattern));
-    SetFontSize(label, std::clamp(GetFontSize(pattern), 20.0f, 30.0f));
-    SetAlignment(label, kTop);
-    SetWrapping(label, false);
-    SetRaycastTarget(label, false);
-    SetAnchorMin(rect, {0.5f, 0.5f});
-    SetAnchorMax(rect, {0.5f, 0.5f});
-    SetPivot(rect, {0.5f, 1});
-    SetSize(rect, {900, 60});
-    SetPosition(rect, {0, -kBelow});
     shown_.clear();
     alpha_ = -1;
     return true;
 }
 
 bool CrosshairText::Show(const std::string& text, float alpha, double now) {
-    if (!unity::Alive(label_.Get())) {
+    if (!std::all_of(std::begin(copies_), std::end(copies_), [](Copy& c) { return unity::Alive(c.label.Get()); })) {
         if (alpha <= 0) return true;
         if (now < next_) return false;
         next_ = now + kAgain;
@@ -91,22 +104,26 @@ bool CrosshairText::Show(const std::string& text, float alpha, double now) {
             return false;
         }
     }
-    Obj* label = label_.Get();
     if (alpha > 0 && text != shown_) {
-        unity::SetText(label, text);
+        for (Copy& c : copies_) unity::SetText(c.label.Get(), text);
         shown_ = text;
     }
     if (std::fabs(alpha - alpha_) > 0.004f || (alpha <= 0) != (alpha_ <= 0)) {
-        if (alpha > 0) SetColor(label, {kPaper.r, kPaper.g, kPaper.b, alpha});
-        if ((alpha > 0) != (alpha_ > 0)) unity::SetActive(object_.Get(), alpha > 0);
+        for (size_t i = 0; i < std::size(kLooks); ++i) {
+            const Color& c = kLooks[i].color;
+            if (alpha > 0) SetColor(copies_[i].label.Get(), {c.r, c.g, c.b, c.a * alpha});
+            if ((alpha > 0) != (alpha_ > 0)) unity::SetActive(copies_[i].object.Get(), alpha > 0);
+        }
         alpha_ = alpha;
     }
     return true;
 }
 
 void CrosshairText::Destroy() {
-    object_.Destroy();
-    label_.Reset();
+    for (Copy& c : copies_) {
+        c.object.Destroy();
+        c.label.Reset();
+    }
     shown_.clear();
     alpha_ = -1;
     next_ = 0;

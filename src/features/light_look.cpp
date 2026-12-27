@@ -36,6 +36,7 @@ SC_FIELD(Active, Component, "System.Boolean active", bool);
 
 SC_CLASS(Exposure, "UnityEngine.Rendering.HighDefinition", "Exposure");
 SC_FIELD(LimitMin, Exposure, "UnityEngine.Rendering.AnimationCurveParameter limitMinCurveMap", Obj*);
+SC_FIELD(Compensation, Exposure, "UnityEngine.Rendering.FloatParameter compensation", Obj*);
 SC_CLASS(Curve, "UnityEngine", "AnimationCurve");
 SC_METHOD(NewCurve, Curve,
           "static UnityEngine.AnimationCurve Constant(System.Single, System.Single, System.Single)",
@@ -94,8 +95,11 @@ Obj* ActiveComponent(Obj* volume, const ClassRef& component) {
 
 float LightElevation() {
     Obj* sun = hdrp::SunLight();
-    if (!sun) return 0;
-    const Vec3 down = Forward(unity::Rotation(unity::TransformOf(sun)));
+    return sun ? Elevation(sun) : 0;
+}
+
+float Elevation(Obj* light) {
+    const Vec3 down = Forward(unity::Rotation(unity::TransformOf(light)));
     return std::asin(std::clamp(-down.y, -1.0f, 1.0f)) * 57.29578f;
 }
 
@@ -155,6 +159,7 @@ bool ExposureFloor::Create(const char* name, float priority, Obj* camera) {
         return false;
     }
     curve_.Set(curve);
+    compensation_.Set(Compensation.Get(exposure));
     Il2CppApi::Get().WriteReference(limit, CurveOf(limit), curve);
     *hdrp::detail::OverrideState(limit) = true;
     // The game's own limit does not depend on the brightness; the middle of the
@@ -165,20 +170,28 @@ bool ExposureFloor::Create(const char* name, float priority, Obj* camera) {
     return true;
 }
 
-void ExposureFloor::Set(float ev) {
-    if (!volume_ || std::fabs(ev - ev_) < 0.004f) return;
+void ExposureFloor::Set(float ev, float compensation) {
+    if (!volume_) return;
+    if (compensation != steps_) {
+        steps_ = compensation;
+        if (compensation != 0) hdrp::Override(compensation_.Get(), compensation);
+        else hdrp::ClearOverride(compensation_.Get());
+    }
+    volume_.SetWeight(std::fabs(ev - game_) < 0.01f && compensation == 0 ? 0.0f : 1.0f);
+    if (std::fabs(ev - ev_) < 0.004f) return;
     ev_ = ev;
     // At full weight HDRP copies the curve; anything between would mix two
     // curves key by key, every frame. So the value moves and not the weight.
     MoveKey(curve_.Get(), 0, Keyframe{kCurveFrom, ev, 0, 0, 0, 0, 0});
     MoveKey(curve_.Get(), 1, Keyframe{kCurveTo, ev, 0, 0, 0, 0, 0});
-    volume_.SetWeight(std::fabs(ev - game_) < 0.01f ? 0.0f : 1.0f);
 }
 
 void ExposureFloor::Destroy() {
     volume_.Destroy();
     curve_.Reset();
+    compensation_.Reset();
     ev_ = -100;
+    steps_ = 0;
 }
 
 // ---- EyeLight

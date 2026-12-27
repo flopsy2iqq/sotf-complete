@@ -27,5 +27,6 @@ bool SotfDlssgLoaded();  // our own frame generation mod
 // Tests.
 std::string Normalize(const std::string& fileName);
 void SetModsForTest(std::vector<std::string> files);
+void SetSotfDlssgForTest(bool loaded);
 
 }  // namespace sc::compat

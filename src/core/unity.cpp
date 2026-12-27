@@ -3,6 +3,9 @@
 #include <cstring>
 #include <map>
 
+#include "guard.h"
+#include "log.h"
+
 namespace sc::unity {
 namespace {
 
@@ -188,6 +191,12 @@ std::vector<Shared>& Lists() {
     return *lists;
 }
 
+// All there are; most of them belong to features and live as long as the mod.
+std::vector<ScriptSearch*>& Searches() {
+    static auto* searches = new std::vector<ScriptSearch*>();
+    return *searches;
+}
+
 struct Moment {
     uint32_t world = 0;
     bool open = false;  // nobody would notice a search, and none was made in this frame
@@ -298,9 +307,16 @@ void Scan::Restart() {
     std::erase_if(Lists(), [&](const Shared& s) { return s.cls == cls_.Get() && s.inactive == inactive_; });
 }
 
+ScriptSearch::ScriptSearch(const ClassRef& cls, bool inactiveToo) : cls_(cls), inactive_(inactiveToo) {
+    Searches().push_back(this);
+}
+ScriptSearch::~ScriptSearch() { std::erase(Searches(), this); }
+
 const ObjArray& ScriptSearch::List() {
-    if (world_ == g_moment.world || !g_moment.open) {
-        if (world_ != g_moment.world) list_ = ObjArray();  // of a world that is gone
+    if (world_ == g_moment.world) return list_;
+    if (!g_moment.open) {
+        wanted_ = g_moment.world;
+        list_ = ObjArray();  // of a world that is gone
         return list_;
     }
     g_moment.open = false;
@@ -312,7 +328,16 @@ Obj* ScriptSearch::First() {
         if (Alive(o)) return o;
     return nullptr;
 }
-void SearchMoment(uint32_t world, bool unnoticed) { g_moment = {world, unnoticed}; }
+void SearchMoment(uint32_t world, bool unnoticed) {
+    g_moment = {world, unnoticed};
+    if (!unnoticed) return;
+    for (ScriptSearch* search : Searches()) {
+        if (search->wanted_ != world || search->world_ == world) continue;
+        const GuardResult r = Guarded([&] { search->List(); });
+        if (!r) LOG_LIMITED(Warn, 5, "a search for %s: %s", std::string(search->cls_.Name()).c_str(), r.what.c_str());
+        return;
+    }
+}
 void ForgetSearchesForTest() {
     Lists().clear();
     g_moment = {};

@@ -61,11 +61,16 @@ The results are `.work/build/Release/hid.dll` and `sotf-complete.ini` beside it.
   `unity::Scan` over an engine class (Light, Rigidbody) and `GetComponent` on each, or an `Overlap` around the player.
   For something that is there from the start of a world and that nothing leads to, there is `unity::ScriptSearch`: it
   searches once per world, behind the black screen. The fake game fails a test whose feature searches during play.
+- The first use of anything is slow: a class, a shader, a picture that is drawn by code. For the first two seconds in a
+  world `frame.unseen` says that the game's black screen hides it, and the first ticks of all features are spread over
+  that time. Do there what play would need later, also when there is nothing to show yet; `life::Emitter::WarmUp` does
+  it for particles. The two seconds are counted in `frame.dt`, so a hitch does not use them up.
 - Once a minute the log says whose ticks took more than 2 ms (`ticks above 2 ms: ...`). It should say `none`.
 - No managed allocation per tick; functions that allocate say so in their header.
 - All features together have 0.30 ms per frame. The log has the cost of the dearest three once a minute. A feature that
   takes more than 0.15 ms on average is run less often, so always move things by `frame.dt`, which is the time since
-  the feature's own last tick.
+  the feature's own last tick. A key counts as pressed in one frame only: a feature that asks for one sets
+  `everyFrame` and is never run less often.
 - `frame.tier` says what the computer can afford. On `low` the mod must cost less than it saves.
 - Give titles, help and options in English and Russian. They are what the player reads.
 - `kind` says whom it concerns: `kLocal` for what this player sees and hears, `kHost` for what changes the world for

@@ -38,8 +38,9 @@ struct Frame {
     bool InWorld() const { return place == Place::kWorld; }
     // Another number in every world and every menu, never 0.
     uint32_t world = 1;
-    // The screen is black: a world is loading, or its first two seconds. Work
-    // that takes many milliseconds belongs here.
+    // The screen is black: a world is loading, or its first two seconds, in
+    // which a hitch counts as 0.1 s, so it is at least 20 frames. Work that
+    // takes many milliseconds belongs here.
     bool unseen = false;
     Role role = Role::kSingle;
     // May change things that belong to everybody: alone, or the host.

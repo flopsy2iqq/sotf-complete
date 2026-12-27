@@ -44,8 +44,7 @@ public:
 
     bool Resolve(std::string* error) override { return build::PlaceChecks(error); }
 
-    void Tick(const Frame& frame) override {
-        build::NewTick(frame.number);
+    void Tick(const Frame&) override {
         const build::Help help{.looseThings = loose, .shift = shift};
         build::SetHelp(&help);
         if (!said_) LOGI("build_help: boxes %.0f %% smaller, up to 25 cm aside", help.slimmer * 100);

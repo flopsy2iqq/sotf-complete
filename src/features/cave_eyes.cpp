@@ -37,7 +37,10 @@ public:
 
     Option<float> brightness{this, "brightness", 1.6f, 0, 3,
                              {"How far the eyes adapt, in exposure steps", "Насколько привыкают глаза, ступеней"}, 0.1f};
-    Option<float> glow{this, "glow", 45, 0, 150,
+    Option<float> exposure{this, "exposure", 0.5f, -1, 3,
+                           {"Brighter also where a lamp shines, in exposure steps",
+                            "Светлее и там, где светит фонарь, ступеней"}, 0.1f};
+    Option<float> glow{this, "glow", 45, 0, 600,
                        {"Faint light around you, 0 is none", "Слабый свет вокруг вас, 0 — без него"}, 5};
     Option<float> seconds{this, "adapt_seconds", 12, 1, 60,
                           {"Seconds until the eyes have adapted", "За сколько секунд глаза привыкают"}, 1};
@@ -51,9 +54,10 @@ public:
         }
         if (!floor_ && (frame.now < retry_ || !Start(frame))) return;
         const float eyes = SmoothStep(adapted_);
-        floor_.Set(floor_.GameFloor() - brightness * eyes);
-        tones_.SetWeight(frame.inCave ? kLift * eyes : 0);
         // The inventory lies in front of the camera and has its own lamp.
+        lamp_ = MoveTowards(lamp_, frame.inInventory ? 0.0f : 1.0f, frame.dt / 0.6f);
+        floor_.Set(floor_.GameFloor() - brightness * eyes, exposure * eyes * lamp_);
+        tones_.SetWeight(frame.inCave ? kLift * eyes : 0);
         const bool shine = frame.inCave && !frame.inInventory;
         light_.Follow(frame, shine ? glow * eyes : 0, {0.86f, 0.93f, 1.0f, 1});
     }
@@ -87,7 +91,7 @@ private:
     light::ExposureFloor floor_;
     hdrp::OwnVolume tones_;
     light::EyeLight light_;
-    float adapted_ = 0;
+    float adapted_ = 0, lamp_ = 1;
     double retry_ = 0;
     bool told_ = false;
 };

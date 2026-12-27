@@ -8,6 +8,7 @@
 #include "bind.h"
 #include "compat.h"
 #include "quality.h"
+#include "clock.h"
 #include "runner.h"
 #include "test_framework.h"
 #include "world.h"
@@ -136,6 +137,7 @@ FakeGame::FakeGame(std::vector<std::string> omit) {
 
 FakeGame::~FakeGame() {
     runner::ForgetForTest();
+    SetRealSecondsForTest(nullptr);
     // Work takes no time here, or a slow computer would have features slowed down in the middle of a test.
     runner::SetClockForTest([] { return 0.0; });
     world::ForgetForTest();
@@ -571,7 +573,7 @@ void FakeGame::AddUnity() {
 
     On("UnityEngine.LayerMask::NameToLayer", [text](Call& c) {
         static const std::map<std::string, int32_t> kLayers = {
-            {"Default", 0}, {"Ignore Raycast", 2}, {"BasicTrigger", 3}, {"Water", 4}, {"UI", 5}, {"TreeWS", 7}, {"CullingMedium", 10},
+            {"Default", 0}, {"Ignore Raycast", 2}, {"BasicTrigger", 3}, {"Water", 4}, {"UI", 5}, {"TreeWS", 7}, {"BushWS", 9}, {"CullingMedium", 10},
             {"CullingFar", 12}, {"ImpactDetect", 14}, {"Player", 18}, {"Character", 19}, {"Prop", 21},
             {"BasicCollider", 22}, {"Inventory", 23}, {"Blocker", 25}, {"Terrain", 26}, {"Camera", 27}, {"PickUp", 28}, {"Grab", 29},
             {"SmallDynamic", 30}, {"noCollide", 31}};
@@ -635,20 +637,24 @@ void FakeGame::AddUnity() {
         if (Obj* light = Component(c.self, "UnityEngine.Light")) Set(light, "intensity", c.Arg<float>(0));
     });
     On("UnityEngine.Rendering.VolumeProfile::Add", [this, type](Call& c) {
-        FakeClass* cls = type(c, 0);
-        Obj* made = New(g_fake->className(cls));
-        // Its parameters, as the constructor of the real one makes them.
-        for (const BindTable* t = BindTable::All(); t; t = t->Next())
-            for (const Binding* b = t->First(); b; b = b->Next()) {
-                const auto* f = dynamic_cast<const FieldBase*>(b);
-                if (!f) continue;
-                std::string owner;
-                SplitClass(f->Class().Namespace(), f->Class().Name(), &owner);
-                const Signature s = ParseSignature(f->Literal());
-                if (owner == g_fake->className(cls) && IsParameter(S(s.type)))
-                    Field<Obj*>(made, S(s.name).c_str()) = Make(ClassNamed(S(s.type)));
-            }
-        c.Return(made);
+        // With its parameters, as the constructor of the real one makes them, also
+        // those in an object of a class of its own (CloudLayer.CloudMap).
+        const std::function<Obj*(const std::string&)> make = [&](const std::string& cls) {
+            Obj* made = New(cls);
+            for (const BindTable* t = BindTable::All(); t; t = t->Next())
+                for (const Binding* b = t->First(); b; b = b->Next()) {
+                    const auto* f = dynamic_cast<const FieldBase*>(b);
+                    if (!f) continue;
+                    std::string owner;
+                    SplitClass(f->Class().Namespace(), f->Class().Name(), &owner);
+                    const Signature s = ParseSignature(f->Literal());
+                    if (owner != cls) continue;
+                    if (IsParameter(S(s.type))) Field<Obj*>(made, S(s.name).c_str()) = Make(ClassNamed(S(s.type)));
+                    else if (S(s.type).starts_with(cls + ".")) Field<Obj*>(made, S(s.name).c_str()) = make(S(s.type));
+                }
+            return made;
+        };
+        c.Return(make(g_fake->className(type(c, 0))));
     });
 }
 
@@ -674,7 +680,7 @@ void FakeGame::EnterWorld(Vec3 at) {
     SetStatic("UnityEngine.Time", "timeScale", 1.0f);
     SetStatic("UnityEngine.Time", "deltaTime", frame.dt);
 
-    enteredAt_ = frame.now;
+    inWorld_ = 0;
     frame.world = ++g_worlds;
     frame.unseen = true;
     frame.place = Place::kWorld;
@@ -711,7 +717,7 @@ Feature& FakeGame::Only(const char* id) {
 
 void FakeGame::CheckPlaysWithoutSearching() {
     const Feature& feature = *Feature::Find(chosen_);
-    Ticks(20, 0.1f);  // the world comes up
+    Ticks(25, 0.1f);  // the world comes up
     const int before = scriptSearches;
     Ticks(1200, 0.1f);
     CHECK_EQ(scriptSearches, before);
@@ -723,7 +729,8 @@ void FakeGame::Ticks(int count, float dt) {
         frame.now += dt;
         frame.dt = frame.gameDt = dt;
         ++frame.number;
-        frame.unseen = frame.InWorld() && frame.now - enteredAt_ < 2;
+        inWorld_ += std::min(dt, 0.1f);
+        frame.unseen = frame.InWorld() && inWorld_ < 2;
         ticking_ = true;
         runner::Tick(frame);
         ticking_ = false;

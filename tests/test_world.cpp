@@ -3,6 +3,7 @@
 
 #include <cmath>
 
+#include "clock.h"
 #include "fake_game.h"
 #include "quality.h"
 #include "test_framework.h"
@@ -23,6 +24,19 @@ struct GameTime {  // Sons.Environment.TimeOfDay
 Frame Read() {
     Frame f;
     world::Fill(&f);
+    return f;
+}
+// The same on a clock of the test's own, so long after the last one.
+double g_time = 0;
+Frame ReadAfter(double seconds) {
+    SetRealSecondsForTest([] { return g_time; });
+    g_time += seconds;
+    return Read();
+}
+// Frames of a tenth of a second.
+Frame Pass(double seconds) {
+    Frame f;
+    for (double t = 0; t < seconds; t += 0.1) f = ReadAfter(0.1);
     return f;
 }
 
@@ -274,28 +288,57 @@ TEST(Quality_TheSettingWinsOverTheMeasurement) {
 TEST(World_OnlyTheFirstTwoSecondsOfAWorldAreUnseen) {
     FakeGame game;
     REQUIRE(world::Ready(nullptr));
-    const Frame menu = Read();
+    const Frame menu = ReadAfter(0);
     CHECK(!menu.unseen);
     game.EnterWorld();
     game.SetStatic<int32_t>(kPlayer, "CurrentView", 0);
-    const Frame loading = Read();
+    const Frame loading = ReadAfter(0.02);
     CHECK(loading.unseen && loading.world != menu.world);
     game.SetStatic<int32_t>(kPlayer, "CurrentView", 2);
-    const Frame first = Read();
+    const Frame first = ReadAfter(0.02);
     CHECK(first.InWorld() && first.unseen && first.world == loading.world);
-    Sleep(2050);
-    CHECK(!Read().unseen);
+    for (int i = 0; i < 95; ++i) CHECK(ReadAfter(0.02).unseen);
+    for (int i = 0; i < 10; ++i) ReadAfter(0.02);
+    CHECK(!ReadAfter(0.02).unseen);
     // A cutscene takes the camera away: the same world, and everybody is watching.
     Obj* cam = game.GetStatic<Obj*>(kPlayer, "MainCam");
     game.SetStatic<Obj*>(kPlayer, "MainCam", nullptr);
-    const Frame scene = Read();
+    const Frame scene = ReadAfter(0.02);
     CHECK(scene.place == Place::kLoading && !scene.unseen && scene.world == first.world);
     game.SetStatic<Obj*>(kPlayer, "MainCam", cam);
-    CHECK(!Read().unseen);
+    CHECK(!ReadAfter(0.02).unseen);
     game.LeaveWorld();
     game.EnterWorld();
-    const Frame next = Read();
+    const Frame next = ReadAfter(0.02);
     CHECK(next.unseen && next.world != first.world);
+}
+
+// The first frame of the real game takes some three seconds, and the screen is
+// still black after it.
+TEST(World_ALongFirstFrameDoesNotUseUpTheBlackScreen) {
+    FakeGame game;
+    REQUIRE(world::Ready(nullptr));
+    game.EnterWorld();
+    CHECK(ReadAfter(0.02).unseen);
+    CHECK(ReadAfter(3).unseen);
+    for (int i = 0; i < 15; ++i) CHECK(ReadAfter(0.1).unseen);
+    for (int i = 0; i < 6; ++i) ReadAfter(0.1);
+    CHECK(!ReadAfter(0.1).unseen);
+}
+
+// Looking up names and layers takes some 50 ms, once.
+TEST(World_WhatIsSlowTheFirstTimeIsReadBehindTheBlackScreen) {
+    FakeGame game;
+    REQUIRE(world::Ready(nullptr));
+    ReadAfter(0);
+    game.EnterWorld();
+    CHECK(ReadAfter(0.02).unseen);
+    const std::string names = "UnityEngine.LayerMask::NameToLayer";
+    const int first = game.Calls(names);
+    CHECK(first > 0);
+    CHECK_EQ(game.Calls("UnityEngine.Physics::Raycast"), 2);
+    Pass(5);
+    CHECK_EQ(game.Calls(names), first);
 }
 
 TEST(World_TheRoomIsReadWithoutASearch) {
@@ -304,4 +347,138 @@ TEST(World_TheRoomIsReadWithoutASearch) {
     game.EnterWorld();
     for (int i = 0; i < 5; ++i) Read();
     CHECK_EQ(game.Calls("UnityEngine.Object::FindObjectsByType"), 0);
+}
+
+// ---- The role, which decides what a player may change for everybody
+
+TEST(World_AGuestIsAGuestAlsoWhileTheNetworkGoesDown) {
+    FakeGame game;
+    REQUIRE(world::Ready(nullptr));
+    ReadAfter(0);
+    game.EnterWorld();
+    game.SetStatic("BoltNetwork", "isRunning", true);
+    game.SetStatic("BoltNetwork", "isClient", true);
+    game.On("BoltNetwork::get_IsSinglePlayer", [&](Call&) { game.Throw("NullReferenceException"); });
+    CHECK(Pass(2).role == Role::kClient);
+    game.SetStatic("BoltNetwork", "isClient", false);  // the socket is gone, and it still "runs"
+    CHECK(Pass(8).role == Role::kClient);
+}
+
+TEST(World_ThreeSessionsThatEndedBadlyDoNotMakeAHost) {
+    FakeGame game;
+    REQUIRE(world::Ready(nullptr));
+    ReadAfter(0);
+    game.EnterWorld();
+    bool dying = false;
+    game.On("BoltNetwork::get_IsSinglePlayer", [&](Call& c) {
+        if (dying) game.Throw("NullReferenceException");
+        c.Return(false);
+    });
+    for (int i = 0; i < 4; ++i) {
+        game.SetStatic("BoltNetwork", "isRunning", true);
+        CHECK(Pass(6).role == Role::kServer);
+        dying = true;
+        CHECK(Pass(1.5).role == Role::kServer);  // it keeps what it was
+        dying = false;
+        game.SetStatic("BoltNetwork", "isRunning", false);
+        CHECK(Pass(7).role == Role::kSingle);
+    }
+    game.SetStatic("BoltNetwork", "isRunning", true);
+    game.SetStatic("BoltNetwork", "isClient", true);
+    CHECK(Pass(2).role == Role::kClient);
+}
+
+TEST(World_WithoutAnAnswerFromTheNetworkNobodyIsTheHost) {
+    FakeGame older({"BoltNetwork::get_isClient"});
+    REQUIRE(world::Ready(nullptr));
+    older.EnterWorld();
+    CHECK(ReadAfter(0).role == Role::kClient);
+}
+
+TEST(World_ANetworkThatFailsForLongTakesTheHostAwayUntilItAnswers) {
+    FakeGame game;
+    REQUIRE(world::Ready(nullptr));
+    ReadAfter(0);
+    game.EnterWorld();
+    CHECK(Pass(2).role == Role::kSingle);
+    bool broken = true;
+    game.On("BoltNetwork::get_isRunning", [&](Call& c) {
+        if (broken) game.Throw("NullReferenceException");
+        c.Return(false);
+    });
+    CHECK(Pass(30).role == Role::kClient);
+    broken = false;
+    CHECK(Pass(70).role == Role::kSingle);
+}
+
+TEST(World_ANewWorldAsksForTheRoleAtOnce) {
+    FakeGame game;
+    REQUIRE(world::Ready(nullptr));
+    CHECK(ReadAfter(0).role == Role::kSingle);
+    game.SetStatic("BoltNetwork", "isRunning", true);
+    game.SetStatic("BoltNetwork", "isClient", true);
+    game.EnterWorld();
+    CHECK(ReadAfter(0.02).role == Role::kClient);
+}
+
+// ---- Parts that fail
+
+TEST(World_WhatFailsForLongGoesBackToItsDefaults) {
+    FakeGame game;
+    REQUIRE(world::Ready(nullptr));
+    ReadAfter(0);
+    game.EnterWorld();
+    Obj* w = game.New(kWeather);
+    game.StaticField<Obj*>(kWeather, "Instance") = w;
+    game.Field<int32_t>(w, "_currentRainType") = 3;
+    game.Field<float>(w, "_wetnessCurrent") = 1;
+    const std::string seasons = "Sons.Atmosphere.SeasonsManager";
+    game.SetStatic(seasons, "Instance", game.New(seasons));
+    game.SetStatic<int32_t>(seasons, "ActiveSeason", 3);
+    Frame f = Pass(2);
+    CHECK(f.rain == Rain::kHeavy && f.season == Season::kWinter);
+    bool broken = true;
+    game.On(seasons + "::get_ActiveSeason", [&](Call& c) {
+        if (broken) game.Throw("NullReferenceException");
+        c.Return<int32_t>(3);
+    });
+    CHECK(Pass(2).rain == Rain::kHeavy);  // one bad moment changes nothing
+    f = Pass(20);
+    CHECK(f.rain == Rain::kNone && f.wetness == 0 && f.season == Season::kSummer);
+    broken = false;
+    f = Pass(70);  // it is asked again now and then
+    CHECK(f.rain == Rain::kHeavy && f.season == Season::kWinter);
+}
+
+TEST(World_ABadMomentNowAndThenIsForgotten) {
+    FakeGame game;
+    REQUIRE(world::Ready(nullptr));
+    ReadAfter(0);
+    game.EnterWorld();
+    bool night = false;
+    int bad = 0;
+    game.On("Sons.Environment.TimeOfDayHolder::IsNight", [&](Call& c) {
+        if (bad > 0 && bad--) game.Throw("NullReferenceException");
+        c.Return(night);
+    });
+    for (int i = 0; i < 6; ++i) {
+        bad = 1;
+        Pass(20);
+        night = !night;
+        CHECK_EQ(Pass(2).night, night);
+    }
+}
+
+TEST(World_AfterACrashAPartIsReadNoMoreAndSaysNothing) {
+    FakeGame game;
+    REQUIRE(world::Ready(nullptr));
+    ReadAfter(0);
+    game.EnterWorld();
+    Build(game, {true, true, true});
+    CHECK(Pass(1).room == Room::kSealed);
+    game.On("Construction.SuperStructure::IsWithinAnyRoom", [](Call&) { *reinterpret_cast<volatile int*>(8) = 1; });
+    CHECK(Pass(1).room == Room::kNone);
+    const int calls = game.Calls("Construction.SuperStructure::IsWithinAnyRoom");
+    Pass(100);
+    CHECK_EQ(game.Calls("Construction.SuperStructure::IsWithinAnyRoom"), calls);
 }

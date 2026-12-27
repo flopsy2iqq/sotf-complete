@@ -132,17 +132,42 @@ constexpr double kAskAgain = 5;
 constexpr int32_t kTransparent = 3000;
 constexpr int kTexture = 64;
 
-// The game's own material, from the prefabs of its impact effects.
-Obj* BaseMaterial(Obj* impacts, const char* name) {
+// The game's two materials, by their ids: a handle would outlive the Reset of
+// the features.
+struct Bases {
+    int generation = 0;
+    int32_t impacts = 0;  // the ImpactEffectManager they were looked for in
+    int32_t lit = 0, glowing = 0;
+};
+Bases g_bases;
+
+// Both in one walk through the prefabs of the impact effects: the first walk
+// takes the game up to 0.2 s.
+void FindBases(Obj* impacts) {
+    g_bases = {Il2CppApi::Get().Generation(), unity::InstanceId(impacts), 0, 0};
     for (Obj* kind : unity::ArrayItems(ImpactKinds.Get(impacts)))
         for (Obj* prefab : unity::ArrayItems(ImpactPrefabs.Get(kind))) {
             if (!unity::Alive(prefab)) continue;
             for (Obj* renderer : unity::GetComponentsInChildren(prefab, Renderer, true)) {
                 Obj* material = unity::SharedMaterial(renderer);
-                if (unity::Name(material) == name) return material;
+                const std::string name = unity::Name(material);
+                if (!g_bases.lit && name == kLit) g_bases.lit = unity::InstanceId(material);
+                if (!g_bases.glowing && name == kGlowing) g_bases.glowing = unity::InstanceId(material);
+                if (g_bases.lit && g_bases.glowing) return;
             }
         }
-    return nullptr;
+    // Should a version move one elsewhere: everything that is loaded, slow, so
+    // only once in a world.
+    if (!g_bases.lit) g_bases.lit = unity::InstanceId(unity::FindAsset(Material, kLit));
+    if (!g_bases.glowing) g_bases.glowing = unity::InstanceId(unity::FindAsset(Material, kGlowing));
+}
+
+Obj* BaseMaterial(Obj* impacts, bool glows) {
+    const int32_t& id = glows ? g_bases.glowing : g_bases.lit;
+    const bool here = g_bases.generation == Il2CppApi::Get().Generation() &&
+                      g_bases.impacts == unity::InstanceId(impacts);
+    if (!here || (id && !unity::OrNull(unity::FromInstanceId(id)))) FindBases(impacts);
+    return unity::OrNull(unity::FromInstanceId(id));
 }
 
 Obj* NewTexture(Shape shape, ManagedRef* keep) {
@@ -257,17 +282,11 @@ bool Emitter::Make(const Recipe& recipe, double now) {
     if (system_) return true;
     if (now < nextTry_) return false;
     nextTry_ = now + kAskAgain;
-    const char* name = recipe.glows ? kGlowing : kLit;
     Obj* impacts = unity::OrNull(ImpactsInstance.Get());
-    Obj* base = impacts ? BaseMaterial(impacts, name) : nullptr;
-    if (impacts && !base && !searched_) {
-        // Should a version move it elsewhere: everything that is loaded, slow, so only once.
-        searched_ = true;
-        base = unity::FindAsset(Material, name);
-    }
+    Obj* base = impacts ? BaseMaterial(impacts, recipe.glows) : nullptr;
     if (!base) {
-        if (!told_) LOGW("%s: the game has no material %s loaded; asking again every %.0f s", recipe.look.name, name,
-                         kAskAgain);
+        if (!told_) LOGW("%s: the game has no material %s loaded; asking again every %.0f s", recipe.look.name,
+                         recipe.glows ? kGlowing : kLit, kAskAgain);
         told_ = true;
         return false;
     }
@@ -312,6 +331,18 @@ bool Emitter::Make(const Recipe& recipe, double now) {
     return true;
 }
 
+bool Emitter::WarmUp(const Recipe& recipe, const Frame& frame) {
+    // Without the manager the world is not complete yet: no reason for a warning.
+    if (!frame.unseen || system_ || !unity::OrNull(ImpactsInstance.Get()) || !Make(recipe, frame.now)) return false;
+    // In the picture, or it would not be drawn; clear, should the screen be bright already.
+    Put({.position = frame.cameraPos + frame.cameraForward * 1.5f,
+         .velocity = {0, 0, 0},
+         .size = 0.02f,
+         .lifetime = 0.5f,
+         .color = {1, 1, 1, 0}});
+    return true;
+}
+
 void Emitter::Put(const Particle& p) const {
     Obj* system = system_.System();
     if (!system) return;
@@ -334,7 +365,7 @@ void Emitter::Destroy() {
     material_.Reset();
     texture_.Reset();
     nextTry_ = -1e9;
-    told_ = searched_ = false;
+    told_ = false;
 }
 
 Vec3 Wind(const Frame& frame) {
@@ -381,30 +412,36 @@ float Dryness(const Frame& frame) {
     return Lerp(1, 0.25f, frame.wetness);
 }
 
+static const Recipe kPuffs{.look = {.name = "sotf-complete dust",
+                                    .maxParticles = 120,
+                                    .rate = 0,
+                                    .gravity = 0.02f,
+                                    .fade = 0.1f,
+                                    .fadeOut = 0.75f},
+                           .shape = Shape::kPuff,
+                           .tint = {1, 1, 1, 0.32f},
+                           .soft = 0.25f,
+                           .nearFrom = 0.3f,
+                           .nearTo = 1.0f,
+                           .growFrom = 0.45f,
+                           .growTo = 1.6f,
+                           .brake = 0.1f,
+                           .largest = 0.5f};
+static const Recipe kChips{.look = {.name = "sotf-complete chips",
+                                    .maxParticles = 60,
+                                    .rate = 0,
+                                    .gravity = 1,
+                                    .fade = 0.05f},
+                           .shape = Shape::kChip,
+                           .nearFrom = 0.1f,
+                           .nearTo = 0.3f};
+
+void Dust::WarmUp(const Frame& frame) {
+    puffs_.WarmUp(kPuffs, frame);
+    chips_.WarmUp(kChips, frame);
+}
+
 void Dust::Burst(const Box& box, float strength, bool chips, bool stone, const Frame& frame) {
-    static const Recipe kPuffs{.look = {.name = "sotf-complete dust",
-                                        .maxParticles = 120,
-                                        .rate = 0,
-                                        .gravity = 0.02f,
-                                        .fade = 0.1f,
-                                        .fadeOut = 0.75f},
-                               .shape = Shape::kPuff,
-                               .tint = {1, 1, 1, 0.32f},
-                               .soft = 0.25f,
-                               .nearFrom = 0.3f,
-                               .nearTo = 1.0f,
-                               .growFrom = 0.45f,
-                               .growTo = 1.6f,
-                               .brake = 0.1f,
-                               .largest = 0.5f};
-    static const Recipe kChips{.look = {.name = "sotf-complete chips",
-                                        .maxParticles = 60,
-                                        .rate = 0,
-                                        .gravity = 1,
-                                        .fade = 0.05f},
-                               .shape = Shape::kChip,
-                               .nearFrom = 0.1f,
-                               .nearTo = 0.3f};
     const bool snow = frame.season == Season::kWinter && frame.inOutsideWorld && frame.room < Room::kCeiling;
     const float dry = snow ? 1 : Dryness(frame);
     const float length = 2 * Length(box.half[box.Longest()]);
