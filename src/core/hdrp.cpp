@@ -186,6 +186,7 @@ Obj* OwnVolume::Add(const ClassRef& component) {
     if (!object_) return nullptr;
     Obj* made = PrAdd(profile_.Get(), component.Type(), false);
     unity::Keep(made);
+    components_.emplace_back().Set(made);
     return made;
 }
 
@@ -195,6 +196,8 @@ void OwnVolume::SetWeight(float weight) {
 
 void OwnVolume::Destroy() {
     object_.Destroy();
+    for (const ManagedRef& c : components_) unity::Destroy(c.Get());
+    components_.clear();
     unity::Destroy(profile_.Get());
     volume_.Reset();
     profile_.Reset();
