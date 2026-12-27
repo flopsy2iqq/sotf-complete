@@ -1,0 +1,295 @@
+// The autopilot's commands for buildings made of logs, and for the plan that
+// the player holds in front of them after a choice in the book.
+//
+// A log is put up through the door the game itself uses when the player lets
+// go of it: ConstructionSystem.PlaceAction with the module of the building
+// system that knows this kind of place. The game's own check of the place runs
+// first; when it refuses, the log drops to the ground and the command fails.
+// Nothing is taken from the player.
+#include <algorithm>
+#include <cmath>
+#include <memory>
+
+#include "autopilot_script.h"
+#include "autopilot_tools.h"
+#include "bind.h"
+#include "build_state.h"
+#include "guard.h"
+#include "log.h"
+
+namespace sc::autopilot {
+namespace {
+
+SC_BINDINGS("autopilot: building");
+
+// ---- Logs
+SC_CLASS(System, "Construction", "ConstructionSystem");
+SC_METHOD(GetModule, System, "static Construction.IConstructionModule GetModule(System.Int32)", Obj*(int32_t));
+SC_METHOD(PlaceAction, System,
+          "static System.Void PlaceAction(Construction.IConstructionModule, Construction.ModulePlaceData)",
+          void(Obj*, Obj*));
+SC_CLASS(Module, "Construction", "ConstructionModule");
+SC_VIRTUAL(ProfileFor, Module,
+           "System.Boolean TryGetValidProfile(Sons.Items.Core.ItemData, System.Int32, Construction.ModuleProfile&)",
+           bool(Obj*, Obj*, int32_t, Obj**));
+SC_CLASS(BeamModule, "Construction", "PlaceBeamOnGroundModule");
+SC_CLASS(WallModule, "Construction", "PlaceWallStructureModule");
+SC_CLASS(Target, "Construction", "TargetInfo");
+SC_METHOD(InitTarget, Target, "System.Void .ctor()", void(Obj*));
+SC_METHOD(SetPosition, Target, "System.Void SetPlacePosition(UnityEngine.Vector3)", void(Obj*, Vec3));
+SC_METHOD(SetAxis, Target, "System.Void SetPlaceAxis(UnityEngine.Vector3)", void(Obj*, Vec3));
+SC_FIELD(Editing, Target, "Construction.TargetInfo.Structures <Editing>k__BackingField", Obj*);
+SC_FIELD(Support, Target, "Construction.TargetInfo.Structures <Support1>k__BackingField", Obj*);
+SC_CLASS(Structures, "Construction", "TargetInfo.Structures");
+SC_FIELD(StructureOf, Structures, "Construction.Structure <Structure>k__BackingField", Obj*);
+SC_METHOD(SetStructure, Structures, "System.Void Set(Construction.IStructure)", void(Obj*, Obj*));
+SC_METHOD(SetDirection, Structures, "System.Void Set(Construction.Directions)", void(Obj*, int32_t));
+SC_CLASS(PlaceData, "Construction", "ModulePlaceData");
+SC_METHOD(InitPlaceData, PlaceData,
+          "System.Void .ctor(Construction.TargetInfo, Construction.ModuleProfile, System.Int32, System.Int32)",
+          void(Obj*, Obj*, Obj*, int32_t, int32_t));
+SC_CLASS(Beam, "Construction", "BeamStructure");
+SC_METHOD(WallDirections, Beam,
+          "Construction.Directions[] Construction.IWallSupport.GetAllWallSnapPointsDirs()", Obj*(Obj*));
+SC_METHOD(HasWall, Beam, "System.Boolean Construction.IWallSupport.HasWallAtDir(Construction.Directions)",
+          bool(Obj*, int32_t));
+SC_CLASS(Structure, "Construction", "Structure");
+SC_VIRTUAL(IsCompleted, Structure, "System.Boolean IsCompleted()", bool(Obj*));
+SC_METHOD(LastElement, Structure, "Construction.StructureElement GetLastElement()", Obj*(Obj*));
+SC_CLASS(Grid, "Construction", "GridSnapSize");
+SC_METHOD(HalfLog, Grid, "static System.Single get_HalfLength()", float());
+SC_CLASS(Items, "Sons.Items.Core", "ItemDatabaseManager");
+SC_METHOD(ItemById, Items, "static Sons.Items.Core.ItemData ItemById(System.Int32)", Obj*(int32_t));
+SC_CLASS(Renderer, "UnityEngine", "Renderer");
+SC_METHOD(BoundsOf, Renderer, "UnityEngine.Bounds get_bounds()", Bounds(Obj*));
+
+// ---- Plans
+SC_CLASS(PlanAction, "TheForest.Player.Actions", "PlayerStructurePlaceAction");
+SC_FIELD(CraftingSystem, PlanAction,
+         "Sons.Crafting.Structures.StructureCraftingSystem _structureCraftingSystem", Obj*);
+SC_METHOD(PlanInHand, PlanAction, "System.Boolean get_InPlacementMode()", bool(Obj*));
+SC_METHOD(TakePlan, PlanAction,
+          "System.Void EnterPlacementMode(Sons.Crafting.Structures.StructureRecipe, System.Boolean, "
+          "System.Boolean, UnityEngine.Vector3)",
+          void(Obj*, Obj*, bool, bool, Vec3));
+SC_METHOD(DropPlan, PlanAction, "System.Void ExitPlacementMode()", void(Obj*));
+
+// "Log_Legacy", shown as "Log": the only wood in the lists of the two modules.
+constexpr int32_t kLog = 78;
+// How a module numbers its lists: 1 is the plain way to place, 2 the other one.
+constexpr int32_t kPlain = 1;
+constexpr int32_t kMostModules = 400;
+constexpr double kBetweenLogs = 0.25;  // seconds; it also looks like building
+
+// The logs put up so far, the first one first.
+std::vector<std::unique_ptr<ManagedRef>>& Built() {
+    static auto* logs = new std::vector<std::unique_ptr<ManagedRef>>();
+    return *logs;
+}
+void Remember(Obj* structure) {
+    Obj* log = LastElement(structure);
+    if (!unity::Alive(log)) return;
+    Built().push_back(std::make_unique<ManagedRef>());
+    Built().back()->Set(log);
+}
+
+// Of exactly this class: the module for walls of stone is derived from ours.
+Obj* ModuleOf(const ClassRef& cls) {
+    Obj* found = nullptr;
+    // Asking for the number after the last module is an exception.
+    (void)Guarded([&] {
+        for (int32_t i = 0; i < kMostModules && !found; ++i) {
+            Obj* module = GetModule(i);
+            if (!module) return;
+            if (Il2CppApi::Get().ClassOf(module) == cls.Get()) found = module;
+        }
+    });
+    if (!found) Fail("the game's building system is not there");
+    return found;
+}
+
+// One log for this place. What it became is in the target's Editing.
+Obj* PlaceLog(const ClassRef& moduleClass, Obj* target) {
+    Obj* module = ModuleOf(moduleClass);
+    Obj* profile = nullptr;
+    if (!ProfileFor(module, ItemById(kLog), kPlain, &profile) || !profile) Fail("the game builds nothing there with a log");
+    ManagedRef data;
+    data.Set(Il2CppApi::Get().NewObject(PlaceData.Get()));
+    InitPlaceData(data.Get(), target, profile, kPlain, 1);
+    PlaceAction(module, data.Get());
+    return unity::OrNull(StructureOf.Get(Editing.Get(target)));
+}
+
+struct Spot {
+    Vec3 middle;
+    float yaw;  // the way the log points
+};
+
+// The game wants a log on the ground to lie on the highest of three points: the
+// ground under its middle and under both ends.
+float Bed(const Spot& spot, bool anyHeight) {
+    const float turn = spot.yaw / 57.29578f;
+    const Vec3 half = Vec3{std::sin(turn), 0, std::cos(turn)} * HalfLog();
+    return std::max({Ground(spot.middle, anyHeight).y, Ground(spot.middle + half, anyHeight).y,
+                     Ground(spot.middle - half, anyHeight).y});
+}
+
+// "X Y|ground Z YAW", or "here [METRES] [SIDEWAYS]" with the log across the
+// view. *next is the first word after it.
+Spot ReadSpot(const Args& a, const Frame& f, size_t* next) {
+    if (a.size() > 1 && Same(a[1], "here")) {
+        const float away = a.size() > 2 ? Number(a[2]) : 2, aside = a.size() > 3 ? Number(a[3]) : 0;
+        const Vec3 forward = Normalized({f.cameraForward.x, 0, f.cameraForward.z});
+        const Vec3 right{forward.z, 0, -forward.x};
+        Spot spot{f.playerPos + forward * away + right * aside, std::atan2(right.x, right.z) * 57.29578f};
+        spot.middle.y = Bed(spot, false);
+        *next = 4;
+        return spot;
+    }
+    if (a.size() < 5) Fail("build beam|wall X Y|ground Z YAW [LOGS], or build beam|wall here [METRES] [SIDEWAYS] [LOGS]");
+    const bool ground = Same(a[2], "ground");
+    Spot spot{{Number(a[1]), ground ? 0 : Number(a[2]), Number(a[3])}, Number(a[4])};
+    if (ground) spot.middle.y = Bed(spot, true);
+    *next = 5;
+    return spot;
+}
+
+Obj* PlaceBeam(const Spot& spot) {
+    ManagedRef target;
+    target.Set(Il2CppApi::Get().NewObject(Target.Get()));
+    InitTarget(target.Get());
+    const float turn = spot.yaw / 57.29578f;
+    SetPosition(target.Get(), spot.middle);
+    SetAxis(target.Get(), {std::sin(turn), 0, std::cos(turn)});
+    Obj* beam = PlaceLog(BeamModule, target.Get());
+    if (!beam) Fail("the game refused the log: both its ends need ground, at most 2 m below and 0.1 m above it");
+    Remember(beam);
+    LOGI("autopilot:   a log at %s, pointing %.0f", At(spot.middle).c_str(), spot.yaw);
+    return beam;
+}
+
+// The wall under way: a log on the ground, and the others on top of it.
+struct Wall {
+    ManagedRef target;
+    int left = 0;
+};
+Wall& TheWall() {
+    static auto* wall = new Wall();
+    return *wall;
+}
+
+void StartWall(Obj* beam, int logs) {
+    Wall& wall = TheWall();
+    wall.left = logs;
+    wall.target.Set(Il2CppApi::Get().NewObject(Target.Get()));
+    InitTarget(wall.target.Get());
+    Obj* support = Support.Get(wall.target.Get());
+    Obj* directions = WallDirections(beam);
+    const auto* list = reinterpret_cast<const int32_t*>(Il2CppApi::Get().ArrayData(directions));
+    for (size_t i = 0; i < Il2CppApi::Get().ArrayLength(directions); ++i) {
+        if (HasWall(beam, list[i])) continue;
+        SetStructure(support, beam);
+        SetDirection(support, list[i]);
+        return;
+    }
+    Fail("nothing can stand on this log");
+}
+
+bool KnownPlan(Obj* action, const std::string& name, Obj** recipe) {
+    std::vector<Obj*> objects;
+    const std::vector<Named> recipes = RecipeList(CraftingSystem.Get(action), &objects);
+    if (recipes.empty()) return false;
+    const Named& r = Pick(recipes, name, "building");
+    LOGI("autopilot:   %s (%d)", r.name.c_str(), r.id);
+    *recipe = objects[static_cast<size_t>(&r - recipes.data())];
+    return true;
+}
+
+// The action whose plan a script has taken in hand.
+ManagedRef& Holding() {
+    static auto* action = new ManagedRef();
+    return *action;
+}
+
+bool Plan(const Args& a, const Frame& f, const Step& s) {
+    Obj* action = build::PlaceAction(f.now);
+    s.note = "the player cannot build now";
+    if (!action || !unity::Alive(CraftingSystem.Get(action))) return false;
+    if (Same(a[0], "off")) {
+        if (PlanInHand(action)) DropPlan(action);
+        Holding().Reset();
+        return true;
+    }
+    if (s.step++ > 0) {
+        if (PlanInHand(action)) return true;
+        Fail("the game put the plan away at once");
+    }
+    Obj* recipe = nullptr;
+    if (!KnownPlan(action, a[0], &recipe)) Fail("the game has no plans");
+    if (PlanInHand(action)) DropPlan(action);
+    Holding().Set(action);
+    // As the book does it: to be filled with material, not finished; more than
+    // one if the player wants; turned the way the player looks.
+    TakePlan(action, recipe, false, true, Vec3{0, 0, 0});
+    return false;
+}
+
+}  // namespace
+
+bool BuildReady(std::string* error) { return build::StateReady(error) && sc_bindings.Resolve(error); }
+
+std::vector<MoreCommand> BuildCommands() {
+    return {{"plan", 1, 1, 10, true, &Plan, "plan NAME, plan off"}};
+}
+
+bool IsLogWork(const std::string& word) { return Same(word, "beam") || Same(word, "wall"); }
+
+bool BuildLogs(const Args& a, const Frame& f, const Step& s) {
+    if (f.now < s.retryAt) return false;
+    s.retryAt = f.now + kBetweenLogs;
+    if (s.first) {
+        size_t next = 0;
+        const Spot spot = ReadSpot(a, f, &next);
+        const bool wall = Same(a[0], "wall");
+        const int logs = !wall ? 0 : a.size() > next ? std::clamp(static_cast<int>(Number(a[next])), 1, 12) : 4;
+        Obj* beam = PlaceBeam(spot);
+        if (logs) StartWall(beam, logs);
+        return !wall;
+    }
+    Wall& wall = TheWall();
+    Obj* target = wall.target.Get();
+    Obj* standing = unity::OrNull(StructureOf.Get(Editing.Get(target)));
+    if (wall.left > 0 && standing && IsCompleted(standing)) {
+        LOGI("autopilot:   the wall is as high as it gets; %d logs less than asked for", wall.left);
+        wall.left = 0;
+    }
+    if (wall.left > 0) {
+        Obj* made = PlaceLog(WallModule, target);
+        if (!made) Fail("the game refused a log of the wall");
+        Remember(made);
+        --wall.left;
+        return false;
+    }
+    wall.target.Reset();
+    return true;
+}
+
+bool BuiltPoint(size_t number, Vec3* point) {
+    auto& logs = Built();
+    std::erase_if(logs, [](const auto& log) { return !unity::Alive(log->Get()); });
+    if (number < 1 || number > logs.size()) return false;
+    Obj* log = logs[logs.size() - number]->Get();
+    Obj* renderer = unity::GetComponentInChildren(log, Renderer);
+    *point = renderer ? BoundsOf(renderer).center : unity::Position(unity::TransformOf(log));
+    return true;
+}
+
+void ForgetBuilding() {
+    Built().clear();
+    TheWall().target.Reset();
+    Obj* action = unity::OrNull(Holding().Get());
+    Holding().Reset();
+    if (action && PlanInHand(action)) DropPlan(action);
+}
+
+}  // namespace sc::autopilot

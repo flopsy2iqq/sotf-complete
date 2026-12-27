@@ -24,6 +24,7 @@
 #include <sstream>
 
 #include "autopilot_script.h"
+#include "autopilot_tools.h"
 #include "cinema_camera.h"
 #include "diag_util.h"
 #include "events.h"
@@ -178,8 +179,6 @@ SC_METHOD(LatestTimings, Timings,
 constexpr int64_t kTicksPerHour = 36'000'000'000;
 constexpr float kForever = 1e9f;
 
-using Args = std::vector<std::string>;
-
 struct Globals {
     std::wstring folder;
     bool block = false;
@@ -201,10 +200,12 @@ void OnSave(Obj* folder, Obj* name, bool flag, const void* method) {
     G().save.Original()(folder, name, flag, method);
 }
 
+}  // namespace
+
 Obj* Str(const std::string& text) { return Il2CppApi::Get().NewString(text.c_str()); }
 std::string TextOf(Obj* string) { return string ? Il2CppApi::Get().StringText(string) : std::string(); }
 
-[[noreturn]] void Fail(const std::string& why) { throw std::runtime_error(why); }
+void Fail(const std::string& why) { throw std::runtime_error(why); }
 
 std::string Lower(std::string s) {
     for (char& c : s)
@@ -218,7 +219,7 @@ float Number(const std::string& text) {
     if (!v) Fail("\"" + text + "\" is not a number");
     return static_cast<float>(*v);
 }
-bool OnOff(const std::string& text) {
+static bool OnOff(const std::string& text) {
     if (Same(text, "on")) return true;
     if (Same(text, "off")) return false;
     Fail("\"" + text + "\" is not on or off");
@@ -230,28 +231,23 @@ std::string Fixed(double v, int digits) {
 }
 std::string At(Vec3 p) { return Fixed(p.x, 2) + " " + Fixed(p.y, 2) + " " + Fixed(p.z, 2); }
 
-std::optional<std::string> ReadText(const std::wstring& path) {
+static std::optional<std::string> ReadText(const std::wstring& path) {
     std::ifstream f(std::filesystem::path(path), std::ios::binary);
     if (!f) return std::nullopt;
     std::ostringstream all;
     all << f.rdbuf();
     return all.str();
 }
-uint64_t StampOf(const std::wstring& path) {
+static uint64_t StampOf(const std::wstring& path) {
     WIN32_FILE_ATTRIBUTE_DATA d;
     if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &d)) return 0;
     return (static_cast<uint64_t>(d.ftLastWriteTime.dwHighDateTime) << 32) | d.ftLastWriteTime.dwLowDateTime;
 }
-std::wstring PathIn(const std::string& name) {
+static std::wstring PathIn(const std::string& name) {
     if (!SafeName(name)) Fail("\"" + name + "\" is not a file name in the mod's folder");
     return Folder() + L"\\" + ToWide(name);
 }
 
-// A thing by its number or its name: the whole name, or a part only one has.
-struct Named {
-    int32_t id;
-    std::string name;
-};
 const Named& Pick(const std::vector<Named>& list, const std::string& wanted, const char* what) {
     const auto number = ParseNumber(wanted);
     const Named* found = nullptr;
@@ -269,7 +265,7 @@ const Named& Pick(const std::vector<Named>& list, const std::string& wanted, con
 }
 
 // The classes "find" was asked for. They stay: a table keeps a list of them.
-const ClassRef& FindClass(const std::string& name) {
+static const ClassRef& FindClass(const std::string& name) {
     static auto* table = new BindTable("autopilot: find");
     static auto* known = new std::map<std::string, ClassRef*>();
     auto& slot = (*known)[name];
@@ -297,11 +293,6 @@ const ClassRef& FindClass(const std::string& name) {
     return *slot;
 }
 
-struct Found {
-    float distance;
-    Vec3 position;
-    std::string name;
-};
 std::vector<Found> Nearest(const std::string& cls, Vec3 from, size_t most) {
     std::vector<std::pair<float, Obj*>> list;
     const unity::ObjArray all = unity::SlowFindAll(FindClass(cls));
@@ -312,16 +303,45 @@ std::vector<Found> Nearest(const std::string& cls, Vec3 from, size_t most) {
     std::vector<Found> out;
     for (size_t i = 0; i < list.size() && i < most; ++i)
         out.push_back({list[i].first, unity::Position(unity::TransformOf(list[i].second)),
-                       unity::Name(unity::GameObjectOf(list[i].second))});
+                       unity::Name(unity::GameObjectOf(list[i].second)), list[i].second});
     LOGI("autopilot:   %zu of %s", list.size(), cls.c_str());
     return out;
 }
 
 // Slow for a script, some 50 ms: only for what is done once by a command.
-Obj* AnyOf(const ClassRef& cls) {
+static Obj* AnyOf(const ClassRef& cls) {
     const unity::ObjArray all = unity::SlowFindAll(cls);
     return all.size() ? unity::OrNull(*all.begin()) : nullptr;
 }
+
+std::vector<Named> RecipeList(Obj* craftingSystem, std::vector<Obj*>* objects) {
+    std::vector<Named> list;
+    for (Obj* r : unity::ListItems(Recipes.Get(RecipeDatabase.Get(craftingSystem)))) {
+        if (!unity::Alive(r)) continue;
+        list.push_back({RecipeId.Get(r), TextOf(RecipeName.Get(r)) + " / " + unity::Name(r)});
+        objects->push_back(r);
+    }
+    return list;
+}
+
+Vec3 Ground(Vec3 p, bool anyHeight) {
+    static const int32_t solid = unity::LayerMaskOf({"Default", "BasicCollider", "Prop", "Terrain"});
+    static const int32_t terrain = unity::LayerMaskOf({"Terrain"});
+    RaycastHit hit{};
+    if (!anyHeight && unity::Raycast({p.x, p.y + 2, p.z}, {0, -1, 0}, 60, solid, &hit)) return hit.point;
+    if (unity::Raycast({p.x, 1500, p.z}, {0, -1, 0}, 3000, terrain, &hit)) return hit.point;
+    return p;
+}
+
+bool PressButton(const char* name) {
+    Obj* object = unity::OrNull(FindObject(Str(name)));  // active ones only
+    Obj* button = object ? unity::GetComponent(object, Button) : nullptr;
+    if (!button || !unity::Enabled(button) || !IsInteractable(button)) return false;
+    Press(button);
+    return true;
+}
+
+namespace {
 
 class Autopilot final : public Feature {
 public:
@@ -336,7 +356,7 @@ public:
                    .always = true,
                    .hidden = true,
                    .bindings = &sc_bindings,
-                   .needs = {cinema::CameraReady}}) {}
+                   .needs = {cinema::CameraReady, InputReady, BuildReady}}) {}
 
     bool SetFromText(std::string_view text) override {
         const std::string name(text);
@@ -498,6 +518,7 @@ private:
     // as the script made it, for the next one.
     void End(const std::string& why, bool ok) {
         running_ = started_ = false;
+        LetGo();
         const double seconds = scriptStart_ < 0 ? 0 : lastNow_ - scriptStart_;
         if (ok) {
             LOGI("autopilot: ==== %s finished: %zu commands, %d failed, %.1f s", file_.c_str(), commands_.size(),
@@ -512,6 +533,7 @@ private:
 
     // What goes on while the commands follow each other.
     void Keep(const Frame& f) {
+        KeepKeys();
         if (!f.InWorld() && camera_.Held()) camera_.Release();
         const float step = recordStep_ > 0 ? recordStep_ : f.dt;
         if (flying_) {
@@ -538,6 +560,8 @@ private:
             if (!r) LOGW("autopilot: putting back %s: %s", what, r.what.c_str());
         };
         flying_ = false;
+        part("the keys", [&] { LetGo(); });
+        part("the plan in hand", [&] { ForgetBuilding(); });
         part("the camera", [&] { camera_.Release(); });
         part("the hands", [&] {
             handsOff_ = false;
@@ -579,13 +603,20 @@ private:
 
     // ---- Commands. true = done; false = ask again on the next frame.
 
+    Step Now() { return {first_, elapsed_, step_, retryAt_, limit_, note_}; }
+    // Those of the other files (autopilot_tools.h).
+    bool More(const Args& a, const Frame& f) {
+        const std::string& name = commands_[next_].words[0];
+        if (name == "look" && camera_.Held()) Fail("the film camera has the view; \"cam off\" comes first");
+        for (const auto& list : {InputCommands(), BuildCommands()})
+            for (const MoreCommand& m : list)
+                if (name == m.name) return m.run(a, f, Now());
+        Fail("nobody knows the command " + name);
+    }
+
     bool Click(const char* name) {
-        Obj* object = unity::OrNull(FindObject(Str(name)));  // active ones only
-        Obj* button = object ? unity::GetComponent(object, Button) : nullptr;
         note_ = std::string("waiting for the button ") + name;
-        if (!button || !unity::Enabled(button) || !IsInteractable(button)) return false;
-        Press(button);
-        return true;
+        return PressButton(name);
     }
 
     // The way through the menu that the game's own test of a new game takes.
@@ -708,17 +739,6 @@ private:
         return true;
     }
 
-    // The ground below or above a point; the given height when there is none.
-    Vec3 Ground(Vec3 p, bool anyHeight) {
-        if (!solid_) {
-            solid_ = unity::LayerMaskOf({"Default", "BasicCollider", "Prop", "Terrain"});
-            terrain_ = unity::LayerMaskOf({"Terrain"});
-        }
-        RaycastHit hit{};
-        if (!anyHeight && unity::Raycast({p.x, p.y + 2, p.z}, {0, -1, 0}, 60, solid_, &hit)) return hit.point;
-        if (unity::Raycast({p.x, 1500, p.z}, {0, -1, 0}, 3000, terrain_, &hit)) return hit.point;
-        return p;
-    }
     bool TeleportTo(const Args& a, const Frame& f) {
         if (step_ == 0) {
             const bool ground = Same(a[1], "ground");
@@ -891,16 +911,15 @@ private:
         return true;
     }
 
-    bool Build(const Args& a, const Frame& f) {
+    bool Build(const Args& given, const Frame& f) {
+        if (IsLogWork(given[0])) return BuildLogs(given, f, Now());
+        const bool placed = Same(given[0], "at");
+        if (placed && given.size() < 6) Fail("build at X Y|ground Z YAW NAME");
+        const Args a(given.begin() + (placed ? 5 : 0), given.end());
         Obj* system = AnyOf(Structures);
         Obj* prefabs = unity::OrNull(PrefabsInstance.Get());
-        std::vector<Named> recipes;
         std::vector<Obj*> objects;
-        for (Obj* r : unity::ListItems(Recipes.Get(RecipeDatabase.Get(system)))) {
-            if (!unity::Alive(r)) continue;
-            recipes.push_back({RecipeId.Get(r), TextOf(RecipeName.Get(r)) + " / " + unity::Name(r)});
-            objects.push_back(r);
-        }
+        const std::vector<Named> recipes = RecipeList(system, &objects);
         if (Same(a[0], "list")) {
             for (const Named& r : recipes) LOGI("autopilot:   recipe %d: %s", r.id, r.name.c_str());
             for (Obj* p : unity::ListItems(PrefabList.Get(prefabs)))
@@ -912,8 +931,14 @@ private:
         const size_t more = prefab ? 2 : 1;
         const float away = a.size() > more ? Number(a[more]) : 8;
         const Vec3 forward = Normalized({f.cameraForward.x, 0, f.cameraForward.z});
-        const Vec3 at = Ground(f.playerPos + forward * away, false);
-        const Quat facing = cinema::LookAt(at, {f.playerPos.x, at.y, f.playerPos.z});
+        Vec3 at = Ground(f.playerPos + forward * away, false);
+        Quat facing = cinema::LookAt(at, {f.playerPos.x, at.y, f.playerPos.z});
+        if (placed) {
+            const bool ground = Same(given[2], "ground");
+            at = {Number(given[1]), ground ? 0 : Number(given[2]), Number(given[3])};
+            if (ground) at = Ground(at, true);
+            facing = cinema::ToQuat({Number(given[4]), 0, 0});
+        }
         if (prefab) {
             Obj* made = nullptr;
             if (!prefabs || !CreatePrefab(prefabs, Str(a[1]), at, &made)) Fail("there is no prefab " + a[1]);
@@ -1138,12 +1163,11 @@ private:
     float recordStep_ = 0;
     int recorded_ = 0;
     std::wstring recordFolder_;
-    int32_t solid_ = 0, terrain_ = 0;
 };
 
 const std::vector<Autopilot::Entry>& Autopilot::Table() {
     using A = Autopilot;
-    static const auto* table = new std::vector<Entry>{
+    static auto* table = new std::vector<Entry>{
         {"newgame", 0, 1, 300, false, &A::NewGame, "newgame [normal|hard|hardsurvival|peaceful|creative]"},
         {"wait_world", 0, 0, 900, false, &A::WaitWorld, "wait_world"},
         {"wait", 1, 1, 0, false, &A::Wait, "wait SECONDS"},
@@ -1166,7 +1190,9 @@ const std::vector<Autopilot::Entry>& Autopilot::Table() {
         {"enemies", 1, 1, 10, true, &A::Enemies, "enemies on|off|none"},
         {"give", 1, 2, 10, true, &A::Give, "give ITEM [AMOUNT]"},
         {"equip", 1, 1, 10, true, &A::Equip, "equip ITEM"},
-        {"build", 1, 3, 10, true, &A::Build, "build list | fire | tarp | RECIPE | prefab NAME, then [METRES]"},
+        {"build", 1, 7, 60, true, &A::Build,
+         "build list | fire | tarp | RECIPE | prefab NAME, then [METRES]; build at X Y|ground Z YAW NAME; "
+         "build beam|wall X Y|ground Z YAW [LOGS]; build beam|wall here [METRES] [SIDEWAYS] [LOGS]"},
         {"find", 1, 2, 10, true, &A::FindNear, "find CLASS [AMOUNT]"},
         {"console", 1, 12, 10, true, &A::ConsoleLine, "console COMMAND [ARGUMENTS]"},
         {"feature", 2, 2, 10, false, &A::SetFeature, "feature ID|all on|off|auto"},
@@ -1182,6 +1208,12 @@ const std::vector<Autopilot::Entry>& Autopilot::Table() {
         {"release", 0, 0, 10, false, &A::Release, "release"},
         {"quit", 0, 0, 10, false, &A::Quit, "quit"},
     };
+    static const bool more = [] {
+        for (const auto& list : {InputCommands(), BuildCommands()})
+            for (const MoreCommand& m : list) table->push_back({m.name, m.least, m.most, m.limit, m.world, &A::More, m.usage});
+        return true;
+    }();
+    (void)more;
     return *table;
 }
 
