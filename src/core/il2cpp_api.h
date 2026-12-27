@@ -66,6 +66,7 @@ public:
     bool RuntimeReady() const;
     void Unbind();  // tests
     // Changes with every Unbind: what was cached about classes is void then.
+    // Never 0, so that a cache can start with 0 for "nothing looked up yet".
     int Generation() const { return generation_; }
 
     // A nested class is named with its outer classes: "Outer.Inner".
@@ -124,7 +125,7 @@ private:
     std::string TypeName(const Il2CppType* type) const;
     std::string Signature(const Il2CppMethod* method) const;
 
-    int generation_ = 0;
+    int generation_ = 1;
     HMODULE module_ = nullptr;
     Exports* e_ = nullptr;
     bool any_code_ = false;

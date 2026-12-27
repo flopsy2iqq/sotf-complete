@@ -111,7 +111,9 @@ FakeGame::FakeGame(std::vector<std::string> omit) {
     g_fake->reset(true);
     BindTable::ForgetAll();
     std::string why;
-    Il2CppApi::Get().Unbind();
+    // Not at the start of a process: the real game binds once and never unbinds,
+    // and a child test sees exactly that.
+    if (Il2CppApi::Get().Bound()) Il2CppApi::Get().Unbind();
     Il2CppApi::Get().Bind(dll, &why);
     Il2CppApi::Get().AllowCodeOutsideForTest(true);
     if (!why.empty()) std::printf("  fake game: %s\n", why.c_str());
