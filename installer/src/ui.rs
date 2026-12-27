@@ -45,6 +45,11 @@ pub trait Ui {
 
 /// A yes/no question. Enter takes `default`; keys that mean nothing are ignored.
 /// `None` when nobody answers.
+///
+/// The question shows the letters of its language, and people press the keys they
+/// see, whatever layout is on. The key of the Russian "н", no, sends "y" with the
+/// English layout, and that of "д", yes, sends "l"; the key of the English "y"
+/// sends "н" with the Russian one.
 pub fn ask(ui: &mut dyn Ui, question: &str, default: bool) -> Option<bool> {
     let hint = match (ui.lang(), default) {
         (Lang::En, true) => "[Y/n]",
@@ -52,13 +57,16 @@ pub fn ask(ui: &mut dyn Ui, question: &str, default: bool) -> Option<bool> {
         (Lang::Ru, true) => "[Д/н]",
         (Lang::Ru, false) => "[д/Н]",
     };
+    let (yes, no) = match ui.lang() {
+        Lang::En => ("yнд", "nт\u{1b}"),
+        Lang::Ru => ("дl", "нynт\u{1b}"),
+    };
     ui.say(Tone::Title, &format!("{question} {hint}"));
     loop {
         match ui.key()?.to_lowercase().next()? {
             '\r' | '\n' => return Some(default),
-            'y' | 'д' => return Some(true),
-            // The Y key of a Russian keyboard gives "н", which means no here as well.
-            'n' | 'н' | 'т' | '\u{1b}' => return Some(false),
+            key if yes.contains(key) => return Some(true),
+            key if no.contains(key) => return Some(false),
             _ => {}
         }
     }

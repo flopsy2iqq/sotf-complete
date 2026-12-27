@@ -1,5 +1,5 @@
 // Embers that rise from a burning fire and drift off with the wind, and now and
-// then a crackle that throws a handful at once. The game's own fires have a few
+// then a handful at once. The game's own fires have a few
 // short-lived sparks at the logs; these go higher and further.
 //
 // Every burning fire of the game is in one list (Rendering.FireParticle), on
@@ -42,8 +42,8 @@ public:
         : Feature({.id = "fire_embers",
                    .section = "particles",
                    .title = {"Embers over a fire", "Искры над костром"},
-                   .help = {"Embers rise from a fire and drift with the wind; now and then the wood crackles",
-                            "Над огнём поднимаются искры, их уносит ветер, а дрова иногда потрескивают"},
+                   .help = {"Embers rise from a fire and drift with the wind, now and then a handful at once",
+                            "Над огнём поднимаются искры, их уносит ветер, а иногда вылетает целый сноп"},
                    .bindings = &sc_bindings,
                    .needs = {life::Ready}}) {}
 

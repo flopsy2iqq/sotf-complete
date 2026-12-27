@@ -15,8 +15,37 @@ use setup::cli::{self, Action};
 use setup::ini::{self, Quality};
 use setup::manifest::{self, Entry, Manifest};
 use setup::privacy::Scrubber;
+use setup::ui::{ask, Lang};
 use setup::{package, pe, steam, win32, zip};
 use support::*;
+
+// ---- questions
+
+/// What a key answers when Enter would say the opposite; `None` for a key that is ignored.
+fn answer(lang: Lang, key: char) -> Option<bool> {
+    let given = |default| {
+        let mut ui = Script::new(&key.to_string());
+        ui.lang = lang;
+        ask(&mut ui, "?", default)
+    };
+    assert_eq!(given(true), given(false), "{key} depends on the default");
+    given(true)
+}
+
+#[test]
+fn a_question_is_answered_by_the_key_whatever_the_keyboard_layout_is() {
+    // The question shows the letters of its language. The same key sends another
+    // letter while the other layout is on: the key of "н" sends "y", that of "д" "l".
+    for (lang, yes, no) in [(Lang::Ru, "дДlL", "нНyYnт\u{1b}"), (Lang::En, "yYнНд", "nNтТ\u{1b}")] {
+        for key in yes.chars() {
+            assert_eq!(answer(lang, key), Some(true), "{key} in {lang:?}");
+        }
+        for key in no.chars() {
+            assert_eq!(answer(lang, key), Some(false), "{key} in {lang:?}");
+        }
+        assert_eq!(answer(lang, 'q'), None);
+    }
+}
 
 // ---- command line
 

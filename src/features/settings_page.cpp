@@ -98,6 +98,7 @@ std::string ValueText(const char* name) {
         {"few", {"Few", "Мало"}}, {"some", {"Some", "Немного"}}, {"many", {"Many", "Много"}},
         {"small", {"Small", "Мелко"}}, {"large", {"Large", "Крупно"}}, {"huge", {"Huge", "Очень крупно"}},
         {"slow", {"Slow", "Медленно"}}, {"fast", {"Fast", "Быстро"}},
+        {"game", {"As in the game", "Как в игре"}}, {"less", {"Less", "Меньше"}}, {"minimum", {"Minimum", "Минимум"}},
         {"short", {"Short", "Коротко"}}, {"long", {"Long", "Долго"}},
         {"en", {"English", "English"}}, {"ru", {"Русский", "Русский"}},
     };
@@ -737,10 +738,27 @@ private:
             Label(row);
         }
         if (rebuild) Rebuild();
-        ui::SetTextIfChanged(headings_[0].Get(), &headingTexts_[0], std::string(kTitle) + " " SC_VERSION);
+        ui::SetTextIfChanged(headings_[0].Get(), &headingTexts_[0], std::string(kTitle) + " " SC_VERSION + SavingTrouble());
         if (!sections_.empty())
             ui::SetTextIfChanged(headings_[1].Get(), &headingTexts_[1], SectionText(sections_[section_]));
         ui::SetTextIfChanged(helpText_.Get(), &helpShown_, Help(PointedRow()));
+    }
+
+    // Beside the heading, where it stays while the player goes on changing rows.
+    static std::string SavingTrouble() {
+        const char* what = nullptr;
+        switch (settings::LastSaving()) {
+            case settings::Saving::kFine: return "";
+            case settings::Saving::kProtected:
+                what = settings::Say({"settings cannot be saved: the game folder is write-protected",
+                                      "настройки не сохраняются: папка игры защищена от записи"});
+                break;
+            case settings::Saving::kFailed:
+                what = settings::Say({"settings cannot be saved, the mod's log says why",
+                                      "настройки не сохраняются, причина в логе мода"});
+                break;
+        }
+        return std::string("  <size=65%><color=#D9A441>") + what + "</color></size>";
     }
 
     // The row under the mouse, or the one the controller has selected. The
@@ -772,7 +790,7 @@ private:
         }
         if (e.kind == Entry::kOption) {
             const OptionBase& o = *e.option;
-            std::string text = std::string(settings::Say(o.Title())) + ". ";
+            std::string text = settings::Sentence(settings::Say(o.Title())) + " ";
             if (o.Type() == OptionType::kText)
                 return text + settings::Say({"Changed in sotf-complete.ini", "Меняется в файле sotf-complete.ini"});
             const std::string usual = e.Slides() ? NumberText(std::atof(o.Default().c_str()), o.Step())
@@ -780,13 +798,13 @@ private:
             return text + settings::Say({"Usually: ", "Обычно: "}) + usual;
         }
         const FeatureInfo& info = e.feature->Info();
-        std::string text = std::string(settings::Say(info.help)) + ".";
+        std::string text = settings::Sentence(settings::Say(info.help));
         const runner::Status status = runner::StatusOf(*e.feature);
         char cost[48] = "";
         switch (status.state) {
             case runner::State::kYields:
-                text += std::string(" ") +
-                        settings::Say({"Auto leaves this to ", "Авто оставляет это моду "}) + settings::YieldNames(*e.feature);
+                text += std::string(" ") + settings::Say({"Auto leaves this to ", "Авто оставляет это моду "}) +
+                        settings::YieldNames(*e.feature, settings::Say({"or", "или"})) + ".";
                 break;
             case runner::State::kUnavailable:
             case runner::State::kResting:

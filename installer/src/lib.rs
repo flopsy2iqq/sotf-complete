@@ -36,6 +36,8 @@ pub const SETUP: &str = "sotf-complete\\sotf-complete-setup.exe";
 pub const MANIFEST: &str = "sotf-complete\\install-manifest.txt";
 pub const BACKUP_DIR: &str = "sotf-complete\\backup";
 pub const LOG_DIR: &str = "sotf-complete\\logs";
+/// Which hints the player has seen; the mod writes it.
+pub const HINTS: &str = "sotf-complete\\hints_seen.txt";
 
 pub const GAME: &str = "Sons Of The Forest";
 pub const GAME_EXE: &str = "SonsOfTheForest.exe";

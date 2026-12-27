@@ -38,6 +38,14 @@ bool SetOption(OptionBase& option, std::string_view value);
 void SetOption(OptionBase& option, double value);
 void ResetToDefaults(Feature& feature);
 void Flush();  // write what is waiting now
+// How the last change went into the file. A change that did not is valid until
+// the game closes.
+enum class Saving {
+    kFine,
+    kProtected,  // the game folder takes no file from this account
+    kFailed,     // anything else; the log says what
+};
+Saving LastSaving();
 
 // The text in the player's language: [general] language, or with auto that of
 // the game, or as long as nobody has said which that is, that of Windows.
@@ -52,8 +60,11 @@ bool ParseMode(std::string_view text, Mode* mode);
 // it at build time, so that the shipped file always matches the code.
 std::string DefaultIni();
 
-// "Turned off by Sound Physics SOTF" and the like, for the ini and the log.
-std::string YieldNames(const Feature& feature);
+// The mods a feature is left to: "RealFog or RealWeather". `lastWord` stands
+// before the last of them.
+std::string YieldNames(const Feature& feature, const char* lastWord = "or");
+// With a full stop at its end, whether it had one or not.
+std::string Sentence(std::string text);
 
 void ForgetForTest();
 
