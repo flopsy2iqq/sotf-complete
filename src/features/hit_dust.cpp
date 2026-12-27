@@ -4,8 +4,9 @@
 //
 // The game drops a placed piece into its place with an animation, on every
 // player's computer, and keeps the renderers that are on their way in a list
-// (ElementPlaceAnimationClip.AnimatingRenderersTr). A piece that leaves the list
-// has landed.
+// (ElementPlaceAnimationClip.AnimatingRenderersTr). The animation is a short
+// drop with a bounce: a piece touches its place 0.05 s after it came into the
+// list and lies still after 0.32 s.
 #include "life_fx.h"
 
 #include <vector>
@@ -24,7 +25,7 @@ SC_FIELD(IsRock, Profile, "System.Boolean _isRockStructure", bool);
 
 constexpr float kFar = 25;             // metres: nobody sees a puff beyond
 constexpr size_t kMostAtOnce = 24;     // a loaded or pasted building is not a landing
-constexpr float kLongest = 5;          // seconds an animation may take
+constexpr double kTouches = 0.05;      // seconds after the start of the animation
 
 class HitDust final : public Feature {
 public:
@@ -42,26 +43,32 @@ public:
     void Tick(const Frame& frame) override {
         const auto list = unity::ListItems(Animating.Get());
         if (list.empty() && falling_.empty()) return;
+        if (list.size() > kMostAtOnce) quietUntil_ = frame.now + 1;
+        if (frame.now < quietUntil_) {
+            falling_.clear();
+            return;
+        }
         for (Piece& piece : falling_) piece.listed = false;
-        if (list.size() <= kMostAtOnce) {
-            for (Obj* transform : list) {
-                if (!unity::Alive(transform)) continue;
-                const int32_t id = unity::InstanceId(transform);
-                Piece* known = nullptr;
-                for (Piece& piece : falling_)
-                    if (piece.id == id) known = &piece;
-                if (known) known->listed = true;
-                else Take(transform, id, frame);
-            }
+        for (Obj* transform : list) {
+            if (!unity::Alive(transform)) continue;
+            const int32_t id = unity::InstanceId(transform);
+            Piece* known = nullptr;
+            for (Piece& piece : falling_)
+                if (piece.id == id) known = &piece;
+            if (known) known->listed = true;
+            else Take(transform, id, frame);
         }
         for (size_t i = 0; i < falling_.size();) {
             Piece& piece = falling_[i];
-            if (piece.listed && frame.now - piece.since < kLongest) {
+            if (!piece.landed && (frame.now - piece.since >= kTouches || !piece.listed)) {
+                piece.landed = true;
+                // Taken away on its way, it is no landing.
+                if (unity::Alive(piece.transform.Get())) Land(piece, frame);
+            }
+            if (piece.listed) {
                 ++i;
                 continue;
             }
-            // Taken apart on its way, it is no landing.
-            if (!piece.listed && list.size() <= kMostAtOnce && unity::Alive(piece.transform.Get())) Land(piece, frame);
             falling_[i] = std::move(falling_.back());
             falling_.pop_back();
         }
@@ -69,6 +76,7 @@ public:
 
     void Reset() override {
         falling_.clear();
+        quietUntil_ = -1e9;
         dust_.Destroy();
     }
 
@@ -79,7 +87,7 @@ private:
         double since = 0;
         life::Box box;
         bool stone = false;
-        bool listed = true;
+        bool listed = true, landed = false;
     };
 
     void Take(Obj* transform, int32_t id, const Frame& frame) {
@@ -110,6 +118,7 @@ private:
 
     std::vector<Piece> falling_;
     life::Dust dust_;
+    double quietUntil_ = -1e9;
     bool told_ = false;
 };
 

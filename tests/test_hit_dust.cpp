@@ -36,10 +36,9 @@ TEST(HitDust_WhenThePieceLandsAndNotBefore) {
     Building w;
     Obj* log = w.Log({0, 1, 3});
     w.Animating({log});
-    w.game.Ticks(20, 0.02f);
-    CHECK(w.emitted.empty());
-    w.Animating({});
-    w.game.Ticks(1, 0.02f);
+    w.game.Ticks(3, 0.016f);
+    CHECK(w.emitted.empty());  // still in the air
+    w.game.Ticks(2, 0.016f);
     CHECK(w.emitted.size() > 5 && w.emitted.size() < 60);
     for (const Emitted& e : w.emitted) {
         CHECK(e.position.y > 0.7f && e.position.y < 0.95f);  // its underside is at 0.8
@@ -47,6 +46,8 @@ TEST(HitDust_WhenThePieceLandsAndNotBefore) {
         CHECK(std::fabs(e.position.x) < 0.3f);
     }
     const size_t once = w.emitted.size();
+    w.game.Ticks(20, 0.02f);  // the bounce
+    w.Animating({});
     w.game.Ticks(20, 0.02f);
     CHECK_EQ(w.emitted.size(), once);
 }
@@ -78,13 +79,24 @@ TEST(HitDust_APieceTakenAwayOnItsWayRaisesNothing) {
     Building w;
     Obj* log = w.Log({0, 1, 3});
     w.Animating({log});
-    w.game.Ticks(5, 0.02f);
+    w.game.Ticks(1, 0.02f);
     w.game.Kill(sc::unity::GameObjectOf(log));
     w.game.Ticks(5, 0.02f);  // still in the list, but dead
     w.Animating({});
     w.game.Ticks(5, 0.02f);
     CHECK(w.emitted.empty());
     CHECK(w.Status().state == sc::runner::State::kRunning);
+}
+
+TEST(HitDust_AWholeBuildingAtOnceIsNoLanding) {
+    Building w;
+    std::vector<Obj*> all;
+    for (int i = 0; i < 40; ++i) all.push_back(w.Log({0, 1, 3}));
+    w.Animating(all);
+    w.game.Ticks(10, 0.02f);
+    w.Animating({all[0], all[1]});  // the last of them
+    w.game.Ticks(10, 0.02f);
+    CHECK(w.emitted.empty());
 }
 
 TEST(HitDust_WorksForAGuest) {
