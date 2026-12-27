@@ -5,6 +5,15 @@
 
 #include <vector>
 
+namespace sc {
+// As handful.cpp declares it.
+struct KeyPress {
+    void* state;
+    int32_t action;
+};
+SC_VALUE_TYPE(KeyPress, "UnityEngine.InputSystem.InputAction.CallbackContext", 16);
+}  // namespace sc
+
 using namespace sc_test;
 using sc::Obj;
 using sc::Vec3;
@@ -13,10 +22,14 @@ namespace {
 
 const char* kPickUp = "Sons.Gameplay.PickUp";
 
+SC_BINDINGS("test: handful");
+SC_CLASS(PickUp, "Sons.Gameplay", "PickUp");
+SC_METHOD(OnTake, PickUp, "System.Void OnTake(UnityEngine.InputSystem.InputAction.CallbackContext)",
+          void(Obj*, sc::KeyPress));
+
 struct Ground {
     FakeGame game;
     Obj* inventory;
-    Obj* focused = nullptr;
     int owned = 3, room = 100, wrong = 0;
     std::vector<Obj*> things;
 
@@ -29,8 +42,8 @@ struct Ground {
         }
         inventory = game.New("TheForest.Items.Inventory.PlayerInventory");
         game.SetStatic("TheForest.Utils.LocalPlayer", "Inventory", inventory);
-        game.On("Sons.Gameplay.Grabber.Grabber::get_FocusedItemGO", [this](Call& c) { c.Return(focused); });
-        game.On("TheForest.Items.Inventory.PlayerInventory::AmountOf", [this](Call& c) { c.Return(c.Arg<int32_t>(0) == 392 ? owned : 0); });
+        REQUIRE(sc_bindings.Resolve(nullptr));
+        game.On("Sons.Gameplay.PickUp::OnTake", [this](Call& c) { Collect(c.self); });
         game.On("TheForest.Items.Inventory.PlayerInventory::HasRoomFor", [this](Call& c) { c.Return(owned + c.Arg<int32_t>(1) <= room); });
         game.On("Sons.Gameplay.PickUp::Take", [this](Call& c) { Collect(c.self); });
         game.On("UnityEngine.Physics::OverlapSphereNonAlloc", [this](Call& c) {
@@ -53,12 +66,9 @@ struct Ground {
         game.Field<bool>(pickup, "_isCollected") = true;
         ++owned;
     }
-    // The player looks at it and presses the key.
     void Press(Obj* thing) {
-        focused = thing;
-        game.Ticks(5, 0.03f);
-        Collect(game.Component(thing, kPickUp));
-        focused = nullptr;
+        game.Ticks(2, 0.03f);
+        OnTake(game.Component(thing, kPickUp), {});
         game.Ticks(60, 0.03f);
     }
     Vec3 Near(float x) const { return {game.frame.playerPos.x + x, game.frame.playerPos.y, game.frame.playerPos.z}; }
@@ -78,17 +88,16 @@ TEST(Handful_TheOthersFollow) {
     CHECK_EQ(g.wrong, 0);
 }
 
-TEST(Handful_LookingAwayTakesNothing) {
+TEST(Handful_NothingFollowsWhatDidNotGo) {
     Ground g;
+    g.room = 3;  // full already
     Obj* first = g.Put(g.Near(1));
     g.Put(g.Near(1.4f));
-    g.focused = first;
-    g.game.Ticks(10, 0.03f);
-    g.focused = nullptr;
-    g.game.Ticks(5, 0.03f);
-    ++g.owned;  // from somewhere else
+    g.Press(first);
+    CHECK_EQ(g.owned, 3);
+    g.room = 100;  // and nothing is left over for later
     g.game.Ticks(60, 0.03f);
-    CHECK_EQ(g.owned, 4);
+    CHECK_EQ(g.owned, 3);
 }
 
 TEST(Handful_StopsWhenTheBagIsFull) {

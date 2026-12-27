@@ -6,27 +6,32 @@
 // game's own function for the key. Whatever that function does in co-op for one
 // thing it does here for each, so nobody else needs the mod.
 //
-// Nothing tells that a thing was taken. But the game names the thing the key
-// would take, and the inventory says how many of it the player has: when the
-// one is gone and the other has grown, it was the key.
+// The start is the game's own answer to the key. Looking on is not enough: in a
+// creative game the inventory does not count, and things that are gone from the
+// ground may have gone for other reasons.
+#include "events.h"
 #include "feature.h"
+#include "guard.h"
 #include "unity.h"
 
 #include <vector>
 
 namespace sc {
+
+// Input System's InputAction.CallbackContext: which key, and what it does.
+struct KeyPress {
+    void* state;
+    int32_t action;
+};
+SC_VALUE_TYPE(KeyPress, "UnityEngine.InputSystem.InputAction.CallbackContext", 16);
+
 namespace {
 
 SC_BINDINGS("handful");
 SC_CLASS(LocalPlayer, "TheForest.Utils", "LocalPlayer");
 SC_METHOD(PlayersInventory, LocalPlayer, "static TheForest.Items.Inventory.PlayerInventory get_Inventory()", Obj*());
 SC_CLASS(Inventory, "TheForest.Items.Inventory", "PlayerInventory");
-SC_METHOD(AmountOf, Inventory, "System.Int32 AmountOf(System.Int32, System.Boolean, System.Boolean)",
-          int32_t(Obj*, int32_t, bool, bool));
 SC_METHOD(HasRoomFor, Inventory, "System.Boolean HasRoomFor(System.Int32, System.Int32)", bool(Obj*, int32_t, int32_t));
-
-SC_CLASS(Grabber, "Sons.Gameplay.Grabber", "Grabber");
-SC_METHOD(FocusedItem, Grabber, "static UnityEngine.GameObject get_FocusedItemGO()", Obj*());
 
 SC_CLASS(PickUp, "Sons.Gameplay", "PickUp");
 SC_FIELD(ItemId, PickUp, "System.Int32 _itemId", int32_t);
@@ -37,11 +42,11 @@ SC_FIELD(FullBody, PickUp, "System.Boolean _needsFullBodyInteraction", bool);
 SC_FIELD(EquipsItself, PickUp, "System.Boolean _forceAutoEquip", bool);
 SC_FIELD(HasSpiders, PickUp, "System.Boolean _spawnSpiders", bool);
 SC_FIELD(BeingDestroyed, PickUp, "System.Boolean _isBeingDestroyed", bool);
+SC_METHOD(OnTake, PickUp, "System.Void OnTake(UnityEngine.InputSystem.InputAction.CallbackContext)", void(Obj*, KeyPress));
 SC_METHOD(Take, PickUp, "System.Void Take()", void(Obj*));
 
 constexpr float kBetween = 0.09f;     // seconds from one thing to the next: each keeps its sound
 constexpr float kFromPlayer = 2.6f;   // metres; nothing jumps over from farther away
-constexpr double kPatience = 0.5;     // seconds the inventory may take to show the first one
 constexpr int kMostColliders = 64;
 
 class Handful final : public Feature {
@@ -61,49 +66,45 @@ public:
                         {"How far around the first one, in metres", "Как далеко вокруг первой, в метрах"}};
     Option<int> most{this, "most", 12, 1, 30, {"How many follow at most", "Сколько соберётся самое большее"}};
 
-    void Tick(const Frame& frame) override {
-        Obj* inventory = unity::OrNull(PlayersInventory());
-        if (!inventory) return Forget();
-        if (left_ > 0) return TakeNext(frame, inventory);
+    bool Resolve(std::string* error) override {
+        instance = this;
+        taken_.Remove();  // the tests resolve a feature once per game
+        return taken_.Place(OnTake, &OnTaken, "the key took a thing, which leaves no trace in a creative game", error);
+    }
 
-        Obj* focused = unity::OrNull(FocusedItem());
-        Obj* pickup = focused ? unity::GetComponentInParent(focused, PickUp) : nullptr;
-        if (Obj* before = pickup_.Get(); before != pickup) {
-            if (before && Gone(before)) gone_ = frame.now;
-            else if (before) had_ = -1;  // only looked away
-            pickup_.Reset();
-        }
-        if (gone_ >= 0) {
-            if (AmountOf(inventory, item_, false, false) > had_ && had_ >= 0) {
-                gone_ = -1;
-                had_ = -1;
-                left_ = most;
-                next_ = frame.now + kBetween;
-                return;
-            }
-            if (frame.now - gone_ < kPatience && had_ >= 0) return;
-            gone_ = -1;
-            had_ = -1;
-        }
-        if (!pickup || pickup_.Get() == pickup) return;
-        if (!OneOfMany(pickup)) return;
-        pickup_.Set(pickup);
-        item_ = ItemId.Get(pickup);
-        at_ = unity::Position(unity::TransformOf(pickup));
-        had_ = AmountOf(inventory, item_, false, false);
+    void Tick(const Frame& frame) override {
+        on_ = true;
+        if (left_ <= 0) return;
+        Obj* inventory = unity::OrNull(PlayersInventory());
+        if (!inventory) left_ = 0;
+        else TakeNext(frame, inventory);
     }
 
     void Reset() override {
-        Forget();
+        on_ = false;
+        left_ = 0;
         around_ = unity::Overlap(kMostColliders);
     }
 
 private:
-    void Forget() {
-        pickup_.Reset();
-        left_ = 0;
-        had_ = -1;
-        gone_ = -1;
+    static void OnTaken(Obj* self, KeyPress press, const void* method) {
+        Handful& me = *instance;
+        int32_t item = 0;
+        Vec3 at{};
+        const bool counts = me.on_ && me.left_ <= 0 && Guarded([&] {
+            if (!OneOfMany(self)) return;
+            item = ItemId.Get(self);
+            at = unity::Position(unity::TransformOf(self));
+        });
+        me.taken_.Original()(self, press, method);
+        if (!counts || !item) return;
+        Guarded([&] {
+            if (!Gone(self)) return;  // no room for it
+            me.item_ = item;
+            me.at_ = at;
+            me.left_ = me.most;
+            me.next_ = 0;
+        });
     }
 
     static bool Gone(Obj* pickup) {
@@ -118,14 +119,18 @@ private:
     }
 
     void TakeNext(const Frame& frame, Obj* inventory) {
+        if (next_ == 0) next_ = frame.now + kBetween;
         if (frame.now < next_) return;
         next_ = frame.now + kBetween;
         Obj* best = HasRoomFor(inventory, item_, 1) ? Nearest(frame) : nullptr;
-        if (!best) return Forget();
+        if (!best) {
+            left_ = 0;
+            return;
+        }
         --left_;
         Take(best);
         // It did not go: full, or not ours to take. Trying again would go on for ever.
-        if (!Gone(best)) Forget();
+        if (!Gone(best)) left_ = 0;
     }
 
     Obj* Nearest(const Frame& frame) {
@@ -145,11 +150,13 @@ private:
     }
 
     unity::Overlap around_{kMostColliders};
-    ManagedRef pickup_;  // what the key would take
-    Vec3 at_{};
-    int32_t item_ = 0, had_ = -1, mask_ = 0;
+    static inline Handful* instance = nullptr;
+    events::Hook<void(Obj*, KeyPress)> taken_;
+    Vec3 at_{};  // where the first one lay
+    int32_t item_ = 0, mask_ = 0;
     int left_ = 0;
-    double gone_ = -1, next_ = 0;
+    double next_ = 0;
+    bool on_ = false;
 };
 SC_FEATURE(Handful);
 
