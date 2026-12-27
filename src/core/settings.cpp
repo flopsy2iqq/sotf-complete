@@ -3,15 +3,25 @@
 #include <windows.h>
 
 #include <cctype>
+#include <chrono>
 #include <cstring>
+#include <future>
 #include <map>
 #include <set>
+#include <utility>
 
 #include "diag_util.h"
 #include "ini.h"
 
 namespace sc::settings {
 namespace {
+
+// How a write went, and the time stamp it left on the file.
+struct Written {
+    bool ok = false, folderRefuses = false;
+    std::string error;
+    FILETIME stamp{};
+};
 
 struct State {
     std::wstring path;
@@ -20,8 +30,9 @@ struct State {
     bool changed = false;
     std::map<const Feature*, Mode> modes;  // as the ini has them
     Tier preset = Tier::kMedium;
-    std::map<std::string, IniKeyValues> waiting;  // section -> values to write
+    IniSections waiting;  // values to write
     double writeAt = -1;
+    std::future<Written> writing;  // on a thread of its own
     Saving saving = Saving::kFine;
     std::set<std::string> warned;
     std::string gameLanguage;
@@ -92,6 +103,35 @@ void Apply(const IniFile& ini) {
     }
     LogSetLevel(Get().debugLog ? LogLevel::Debug : LogLevel::Info);
     S().changed = true;
+}
+
+// A write is only done when the disk says so, and a hard disk takes 40 to 120 ms
+// for that: a frame that everybody sees. So it happens on another thread. The
+// values are valid all the while; only the file is late.
+void StartWriting() {
+    State& s = S();
+    s.saving = Saving::kFine;
+    s.writeAt = -1;
+    s.writing = std::async(std::launch::async, [path = s.path, sections = std::exchange(s.waiting, {})] {
+        Written w;
+        w.ok = path.empty() || WriteIniSections(path, sections, &w.error, &w.folderRefuses);
+        Stamp(path, &w.stamp);
+        return w;
+    });
+}
+
+// True when no write is under way. wait: until then.
+bool WritingIsOver(bool wait) {
+    State& s = S();
+    if (!s.writing.valid()) return true;
+    if (!wait && s.writing.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return false;
+    const Written w = s.writing.get();
+    if (!w.ok) {
+        s.saving = w.folderRefuses ? Saving::kProtected : Saving::kFailed;
+        WarnOnce("the file could not be written: " + w.error);
+    }
+    s.stamp = w.stamp;  // our own change is not news
+    return true;
 }
 
 void Read() {
@@ -275,6 +315,7 @@ void Renew(const std::string& before, const IniFile& old) {
 }  // namespace
 
 bool Open(const std::wstring& path) {
+    WritingIsOver(true);
     S().path = path;
     S().waiting.clear();
     S().saving = Saving::kFine;
@@ -306,11 +347,13 @@ bool Open(const std::wstring& path) {
 
 bool Poll(double now) {
     State& s = S();
-    if (!s.waiting.empty()) {
+    if (!WritingIsOver(false)) {
+        // What has changed since waits for the next write.
+    } else if (!s.waiting.empty()) {
         if (s.writeAt < 0) {
             s.writeAt = now + 0.5;
         } else if (now >= s.writeAt) {
-            Flush();
+            StartWriting();
         }
     } else if (now >= s.nextLook) {
         s.nextLook = now + 1;
@@ -395,19 +438,10 @@ bool OwnValues() {
 }
 
 void Flush() {
-    State& s = S();
-    if (!s.waiting.empty()) s.saving = Saving::kFine;
-    for (const auto& [section, values] : s.waiting) {
-        std::string error;
-        bool folderRefuses = false;
-        if (!s.path.empty() && !WriteIniKeys(s.path, section, values, &error, &folderRefuses)) {
-            s.saving = folderRefuses ? Saving::kProtected : Saving::kFailed;
-            WarnOnce("the file could not be written: " + error);
-        }
-    }
-    s.waiting.clear();
-    s.writeAt = -1;
-    Stamp(s.path, &s.stamp);  // our own change is not news
+    WritingIsOver(true);
+    if (S().waiting.empty()) return;
+    StartWriting();
+    WritingIsOver(true);
 }
 
 Saving LastSaving() { return S().saving; }
