@@ -14,6 +14,7 @@
 // game itself uses. Both write neither depth nor motion vectors, so upscalers
 // and frame generation see the scene behind the particle.
 #include <string>
+#include <vector>
 
 #include "feature.h"
 #include "particles.h"
@@ -48,6 +49,9 @@ enum class Shape {
     kPuff,   // a ragged little cloud
     kCrown,  // water thrown up by a drop, seen from the side
     kChip,   // a splinter with a hard edge
+    kLeaf,   // a small leaf with its stem
+    kSeed,   // a seed that hangs from a tuft of fine hairs
+    kMoth,   // two pairs of wings, seen from above
 };
 
 // How opaque the shape is at x, y, both -1..1, y upwards; for the texture.
@@ -86,12 +90,18 @@ public:
     bool WarmUp(const Recipe& recipe, const Frame& frame);
     explicit operator bool() const { return static_cast<bool>(system_); }
     void Put(const Particle& particle) const;
+    // For things the feature moves by itself: these are all particles of the
+    // system from now until the next call. Every frame; velocity and lifetime do
+    // not count, and no more than look.maxParticles are shown.
+    void Show(const std::vector<Particle>& particles);
     particles::OwnParticles& System() { return system_; }
     void Destroy();
 
 private:
     particles::OwnParticles system_;
     ManagedRef material_, texture_;
+    ManagedRef shown_;  // the array for Show
+    int32_t most_ = 0;
     double nextTry_ = -1e9;
     bool told_ = false;
 };

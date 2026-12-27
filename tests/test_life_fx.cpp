@@ -47,7 +47,8 @@ TEST(LifeFx_AsksAgainWhenTheMaterialIsNotLoadedYet) {
 
 TEST(LifeFx_PicturesAreOpaqueInsideAndClearAtTheEdge) {
     for (const life::Shape shape :
-         {life::Shape::kDot, life::Shape::kPuff, life::Shape::kCrown, life::Shape::kChip}) {
+         {life::Shape::kDot, life::Shape::kPuff, life::Shape::kCrown, life::Shape::kChip, life::Shape::kLeaf,
+          life::Shape::kSeed, life::Shape::kMoth}) {
         float most = 0, sum = 0;
         for (int y = 0; y < 64; ++y)
             for (int x = 0; x < 64; ++x) {
@@ -107,7 +108,9 @@ TEST(LifeFx_TheGamesEffectsAreWalkedOnce) {
 TEST(LifeFx_TheFirstUseOfEveryEffectIsBehindTheBlackScreen) {
     const std::pair<const char*, int> features[] = {{"rain_splash", 1}, {"fire_embers", 1}, {"roof_drips", 2},
                                                     {"breath_cold", 1}, {"dust_motes", 1},  {"hit_dust", 2},
-                                                    {"log_weight", 2}};
+                                                    {"log_weight", 2},
+                                                    {"rain_steam", 1},  {"season_air", 2},  {"fire_smoke", 1},
+                                                    {"moths", 1}};
     for (const auto& [id, systems] : features) {
         LifeWorld w(id);
         // It rains nowhere, nothing burns and nothing falls.
