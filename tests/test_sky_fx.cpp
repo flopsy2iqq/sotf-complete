@@ -60,6 +60,7 @@ TEST(SkyFx_APictureAddsItsLightAndGoesAwayWhole) {
     for (const char* blend : {"_SrcBlend", "_DstBlend", "_SurfaceType", "_BlendMode"})
         CHECK_EQ(unity::GetFloat(material, unity::PropertyId(blend)), 1.0f);
     CHECK_EQ(unity::GetFloat(material, unity::PropertyId("_ZWrite")), 0.0f);
+    CHECK(unity::RenderQueue(material) > 3000);  // after the sea, which writes its depth
     const auto& image = fake.Image("test picture");
     REQUIRE(image.size() == size_t{32});
     CHECK(image[0].r < image[7].r && image[8].r == image[0].r);

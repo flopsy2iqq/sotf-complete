@@ -51,6 +51,10 @@ constexpr double kAskAgain = 5;
 // The layer "CullingNone": the camera leaves out most other layers beyond a
 // distance. The game's own rainbow is on it.
 constexpr int32_t kNeverTooFar = 13;
+// The sea is transparent for the renderer, in the queue 3000, and writes its
+// depth. Drawn after it, a picture is hidden by the water in front of it and
+// not painted over by the water behind it.
+constexpr int32_t kAfterTheSea = 3010;
 constexpr float kDegrees = 57.29578f;
 
 template <class T>
@@ -213,7 +217,7 @@ bool Picture::Make(const char* name, const Shape& shape, int width, int height, 
         {"_CullModeForward", 0}};
     for (const auto& [property, value] : kNumbers) unity::SetFloat(material, unity::PropertyId(property), value);
     unity::SetKeyword(material, "_SURFACE_TYPE_TRANSPARENT", true);
-    unity::SetRenderQueue(material, 3000);
+    unity::SetRenderQueue(material, kAfterTheSea);
     // No trace in the depth or the motion of the image.
     for (const char* pass : {"MOTIONVECTORS", "DepthForwardOnly", "SHADOWCASTER", "DistortionVectors"})
         EnablePass(material, api.NewString(pass), false);
