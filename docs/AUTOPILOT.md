@@ -1,0 +1,112 @@
+# Autopilot
+
+A tool for developing the mod: it plays the real game from a text file, to test features and to film them without a
+person at the keyboard. It is not in the shipped ini and not on the settings page. Switch it on in
+`<game>\sotf-complete\sotf-complete.ini`:
+
+```ini
+[debug]
+autopilot=test.txt
+```
+
+The script is `<game>\sotf-complete\test.txt`. It starts as soon as the mod runs, normally in the main menu. After its
+last line the world stays as it is, and the autopilot waits: write the file again and it runs again. So a session can be
+driven step by step from outside the game. Another file name in the ini starts that one.
+
+Everything is in `sotf-complete.log`: `>` when a command starts, `ok` or `FAILED` with the seconds it took, `finished` or
+`STOPPED` at the end.
+
+## Limits
+
+- **Single player only.** In a network game the script stops.
+- **Nothing is saved.** From the first script on, the game writes no save until it is closed, not even by hand in the
+  pause menu. Never start one in a session you want to keep.
+- **The first fault of any feature of the mod ends the script**, as does a command that fails or takes too long. Camera,
+  hands, interface, time, weather and the mod's settings are then put back.
+- Changes of the mod's settings are for the session only and never reach the ini.
+- While the window is not in front, the game mutes its sound; it goes on running.
+
+## A script
+
+One command per line; `#` starts a comment; names with spaces go in quotes.
+
+```
+newgame creative
+wait_world
+godmode on
+teleport -300 ground 420 90
+time 18:30
+freeze_time on
+weather heavy
+wait 20                      # the clouds need a while, the world gets wet
+mod off
+fps 15 "rain, without the mod"
+mod on
+wait 5
+fps 15 "rain, with the mod"
+hud off
+hands off
+path beach.txt 20
+quit
+```
+
+| In front of a command | |
+|---|---|
+| `try COMMAND` | A failure is logged and the script goes on. |
+| `within SECONDS COMMAND` | Another time limit than the command's own. |
+
+`loop N` ... `end` repeats; `include FILE` runs another script in place.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `newgame [normal\|hard\|hardsurvival\|peaceful\|creative]` | From the main menu, with the menu's own buttons. |
+| `wait_world` | Until the world is there and still for three seconds; skips the opening and the crash. |
+| `wait SECONDS` | |
+| `time H[:M]`, `freeze_time on\|off`, `time_speed X` | Time of day; how fast it goes (1 is normal, 60 for a time lapse). |
+| `timescale X` | Slow motion, 0.05 to 4, for everything in the game. |
+| `season spring\|summer\|autumn\|winter` | At once, and it stays. |
+| `weather clear\|cloudy\|light\|medium\|heavy\|snow\|lightning` | It stays until the next one. `snow` also makes it winter. |
+| `lightning` | One stroke near by. |
+| `teleport X Y Z [YAW]` | Onto what is below that point; `ground` for Y takes the terrain, whatever its height. |
+| `goto CLASS [NUMBER] [METRES]` | To the nearest object of a class, or the second, third... |
+| `find CLASS [AMOUNT]` | Lists the nearest objects with their positions. `Construction.FireStructure`, or a bare name. |
+| `where` | Player and camera in the log, the camera as a line for `cam` and for a path file. |
+| `cam X Y Z YAW PITCH [ROLL] [FOV]` | Puts the camera there, as a cut. `cam here [FOV]` stops it where it is, `cam off` gives it back. |
+| `path FILE [SECONDS] [async]` | Flies along the points of a file, below. With `async` the script goes on meanwhile. |
+| `wait_path` | Until that flight has ended. |
+| `hud on\|off`, `hands on\|off` | The whole interface; the player's hands and body with all they hold. |
+| `godmode on\|off` | |
+| `enemies on\|off\|none` | `off`: no cannibals and creatures. `none`: no animals and companions either. |
+| `give ITEM [AMOUNT]`, `equip ITEM` | By name, part of a name, or number. |
+| `build list` | All buildings and prefabs of this version, in the log. |
+| `build fire\|tarp\|NAME [METRES]` | Finished, on the ground in front of the player. `build prefab NAME` for a prefab. |
+| `console LINE` | A line for the game's own debug console. |
+| `feature ID\|all on\|off\|auto` | One feature of the mod, or all but the camera. |
+| `option ID NAME VALUE` | One option of a feature, as in the ini. |
+| `mod on\|off` | The whole mod at once, for before and after. |
+| `quality auto\|low\|medium\|high` | The mod's quality. |
+| `state` | All features with their state, reason and cost. |
+| `fps SECONDS [LABEL]` | Frame rate, 1 % low, processor, graphics card and the mod's cost; also a line in `fps.csv`. |
+| `mark TEXT` | A line with the seconds since the script started, for cutting. |
+| `screenshot NAME [SCALE]` | `shots\NAME.png`. |
+| `record NAME [FPS]`, `record off` | Every frame as `shots\NAME\000001.png`, in game time: smooth however slow the computer is, without sound. |
+| `onfail quit\|stay` | Closes the game when the script stops. |
+| `release` | Puts everything back, as after a fault. |
+| `quit` | Closes the game without saving. |
+
+## A path
+
+```
+seconds 20              # or: speed 6, in metres per second
+ease 1.5                # seconds to speed up and to slow down
+look 10 25 -300         # optional: always look at this place
+# x y z yaw pitch [roll] [fov]
+-120.0 14.0 300.0  45 -5  0 60
+ -80.0 16.0 330.0  60 -8  5 55
+ -20.0 22.0 340.0  90 -3  0 50
+```
+
+The camera flies through all points on one smooth curve at a constant speed. Yaw is the compass direction (0 is +z, 90 is
++x), pitch is up, roll tilts to the left. `where` prints the camera in this form.
