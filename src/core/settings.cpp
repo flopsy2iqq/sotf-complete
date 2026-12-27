@@ -64,8 +64,11 @@ void Apply(const IniFile& ini) {
         known[f->Section()].insert(f->Id());
         Mode mode = f->Info().mode;
         const auto value = ini.Get(f->Section(), f->Id());
-        if (value && !value->empty() && !ParseMode(*value, &mode))
+        if (value && !value->empty() && !ParseMode(*value, &mode) && f->SetFromText(*value)) {
+            mode = Mode::kOn;
+        } else if (value && !value->empty() && !ParseMode(*value, &mode)) {
             WarnOnce(std::string("[") + f->Section() + "] " + f->Id() + "=" + *value + " is not on, off or auto");
+        }
         S().modes[f] = mode;
         ReadOptions(ini, *f);
     }
@@ -217,6 +220,11 @@ bool Poll(double now) {
 Mode ModeOf(const Feature& feature) {
     const auto it = S().modes.find(&feature);
     return it == S().modes.end() ? feature.Info().mode : it->second;
+}
+
+void TryMode(Feature& feature, Mode mode) {
+    S().modes[&feature] = mode;
+    S().changed = true;
 }
 
 void SetMode(Feature& feature, Mode mode) {

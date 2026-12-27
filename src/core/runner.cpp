@@ -136,6 +136,7 @@ bool Allowed(Feature& f, Slot& s, const Frame& frame) {
 
 // Runs a feature so rarely that it comes to targetMs per frame.
 void SlowDown(const Feature& f, Slot& s, float targetMs, double frameSeconds) {
+    if (f.Info().always) return;
     const float wanted = std::min(static_cast<float>(frameSeconds * s.tickMs / targetMs), 1.0f);
     if (wanted <= std::max(s.slowdown, f.Info().interval)) return;
     s.slowdown = wanted;
