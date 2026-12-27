@@ -63,6 +63,14 @@ TEST(BreathCold_NotInAWarmRoomUnderWaterOrInACutscene) {
     CHECK_EQ(w.Puffs(10), size_t{0});
 }
 
+// The free camera has no mouth: its pictures had a cloud in the middle.
+TEST(BreathCold_NotInFrontOfTheFreeCamera) {
+    Winter w;
+    CHECK(w.Puffs(10) > 0);
+    w.game.frame.cameraPos = w.game.frame.playerPos + sc::Vec3{4, 1.6f, 0};
+    CHECK_EQ(w.Puffs(10), size_t{0});
+}
+
 TEST(BreathCold_FasterWhenTired) {
     Winter w;
     const size_t rested = w.Puffs(30);

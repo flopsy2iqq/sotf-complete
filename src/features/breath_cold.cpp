@@ -19,6 +19,7 @@ SC_METHOD(StaminaShare, Vitals, "System.Single GetStaminaFactor()", float(Obj*))
 
 constexpr float kFirst = 8, kFull = -3;  // degrees at which breath begins to show, and is at its thickest
 constexpr float kPuffsPerSecond = 9;
+constexpr float kInTheHead = 2.5f;  // metres from the feet; farther away the camera is out of the head
 constexpr float kThick = 0.36f;  // opacity of one puff; at 0.13 nobody could see it in the game
 
 const life::Recipe kBreath{.look = {.name = "sotf-complete breath",
@@ -57,7 +58,9 @@ public:
         const float cold = Cold(frame);
         const Vec3 moved = frame.cameraPos - lastPos_;
         lastPos_ = frame.cameraPos;
-        if (cold <= 0 || frame.gameDt <= 0) {
+        // The free camera is out of the head.
+        const bool head = SqrDistance(frame.cameraPos, frame.playerPos) < kInTheHead * kInTheHead;
+        if (cold <= 0 || !head || frame.gameDt <= 0) {
             breathAt_ = frame.now + 1;
             return;
         }

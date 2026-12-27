@@ -9,11 +9,19 @@ namespace {
 struct SkyWorld : LightWorld {
     std::set<int> faces;
     bool takes = true;
+    Obj* picture = nullptr;
     explicit SkyWorld(std::vector<std::string> omit = {}) : LightWorld("starry_sky", std::move(omit)) {
+        game.SetParent("UnityEngine.Texture", "UnityEngine.Object");
+        game.SetParent("UnityEngine.Cubemap", "UnityEngine.Texture");
+        game.On("UnityEngine.Cubemap::.ctor", [this](Call& c) {
+            static char native;
+            game.Field<void*>(c.self, "m_CachedPtr") = &native;
+        });
         game.On("UnityEngine.Cubemap::SetPixelDataImpl", [this](Call& c) {
             const auto* pixels = c.Arg<const uint32_t*>(0);
             const int size = c.Arg<int32_t>(4);
             if (pixels && pixels[0] != pixels[size - 1]) faces.insert(c.Arg<int32_t>(2));
+            picture = c.self;
             c.Return(takes);
         });
         game.frame.tier = sc::Tier::kLow;  // the small picture
@@ -47,6 +55,21 @@ TEST(StarrySky_ShowsAPictureOfSpaceAtNight) {
     w.game.frame.hour = 12;
     w.game.Ticks(1);
     CHECK_EQ(w.Weight("sotf-complete stars"), 0.0f);
+}
+
+// The world may end while the picture is being made: 25 MB each time.
+TEST(StarrySky_AnUnfinishedPictureIsThrownAway) {
+    SkyWorld w;
+    w.game.Ticks(1);
+    for (int i = 0; i < 1000 && w.faces.empty(); ++i) {
+        w.game.Ticks(1);
+        Sleep(10);
+    }
+    REQUIRE(!w.faces.empty() && w.faces.size() < 6);
+    REQUIRE(w.game.Alive(w.picture));
+    w.game.LeaveWorld();
+    w.game.Ticks(1);
+    CHECK(!w.game.Alive(w.picture));
 }
 
 TEST(StarrySky_StopsWhenTheGameRefusesThePicture) {

@@ -67,9 +67,10 @@ public:
         volume_.Destroy();
         strength_.Reset();
         turn_.Reset();
-        if (Obj* p = unity::OrNull(picture_.Get())) unity::Destroy(p);
-        picture_.Reset();
-        coming_.Reset();
+        for (auto* made : {&picture_, &coming_}) {
+            if (Obj* p = unity::OrNull(made->Get())) unity::Destroy(p);
+            made->Reset();
+        }
         faces_ = 0;
         retry_ = 0;
     }
