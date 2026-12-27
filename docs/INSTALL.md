@@ -7,7 +7,7 @@ You need **Sons Of The Forest** from Steam and **Windows 10 or 11** (64-bit). No
 ## Install
 
 1. **Close the game.**
-2. **Download** `sotf-complete-<version>.zip` from [Releases](https://github.com/flopsy2iqq/sotf-complete/releases). If the page is empty, there is no release yet.
+2. **Download** `sotf-complete-<version>.zip` from [Releases](https://github.com/flopsy2iqq/sotf-complete/releases).
 3. **Unpack it.** Right-click the zip, **Extract All**. The program does not work from inside the zip.
 4. **Double-click `sotf-complete-setup.exe`** in the unpacked folder. If Windows shows a blue warning, see [below](#windows-warns-about-the-program).
 5. **Look at the game folder** that the program shows. If it is the wrong one, press **5** and choose another. If the game is not found through Steam, a window for choosing the folder opens by itself.
@@ -16,6 +16,16 @@ You need **Sons Of The Forest** from Steam and **Windows 10 or 11** (64-bit). No
 8. Start the game as usual.
 
 **Co-op:** the other players install nothing. World features work when the host has the mod, everything else for whoever has it.
+
+## Copy your saves
+
+The mod writes nothing into a save that the game could not have written itself. But it is a beta, so copy your saves before you play with it for the first time:
+
+1. Close the game.
+2. Press **Win + R**, paste `%USERPROFILE%\AppData\LocalLow\Endnight\SonsOfTheForest\Saves` and press Enter.
+3. Copy the folders you find there to another place, for example to the desktop.
+
+To go back to the copy, put them where they were, with the game closed.
 
 ## What the program does
 

@@ -62,6 +62,10 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           $zip = "dist\package\sotf-complete-$env:VERSION.zip"
-          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" --verify-tag `
-              --title "sotf-complete $env:VERSION" --notes-file dist\release-notes.md
+          # Versions before 1.0 are betas, and GitHub shows them as pre-releases.
+          $beta = @()
+          $title = "sotf-complete $env:VERSION"
+          if ($env:VERSION -like '0.*') { $beta = @('--prerelease'); $title += ' beta' }
+          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" --verify-tag @beta `
+              --title $title --notes-file dist\release-notes.md
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

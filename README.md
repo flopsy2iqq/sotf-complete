@@ -2,12 +2,12 @@
 
 <img src="docs/media/hero.jpg" alt="sotf-complete: an overhaul for Sons Of The Forest. The sun over pines that stand in golden morning mist" width="100%">
 
-[![English](https://img.shields.io/badge/English-1F1F24?style=for-the-badge)](README.md) [![Русский](https://img.shields.io/badge/Русский-1F1F24?style=for-the-badge)](README.ru.md) [![Install](https://img.shields.io/badge/Install-3B607A?style=for-the-badge&logo=windows&logoColor=white)](docs/INSTALL.md) [![Support on Ko-fi](https://img.shields.io/badge/Support-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/flopsy2iq) [![Support on Patreon](https://img.shields.io/badge/Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/c/flopsy2iq)
+[![English](https://img.shields.io/badge/English-1F1F24?style=for-the-badge)](README.md) [![Русский](https://img.shields.io/badge/Русский-1F1F24?style=for-the-badge)](README.ru.md) [![Download](https://img.shields.io/badge/Download-FFC233?style=for-the-badge&logo=github&logoColor=black)](https://github.com/flopsy2iqq/sotf-complete/releases) [![Install](https://img.shields.io/badge/Install-3B607A?style=for-the-badge&logo=windows&logoColor=white)](docs/INSTALL.md) [![Support on Ko-fi](https://img.shields.io/badge/Support-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/flopsy2iq) [![Support on Patreon](https://img.shields.io/badge/Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/c/flopsy2iq)
 
-![Status: in development](https://img.shields.io/badge/status-in%20development-FFC233) [![Build](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml/badge.svg)](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml) ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-3B607A) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+![Status: beta](https://img.shields.io/badge/status-beta-FFC233) [![Build](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml/badge.svg)](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml) ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-3B607A) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 **One mod that finishes what the game leaves rough: light, weather, sound, building, interface and speed.**<br>
-One file and one folder, no mod loader. The other players do not need it.
+One file and one folder, no mod loader. Made so that the other players do not need it.
 
 <a href="https://youtu.be/8uecoH932PU"><img src="docs/media/trailer.webp" alt="Watch the trailer on YouTube: scenes of the game with the mod, from a misty morning to a starry night" width="100%"></a>
 <br><a href="https://youtu.be/8uecoH932PU"><b>Watch the trailer</b>, 1:41 in 4K</a>
@@ -15,7 +15,7 @@ One file and one folder, no mod loader. The other players do not need it.
 </div>
 
 > [!IMPORTANT]
-> **In development, not released yet.** There is nothing to download so far. Of its 56 features, 26 have been seen, heard or measured at work in the real game, 29 run there without errors but still need a close look, and one has not been tried. Co-op has not been tried yet either. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
+> **This is a beta: [download 0.1.0](https://github.com/flopsy2iqq/sotf-complete/releases).** Copy your saves before you play with it: [here is how](docs/INSTALL.md#copy-your-saves). Of its 56 features, 26 have been seen, heard or measured at work in the real game, 29 run there without errors but still need a close look, and one has not been tried. Co-op has not been tried yet either. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
 
 ## See the difference
 
@@ -58,7 +58,7 @@ One file and one folder, no mod loader. The other players do not need it.
 
 **[All features, and how far each one is](docs/FEATURES.md)**
 
-- **Every feature has its own switch.** Turn off what you do not like and keep the rest.
+- **Nearly every feature has its own switch.** Turn off what you do not like and keep the rest.
 - **The game's own files stay as they are.** Uninstalling removes the mod's files and nothing else.
 - **It pays for itself.** The nicer picture is paid for with speed that the mod gains elsewhere.
 

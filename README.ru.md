@@ -2,12 +2,12 @@
 
 <img src="docs/media/hero.jpg" alt="sotf-complete: большой мод для Sons Of The Forest. Солнце над соснами в золотом утреннем тумане" width="100%">
 
-[![English](https://img.shields.io/badge/English-1F1F24?style=for-the-badge)](README.md) [![Русский](https://img.shields.io/badge/Русский-1F1F24?style=for-the-badge)](README.ru.md) [![Установка](https://img.shields.io/badge/Установка-3B607A?style=for-the-badge&logo=windows&logoColor=white)](docs/INSTALL.ru.md) [![Поддержать на Ko-fi](https://img.shields.io/badge/Поддержать-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/flopsy2iq) [![Поддержать на Patreon](https://img.shields.io/badge/Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/c/flopsy2iq)
+[![English](https://img.shields.io/badge/English-1F1F24?style=for-the-badge)](README.md) [![Русский](https://img.shields.io/badge/Русский-1F1F24?style=for-the-badge)](README.ru.md) [![Скачать](https://img.shields.io/badge/Скачать-FFC233?style=for-the-badge&logo=github&logoColor=black)](https://github.com/flopsy2iqq/sotf-complete/releases) [![Установка](https://img.shields.io/badge/Установка-3B607A?style=for-the-badge&logo=windows&logoColor=white)](docs/INSTALL.ru.md) [![Поддержать на Ko-fi](https://img.shields.io/badge/Поддержать-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/flopsy2iq) [![Поддержать на Patreon](https://img.shields.io/badge/Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/c/flopsy2iq)
 
-![Статус: в разработке](https://img.shields.io/badge/статус-в%20разработке-FFC233) [![Build](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml/badge.svg)](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml) ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-3B607A) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+![Статус: бета](https://img.shields.io/badge/статус-бета-FFC233) [![Build](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml/badge.svg)](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml) ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-3B607A) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 **Один мод, который доделывает то, что в игре осталось сырым: свет, погоду, звук, строительство, интерфейс и скорость.**<br>
-Один файл и одна папка, без загрузчика модов. Другим игрокам он не нужен.
+Один файл и одна папка, без загрузчика модов. Сделан так, чтобы другим игрокам он был не нужен.
 
 <a href="https://youtu.be/8uecoH932PU"><img src="docs/media/trailer.webp" alt="Смотреть трейлер на YouTube: сцены игры с модом, от туманного утра до звёздной ночи" width="100%"></a>
 <br><a href="https://youtu.be/8uecoH932PU"><b>Смотреть трейлер</b>, 1:41 в 4K</a>
@@ -15,7 +15,7 @@
 </div>
 
 > [!IMPORTANT]
-> **Мод в разработке, релиза ещё нет.** Скачивать пока нечего. Из 56 функций 26 увидены, услышаны или измерены за работой в настоящей игре, 29 идут в ней без ошибок, но присмотреться к ним ещё предстоит, одну не пробовали. Кооператив тоже ещё не пробовали. Что уже сделано, видно в [списке функций](docs/FEATURES.ru.md).
+> **Это бета: [скачать 0.1.0](https://github.com/flopsy2iqq/sotf-complete/releases).** Перед игрой с модом скопируйте сохранения: [вот как](docs/INSTALL.ru.md#скопируйте-сохранения). Из 56 функций 26 увидены, услышаны или измерены за работой в настоящей игре, 29 идут в ней без ошибок, но присмотреться к ним ещё предстоит, одну не пробовали. Кооператив тоже ещё не пробовали. Что уже сделано, видно в [списке функций](docs/FEATURES.ru.md).
 
 ## Разница на глаз
 
@@ -58,7 +58,7 @@
 
 **[Полный список функций и состояние каждой](docs/FEATURES.ru.md)**
 
-- **У каждой функции свой переключатель.** Что не нравится, выключите, остальное останется.
+- **Почти у каждой функции свой переключатель.** Что не нравится, выключите, остальное останется.
 - **Собственные файлы игры не меняются.** При удалении исчезают только файлы мода.
 - **Мод платит за себя сам.** Картинка покрасивее оплачена скоростью, выигранной в других местах.
 
