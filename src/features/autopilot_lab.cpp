@@ -7,6 +7,7 @@
 //   volume off                     all of them away
 //   stack CLASS FIELD              what the camera gets for it, all volumes together
 //   field CLASS FIELD VALUE|?|off  a number of the nearest object of a class, held at that
+//   resolution W H, resolution off what the game draws, for films larger than the screen; off gives the old one back
 //   places                         the game's own list of places, with positions; seconds of the held keys
 #include <cstring>
 #include <deque>
@@ -43,6 +44,14 @@ SC_CLASS(InputSettings, "UnityEngine.InputSystem", "InputSettings");
 SC_FIELD(HoldTime, InputSettings, "System.Single m_DefaultHoldTime", float);
 SC_FIELD(SlowTapTime, InputSettings, "System.Single m_DefaultSlowTapTime", float);
 
+SC_CLASS(Screen, "UnityEngine", "Screen");
+SC_METHOD(ScreenWidth, Screen, "static System.Int32 get_width()", int32_t());
+SC_METHOD(ScreenHeight, Screen, "static System.Int32 get_height()", int32_t());
+SC_METHOD(ScreenMode, Screen, "static UnityEngine.FullScreenMode get_fullScreenMode()", int32_t());
+SC_METHOD(SetResolution, Screen, "static System.Void SetResolution(System.Int32, System.Int32, UnityEngine.FullScreenMode)",
+          void(int32_t, int32_t, int32_t));
+SC_ENUM(kBorderless, "UnityEngine.FullScreenMode.FullScreenWindow", 1);
+
 struct Held {
     std::string name;
     int32_t id;
@@ -68,6 +77,7 @@ struct Lab {
     std::deque<BindTable> tables;
     std::deque<ClassRef> classes;
     hdrp::OwnVolume volume;
+    int32_t width = 0, height = 0, mode = 0;  // the game's own, while another one is set
 };
 Lab& L() {
     static Lab lab;
@@ -242,6 +252,33 @@ bool Places(const Args&, const Frame&, const Step&) {
     return true;
 }
 
+void OldResolution() {
+    if (L().width) SetResolution(L().width, L().height, L().mode);
+    L().width = 0;
+}
+// The game saves the resolution when it closes, so a script has to end with "off".
+bool Resolution(const Args& a, const Frame&, const Step& s) {
+    if (Same(a[0], "off")) {
+        if (s.first) OldResolution();
+        return !s.first;
+    }
+    if (a.size() < 2) Fail("a width and a height");
+    const auto w = static_cast<int32_t>(Number(a[0])), h = static_cast<int32_t>(Number(a[1]));
+    if (w < 640 || h < 360 || w > 7680 || h > 4320) Fail("640 x 360 to 7680 x 4320");
+    if (s.first) {
+        if (!L().width) {
+            L().width = ScreenWidth();
+            L().height = ScreenHeight();
+            L().mode = ScreenMode();
+            LOGI("autopilot:   it was %d x %d, mode %d", L().width, L().height, L().mode);
+        }
+        SetResolution(w, h, kBorderless);
+        return false;
+    }
+    s.note = "it stays at " + std::to_string(ScreenWidth()) + " x " + std::to_string(ScreenHeight());
+    return ScreenWidth() == w && ScreenHeight() == h;
+}
+
 }  // namespace
 
 bool LabReady(std::string* error) { return sc_bindings.Resolve(error); }
@@ -251,6 +288,7 @@ std::vector<MoreCommand> LabCommands() {
         {"global", 1, 5, 5, false, &Global, "global NAME ?|off|X [Y Z W]"},
         {"volume", 1, 6, 10, true, &Volume, "volume CLASS FIELD VALUE..., volume off"},
         {"stack", 2, 20, 5, true, &Stack, "stack CLASS FIELD..."},
+        {"resolution", 1, 2, 10, false, &Resolution, "resolution W H, resolution off"},
         {"places", 0, 0, 5, true, &Places, "places"},
         {"field", 3, 3, 10, true, &Field, "field CLASS FIELD ?|off|VALUE"},
     };
@@ -269,6 +307,7 @@ void ForgetLab() {
     L().fields.clear();
     L().volume.Destroy();
     L().parts.clear();
+    OldResolution();
 }
 
 }  // namespace sc::autopilot

@@ -92,7 +92,7 @@ TEST(GroundFog_NoLongShaftsOnASlowComputer) {
     CHECK(!w.Overrides("Fog", "depthExtent"));
 }
 
-TEST(GroundFog_AThinLayerIsLeftAtNoon) {
+TEST(GroundFog_HardlyAnyLayerIsLeftAtNoon) {
     FogWorld w;
     w.Air();
     w.game.frame.hour = 6.5f;
@@ -101,7 +101,17 @@ TEST(GroundFog_AThinLayerIsLeftAtNoon) {
     w.game.frame.wetness = 0.25f;
     w.game.Ticks(30, 0.1f);
     CHECK(About(w.globals[w.density], 0.6f, 1e-4f));  // the valley's is the game's again
-    CHECK(About(w.Value("Fog", "meanFreePath"), 50 / 0.22f, 1.0f));
+    CHECK(w.Value("Fog", "meanFreePath") > 500);
+}
+
+TEST(GroundFog_TheSeaStaysInSight) {
+    FogWorld w;
+    w.Air();
+    w.Ground([](sc::Vec3 at) { return at.x > 0 ? -20.0f : 8.0f; });  // a beach
+    w.game.frame.playerPos = {0, 4, 0};
+    w.game.frame.hour = 7;
+    w.game.Ticks(900, 0.1f);
+    CHECK(w.Value("Fog", "meanFreePath") > 150);
 }
 
 TEST(GroundFog_TheNightHasNoLayer) {

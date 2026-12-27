@@ -50,15 +50,15 @@ float OfHour(float hour) {
     return std::max(SmoothStep(morning), 0.4f * SmoothStep(evening));
 }
 
-// The same for the layer around the player: it stays a little by day, so that
-// there is air between the trees, and comes back when the sun is low.
-constexpr float kDay = 0.22f;
+// The same for the layer around the player: hardly any by day, when one looks
+// far, and back when the sun is low.
+constexpr float kDay = 0.08f, kEvening = 0.4f;
 float LayerOfHour(float hour) {
     if (hour < 3.5f || hour > 21) return 0;
     if (hour < 6) return SmoothStep(InverseLerp(3.5f, 6, hour));
     if (hour < 11) return Lerp(1, kDay, SmoothStep(InverseLerp(8.3f, 11, hour)));
-    if (hour < 19) return Lerp(kDay, 0.55f, SmoothStep(InverseLerp(16, 18.5f, hour)));
-    return Lerp(0.55f, 0, SmoothStep(InverseLerp(19.5f, 21, hour)));
+    if (hour < 19) return Lerp(kDay, kEvening, SmoothStep(InverseLerp(16, 18.5f, hour)));
+    return Lerp(kEvening, 0, SmoothStep(InverseLerp(19.5f, 21, hour)));
 }
 
 // The layer at full strength, in metres. HDRP lets fog thin out by a factor of
@@ -135,6 +135,7 @@ public:
         for (ManagedRef* p : {&extent_, &bottom_, &top_, &forward_, &sky_}) p->Reset();
         look_.Reset();
         valleyAt_ = 0;
+        sea_ = 0;
         layer_ = 0;
         shown_ = 0;
         lookAt_ = 0;
@@ -156,13 +157,14 @@ private:
         return mist < 0.02f ? 0 : mist;  // a clear noon is the game's
     }
 
-    static float LayerNow(const Frame& f) {
+    float LayerNow(const Frame& f) const {
         // Falling rain and snow have fog of the game's own. Wet ground steams
         // afterwards, as long as the sun is up.
         if (f.rain != Rain::kNone || f.snowing) return 0;
+        // Nothing holds it at the coast, where one looks over the open sea.
         const float hour = LayerOfHour(f.hour);
         const float wet = 0.45f * SmoothStep(InverseLerp(0.3f, 0.9f, f.wetness)) * std::min(hour / kDay, 1.0f);
-        return Clamp01((hour + wet) * OfSeason(f.season)) * (1 - 0.6f * Clamp01(f.wind));
+        return Clamp01((hour + wet) * OfSeason(f.season)) * (1 - 0.6f * Clamp01(f.wind)) * (1 - 0.75f * sea_);
     }
 
     // Fog adds up by its density, one divided by the mean free path.
@@ -203,7 +205,7 @@ private:
         hdrp::Override(distance_.Get(), 1 / ((1 - ours) / game_.distance + shown_ / kNear));
         hdrp::Override(bottom_.Get(), Lerp(game_.bottom, valley_, ours));
         hdrp::Override(top_.Get(), Lerp(game_.top, valley_ + kHeight, ours));
-        hdrp::Override(forward_.Get(), Lerp(game_.forward, Lerp(0.5f, 0.2f, evening), ours));
+        hdrp::Override(forward_.Get(), Lerp(game_.forward, Lerp(0.5f, 0.05f, evening), ours));
         hdrp::Override(sky_.Get(), Lerp(game_.sky, std::min(game_.sky, 0.5f), ours));
         // Light shafts exist only this far from the camera. The number of cells
         // stays the same, they get longer.
@@ -228,6 +230,8 @@ private:
                     heights[i] = ground + SampleHeight(terrain, frame.playerPos + Vec3{std::cos(angle) * away, 0,
                                                                                       std::sin(angle) * away});
                 }
+                // The sea is at height 0; a third of what is around is enough.
+                sea_ = std::min(static_cast<float>(std::count_if(heights, heights + 16, [](float h) { return h < -1; })) / 5.0f, 1.0f);
                 std::nth_element(heights, heights + 4, heights + 16);
                 wanted = std::clamp(heights[4], feet - 45, feet - 2);
             }
@@ -253,7 +257,7 @@ private:
     struct {  // the game's fog at this hour, in metres
         float distance = 2000, extent = 36, bottom = 0, top = 50, forward = 0, sky = 1;
     } game_;
-    float valley_ = 0, valleyTo_ = 0;
+    float valley_ = 0, valleyTo_ = 0, sea_ = 0;
     double retry_ = 0, lookAt_ = 0, valleyAt_ = 0;
     bool started_ = false, told_ = false;
 };
