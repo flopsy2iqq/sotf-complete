@@ -7,10 +7,9 @@ use std::io::{self, BufRead, IsTerminal, Read, Write};
 use std::mem::ManuallyDrop;
 use std::os::fd::FromRawFd;
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::Duration;
 
 use crate::linux_text::{self, field};
 use crate::pe::{self, FileVersion};
@@ -91,23 +90,6 @@ fn processes() -> impl Iterator<Item = PathBuf> {
 /// Whether a Windows program with this file name runs in some Wine.
 pub fn process_running(exe: &str) -> bool {
     processes().any(|process| fs::read(process.join("cmdline")).is_ok_and(|line| linux_text::runs(&line, exe)))
-}
-
-/// Whether a wineserver runs for this prefix, after waiting for it a moment: it stays
-/// for a few seconds when the game has ended. Its working folder is named after the
-/// device and the number of the prefix's folder (server/request.c), which holds from
-/// outside of a container too.
-pub fn proton_busy(prefix: &Path) -> bool {
-    let Ok(folder) = fs::metadata(prefix) else { return false };
-    let server = OsString::from(format!("server-{:x}-{:x}", folder.dev(), folder.ino()));
-    let runs = || processes().any(|p| fs::read_link(p.join("cwd")).is_ok_and(|dir| dir.file_name() == Some(&server)));
-    for _ in 0..20 {
-        if !runs() {
-            return false;
-        }
-        std::thread::sleep(Duration::from_millis(500));
-    }
-    true
 }
 
 pub fn elevated() -> bool {

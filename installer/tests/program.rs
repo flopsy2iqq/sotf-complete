@@ -36,13 +36,11 @@ fn code(output: &Output, expected: i32) {
 fn it_installs_and_the_installed_copy_uninstalls() {
     let temp = Temp::new("program");
     let game = fake_game(&temp);
-    let registry = fake_prefix(&temp);
     let before = snapshot(&game);
     let package = package_v1(&temp);
     fs::copy(EXE, &package.exe).unwrap();
     let folder = game.display().to_string();
     code(&run(&package.exe, &["--install", "--game", &folder, "--quality", "high"], ""), 0);
-    assert_eq!(read(&registry).contains("\"hid\"=\"native,builtin\""), cfg!(unix), "only Linux has a Proton to tell");
     assert_eq!(fs::read(game.join("hid.dll")).unwrap(), our_dll("v1"));
     assert!(read(&within(&game, setup::INI)).contains("quality=high"));
 
@@ -54,7 +52,6 @@ fn it_installs_and_the_installed_copy_uninstalls() {
     }
     assert!(!game.join("sotf-complete").exists());
     assert_eq!(snapshot(&game), before);
-    assert_eq!(read(&registry), USER_REG);
 }
 
 /// PowerShell 5.1 with a UTF-8 console puts a byte order mark before what it pipes.
@@ -62,7 +59,6 @@ fn it_installs_and_the_installed_copy_uninstalls() {
 fn an_answer_after_a_byte_order_mark_counts() {
     let temp = Temp::new("bom");
     let game = fake_game(&temp);
-    fake_prefix(&temp);
     let before = snapshot(&game);
     let package = package_v1(&temp);
     fs::copy(EXE, &package.exe).unwrap();
@@ -76,7 +72,6 @@ fn an_answer_after_a_byte_order_mark_counts() {
 fn a_menu_without_a_keyboard_ends_with_its_input() {
     let temp = Temp::new("piped");
     let game = fake_game(&temp);
-    fake_prefix(&temp);
     let package = package_v1(&temp);
     fs::copy(EXE, &package.exe).unwrap();
     code(&run(&package.exe, &[&game.display().to_string()], "0\n"), 0);

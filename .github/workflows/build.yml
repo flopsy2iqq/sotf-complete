@@ -117,8 +117,6 @@ jobs:
 
   linux:
     needs: build
-    # Not the latest one: the Wine of a later Ubuntu may take the mod's hid.dll by
-    # itself, and the test then could not show what the setup program is needed for.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -166,7 +164,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends wine wine64
 
-      - name: Wine takes the mod's hid.dll because of the setup program
+      - name: Wine loads the installed mod
         timeout-minutes: 10
         run: >
           python3 tools/test-linux-package.py "build/package/sotf-complete-$VERSION-linux.tar.gz"

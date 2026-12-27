@@ -7,7 +7,6 @@ use std::io;
 use std::path::Path;
 
 use crate::paths::within;
-use crate::proton::Written;
 use crate::{BACKUP_DIR, HID, MANIFEST, MOD, PROGRAM};
 
 const HEADER: &str = "sotf-complete install manifest 1";
@@ -25,8 +24,6 @@ pub struct Manifest {
     pub files: Vec<Entry>,
     /// Other programs' hid.dll files that were moved aside, the newest last.
     pub backups: Vec<Entry>,
-    /// Linux only: what the installer added to the registry of the Wine prefix.
-    pub proton: Option<Written>,
 }
 
 /// Whether the mod may own this path in the game folder: hid.dll, or something
@@ -63,11 +60,6 @@ impl Manifest {
                 out += &format!("{key}={} {}\r\n", e.sha256, e.path);
             }
         }
-        out += match self.proton {
-            Some(Written::Key) => "proton=key\r\n",
-            Some(Written::Value) => "proton=value\r\n",
-            None => "",
-        };
         out
     }
 
@@ -83,8 +75,6 @@ impl Manifest {
             let wrong = || line.to_string();
             match line.split_once('=').ok_or_else(wrong)? {
                 ("version", version) => out.version = version.into(),
-                ("proton", "key") => out.proton = Some(Written::Key),
-                ("proton", "value") => out.proton = Some(Written::Value),
                 ("file", text) => out.files.push(entry(text).ok_or_else(wrong)?),
                 ("backup", text) => {
                     let backup = entry(text).ok_or_else(wrong)?;

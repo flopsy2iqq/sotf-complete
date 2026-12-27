@@ -80,18 +80,18 @@ fn kind(line: &[u8]) -> Line {
 }
 
 /// The lines of a text, each with its line ending.
-pub(crate) fn lines(text: &[u8]) -> Vec<&[u8]> {
+fn lines(text: &[u8]) -> Vec<&[u8]> {
     text.split_inclusive(|b| *b == b'\n').collect()
 }
 
-pub(crate) fn newline(text: &[u8]) -> &'static [u8] {
+fn newline(text: &[u8]) -> &'static [u8] {
     match text.iter().position(|b| *b == b'\n') {
         Some(at) if at == 0 || text[at - 1] != b'\r' => b"\n",
         _ => b"\r\n",
     }
 }
 
-pub(crate) fn end_line(out: &mut Vec<u8>, newline: &[u8]) {
+fn end_line(out: &mut Vec<u8>, newline: &[u8]) {
     if !out.is_empty() && !out.ends_with(b"\n") {
         out.extend_from_slice(newline);
     }

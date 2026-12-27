@@ -19,22 +19,21 @@ You need **Sons Of The Forest** from Steam and **Windows 10 or 11** (64-bit). No
 
 ## Linux
 
-The game itself is a Windows program, and Steam runs it with Proton. The setup program for Linux does everything Proton needs: you type no launch options and change nothing in Wine.
+The game itself is a Windows program, and Steam runs it with Proton. Proton loads the mod by itself: you type no launch options and change nothing in Wine.
 
-1. **Start the game once** through Steam, if you never have on this computer, and close it. Proton makes its folder for the game then.
-2. **Download** `sotf-complete-<version>-linux.tar.gz` from [Releases](https://github.com/flopsy2iqq/sotf-complete/releases).
-3. **Unpack it.** Right-click the file and choose **Extract**.
-4. **Double-click `sotf-complete-setup`** in the unpacked folder and confirm that it may run. It opens a terminal window with a menu.
-5. **Press Enter** to install, and wait for "Installed". Press any key and then **0** to leave.
-6. Start the game as usual.
+1. **Download** `sotf-complete-<version>-linux.tar.gz` from [Releases](https://github.com/flopsy2iqq/sotf-complete/releases).
+2. **Unpack it.** Right-click the file and choose **Extract**.
+3. **Double-click `sotf-complete-setup`** in the unpacked folder and confirm that it may run. It opens a terminal window with a menu.
+4. **Press Enter** to install, and wait for "Installed". Press any key and then **0** to leave.
+5. Start the game as usual.
 
 If the double click opens nothing, right-click an empty place in the unpacked folder, open a terminal there, type `./sotf-complete-setup` and press Enter. Do not use `sudo`.
 
 **To update,** do the same with the new archive. **To uninstall or to collect logs,** open the game folder (in Steam, right-click the game, **Manage**, **Browse local files**), then the folder `sotf-complete`, and double-click `sotf-complete-setup`: **3** uninstalls, **4** collects logs.
 
-**What it does there.** It installs the same files as on Windows and adds one entry to a settings file of Proton, `steamapps/compatdata/1326470/pfx/user.reg` in your Steam library. Without it, Proton takes a `hid.dll` of its own and the mod does not start. The entry counts for this game only. A copy of the file from before lies next to it, and uninstalling takes the entry and the copy away again. An update of Proton keeps the entry. If you switch the game to an older Proton, or delete Proton's folder for the game, the entry is gone: run the setup program once more.
+**By hand:** copy everything inside the folder `files` into the game folder.
 
-**By hand:** copy everything inside the folder `files` into the game folder. Then right-click the game in Steam, choose **Properties**, and put this into the launch options: `WINEDLLOVERRIDES="hid=n,b" %command%`
+**The mod does not start?** Look whether you once told Wine yourself how to load `hid`, in `winecfg` or in the game's launch options: such a setting wins. Then right-click the game in Steam, choose **Properties**, and put this into the launch options: `WINEDLLOVERRIDES="hid=n,b" %command%`
 
 ## Copy your saves
 
@@ -53,7 +52,7 @@ On Linux the saves are in your Steam library, in `steamapps/compatdata/1326470/p
 - It puts `hid.dll` and the folder `sotf-complete` into the game folder, and a copy of itself into that folder for later. It changes none of the game's own files.
 - It notes every file it installed with its checksum. Uninstalling goes by that list, and a file you changed stays.
 - If something fails half way, it puts everything back as it was.
-- It writes nothing into the registry of Windows, downloads nothing and does not start with Windows. On Linux it changes [one setting of Proton](#linux).
+- It writes nothing into the registry, downloads nothing and does not start with Windows.
 - It asks for administrator rights only when Windows does not let you write into the game folder. The game itself runs without them, so in such a folder what you change on the mod's settings page lasts only until the game closes, and the mod writes no log. To change a setting for good, edit `sotf-complete\sotf-complete.ini` in a text editor started as administrator.
 
 ## Windows warns about the program

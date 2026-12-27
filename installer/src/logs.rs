@@ -10,7 +10,7 @@ use crate::manifest::Manifest;
 use crate::privacy::Scrubber;
 use crate::paths::within;
 use crate::zip::Archive;
-use crate::{os, proton, steam, GAME_EXE, HID, INI, LOG_DIR, MANIFEST, MOD, VERSION};
+use crate::{os, steam, GAME_EXE, HID, INI, LOG_DIR, MANIFEST, MOD, VERSION};
 
 #[cfg(unix)]
 pub use crate::linux::hardware;
@@ -108,7 +108,7 @@ fn versions(game: &Path) -> String {
         format!("game folder: {}", game.display()),
         format!("Steam build: {}", steam::build_id(game).unwrap_or_else(|| "unknown".into())),
     ];
-    out.extend(proton::describe(game));
+    out.extend(steam::proton(game).map(|proton| format!("Proton: {proton}")));
     out.push(String::new());
     for name in [
         GAME_EXE,

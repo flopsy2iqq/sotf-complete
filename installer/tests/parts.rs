@@ -11,7 +11,6 @@ use setup::cli::{self, Action};
 use setup::ini::{self, Quality};
 use setup::manifest::{self, Entry, Manifest};
 use setup::privacy::Scrubber;
-use setup::proton::Written;
 use setup::ui::{ask, Lang};
 use setup::{package, pe, steam, zip};
 use support::*;
@@ -283,16 +282,13 @@ fn sample() -> Manifest {
             Entry { path: "sotf-complete\\texts\\ru [1].txt".into(), sha256: "b".repeat(64) },
         ],
         backups: vec![Entry { path: "sotf-complete\\backup\\hid.dll.cccccccc".into(), sha256: "c".repeat(64) }],
-        proton: None,
     }
 }
 
 #[test]
 fn the_manifest_reads_back_what_it_wrote() {
-    for proton in [None, Some(Written::Key), Some(Written::Value)] {
-        let manifest = Manifest { proton, ..sample() };
-        assert_eq!(Manifest::parse(&manifest.to_text()).unwrap(), manifest);
-    }
+    let text = sample().to_text();
+    assert_eq!(Manifest::parse(&text).unwrap(), sample());
 }
 
 #[test]

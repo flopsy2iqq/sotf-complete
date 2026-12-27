@@ -55,7 +55,7 @@ ReShade uses `dxgi.dll` or `d3d11.dll`, not `hid.dll`, so the files do not colli
 
 ## Linux and Proton
 
-There is [a setup program for Linux](INSTALL.md#linux) that makes the mod start in Steam's Proton. It looks for Steam where the usual packages, Flatpak and Snap put it. Every build is tested on Linux: installing and uninstalling, and that Wine, which Proton is made from, loads the mod's `hid.dll`.
+There is [a setup program for Linux](INSTALL.md#linux). It looks for Steam where the usual packages, Flatpak and Snap put it. Steam's Proton then loads the mod's `hid.dll` from the game folder without any setting; Proton 6.3 and later do that. Every build is tested on Linux: installing and uninstalling, and that Wine, which Proton is made from, loads the installed mod.
 
 What those tests cannot show is how the mod's features look and sound in Proton. Nobody has told us about playing with it there yet, on a PC or on a Steam Deck. If you do, [open an issue](https://github.com/flopsy2iqq/sotf-complete/issues/new/choose) and add the log archive.
 

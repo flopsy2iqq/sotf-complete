@@ -10,7 +10,6 @@ use crate::ini::{self, Quality};
 use crate::manifest::{Entry, Manifest};
 use crate::package::Package;
 use crate::paths::{replace, within};
-use crate::proton::Written;
 use crate::{os, BACKUP_DIR, HID, INI, MANIFEST, SETUP, VERSION};
 
 pub struct Request<'a> {
@@ -65,12 +64,7 @@ fn copy(request: &Request, undo: &mut Undo) -> Step<Option<Done>> {
     };
     // An unreadable record is replaced by a new one.
     let old = Manifest::load(game).ok().flatten();
-    let mut manifest = Manifest {
-        version: VERSION.into(),
-        files: Vec::new(),
-        backups: old.iter().flat_map(|m| m.backups.clone()).collect(),
-        proton: old.as_ref().and_then(|m| m.proton),
-    };
+    let mut manifest = Manifest { version: VERSION.into(), files: Vec::new(), backups: old.iter().flat_map(|m| m.backups.clone()).collect() };
     let mut done = Done::default();
 
     let foreign = match game::hid(game, old.as_ref()).map_err(at(HID))? {
@@ -128,13 +122,6 @@ fn copy(request: &Request, undo: &mut Undo) -> Step<Option<Done>> {
     undo.write(&within(game, MANIFEST), manifest.to_text().as_bytes()).map_err(at(MANIFEST))?;
     undo.write(&within(game, HID), &dll.bytes).map_err(at(HID))?;
     Ok(Some(done))
-}
-
-/// Adds what was written into the registry of the game's Wine prefix to the record.
-pub fn record(game: &Path, written: Written) -> io::Result<()> {
-    let mut manifest = Manifest::load(game)?.ok_or(io::ErrorKind::NotFound)?;
-    manifest.proton = Some(written);
-    replace(&within(game, MANIFEST), manifest.to_text().as_bytes())
 }
 
 /// The user's ini with the new options, or the default one.

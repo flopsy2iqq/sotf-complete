@@ -13,7 +13,7 @@ use crate::manifest::Manifest;
 use crate::package::{self, Package, Problem};
 use crate::paths::{self, local, within};
 use crate::ui::{ask, Tone, Ui};
-use crate::{logs, os, proton, steam, tr, uninstall};
+use crate::{logs, os, steam, tr, uninstall};
 use crate::{GAME, GAME_EXE, HID, INI, ISSUES, MANIFEST, MOD, PROGRAM, SETUP, VERSION};
 
 /// The PC around the program. The tests put in their own.
@@ -30,8 +30,8 @@ pub struct Env {
     pub elevated: bool,
     /// Runs the program again with administrator rights and these arguments.
     pub elevate: Box<dyn Fn(&[OsString]) -> io::Result<i32>>,
-    /// Whether Proton runs for a Wine prefix. `None` on Windows, where there is none.
-    pub proton_busy: Option<Box<dyn Fn(&Path) -> bool>>,
+    /// Whether this is Linux, where Steam's Proton runs the game.
+    pub linux: bool,
 }
 
 impl Env {
@@ -47,15 +47,8 @@ impl Env {
             writable: Box::new(paths::writable),
             elevated: os::elevated(),
             elevate: Box::new(move |args| os::run_as_administrator(&again, args)),
-            #[cfg(windows)]
-            proton_busy: None,
-            #[cfg(unix)]
-            proton_busy: Some(Box::new(os::proton_busy)),
+            linux: cfg!(unix),
         }
-    }
-
-    fn linux(&self) -> bool {
-        self.proton_busy.is_some()
     }
 
     fn folder(&self) -> &Path {
@@ -70,7 +63,7 @@ pub fn run(args: &Args, env: &Env, ui: &mut dyn Ui) -> i32 {
         return 0;
     }
     say_title(ui);
-    if env.linux() && env.elevated {
+    if env.linux && env.elevated {
         let lang = ui.lang();
         ui.say(
             Tone::Bad,
@@ -158,7 +151,7 @@ fn find_game(args: &Args, env: &Env, ui: &mut dyn Ui) -> Option<PathBuf> {
         return Some(game);
     }
     if ui.interactive() {
-        let text = if env.linux() {
+        let text = if env.linux {
             tr!(lang, "The game was not found through Steam. Choose its folder.", "Через Steam игра не нашлась. Выберите её папку.")
         } else {
             tr!(
@@ -170,7 +163,7 @@ fn find_game(args: &Args, env: &Env, ui: &mut dyn Ui) -> Option<PathBuf> {
         ui.say(Tone::Plain, &text);
         return pick(ui, None);
     }
-    let example = if env.linux() { "/games/steamapps/common/" } else { "D:\\Games\\" };
+    let example = if env.linux { "/games/steamapps/common/" } else { "D:\\Games\\" };
     ui.say(
         Tone::Bad,
         &tr!(
@@ -350,7 +343,7 @@ fn hand_over(game: &Path, args: &[&str], env: &Env, ui: &mut dyn Ui) -> Option<b
     let folder = game.display();
     match (env.writable)(game) {
         Ok(true) => return None,
-        no if env.linux() => {
+        no if env.linux => {
             let why = no.err().map(|e| format!(": {e}")).unwrap_or_default();
             ui.say(
                 Tone::Bad,
@@ -480,11 +473,7 @@ fn install(game: &Path, quality: Option<Quality>, yes: bool, env: &Env, ui: &mut
     }
     match install::install(&Request { game, package: &package, exe: &env.exe, quality, replace_foreign }) {
         Ok(done) => {
-            say_changes(game, done, ui);
-            if !load_in_proton(game, yes, env, ui) {
-                return false;
-            }
-            say_installed(game, env, ui);
+            say_installed(game, done, env, ui);
             if env.elevated {
                 say_protected(ui, false);
             }
@@ -531,88 +520,7 @@ fn say_protected(ui: &mut dyn Ui, sure: bool) {
     ui.say(Tone::Warn, &text);
 }
 
-/// The step only Linux needs: Proton has to be told to load the mod's hid.dll. False
-/// when the game does not load it yet.
-fn load_in_proton(game: &Path, yes: bool, env: &Env, ui: &mut dyn Ui) -> bool {
-    let Some(busy) = &env.proton_busy else { return true };
-    let lang = ui.lang();
-    loop {
-        let stop = match proton::switch_on(game, busy) {
-            Ok(None) => return true,
-            Ok(Some(written)) => match install::record(game, written) {
-                Ok(()) => return true,
-                Err(e) => proton::Stop::Failed(within(game, MANIFEST), e),
-            },
-            Err(stop) => stop,
-        };
-        let later = matches!(stop, proton::Stop::NoPrefix(_) | proton::Stop::Busy);
-        ui.say(if later { Tone::Warn } else { Tone::Bad }, &proton_text(&stop, ui));
-        if later && ui.interactive() && !yes {
-            ui.say(Tone::Title, &tr!(lang, "Then press Enter here to go on. Esc stops.", "Затем нажмите здесь Enter, и установка продолжится. Esc: прервать."));
-            if enter(ui) {
-                continue;
-            }
-        }
-        let text = if matches!(stop, proton::Stop::NoLibrary | proton::Stop::Theirs(_)) {
-            tr!(
-                lang,
-                "The mod's files are in the game folder, but the game loads them only after that change.",
-                "Файлы мода лежат в папке игры, но игра начнёт их загружать только после этого изменения."
-            )
-        } else {
-            tr!(
-                lang,
-                "The mod's files are in the game folder, but the game does not load them yet. Do what is said above, then run this program again.",
-                "Файлы мода лежат в папке игры, но игра их пока не загружает. Сделайте то, что написано выше, и запустите программу ещё раз."
-            )
-        };
-        ui.say(Tone::Bad, &text);
-        return false;
-    }
-}
-
-/// Waits for Enter; false for Escape, 0, or when nobody is there.
-fn enter(ui: &mut dyn Ui) -> bool {
-    loop {
-        match ui.key() {
-            Some('\r' | '\n') => return true,
-            Some('\u{1b}' | '0') | None => return false,
-            Some(_) => {}
-        }
-    }
-}
-
-fn proton_text(stop: &proton::Stop, ui: &dyn Ui) -> String {
-    let lang = ui.lang();
-    match stop {
-        proton::Stop::NoPrefix(_) => tr!(
-            lang,
-            "One step is left. Proton makes its own folder for the game at the first start, and it is not there yet. Start the game once through Steam, wait for the main menu and close the game.",
-            "Остался один шаг. При первом запуске Proton создаёт для игры свою папку, и её пока нет. Запустите игру один раз через Steam, дождитесь главного меню и закройте игру."
-        ),
-        proton::Stop::Busy => tr!(
-            lang,
-            "Proton is still running for this game. Close the game and whatever was started with it. If nothing is open, wait a minute or restart the computer.",
-            "Proton для этой игры ещё работает. Закройте игру и всё, что запущено вместе с ней. Если ничего не открыто, подождите минуту или перезагрузите компьютер."
-        ),
-        proton::Stop::NoLibrary => tr!(
-            lang,
-            "This folder is not in a Steam library, so the program does not know which Proton folder belongs to it. In Steam, right-click the game, Properties, and put this into the launch options: WINEDLLOVERRIDES=\"hid=n,b\" %command%",
-            "Эта папка не в библиотеке Steam, и программа не знает, какая папка Proton к ней относится. В Steam щёлкните по игре правой кнопкой, выберите «Свойства» и впишите в параметры запуска: WINEDLLOVERRIDES=\"hid=n,b\" %command%"
-        ),
-        proton::Stop::Theirs(value) => tr!(
-            lang,
-            "Proton is already set to load hid.dll as \"{value}\" for this game, and that setting is not from this program, so it stays. The mod needs \"native,builtin\". Change it in winecfg, on the page Libraries.",
-            "В Proton для этой игры уже задано, как загружать hid.dll: «{value}». Это сделала не эта программа, поэтому настройка остаётся. Моду нужно «native,builtin». Измените её в winecfg на вкладке «Библиотеки»."
-        ),
-        proton::Stop::Failed(path, e) => {
-            let path = path.display();
-            tr!(lang, "{path} could not be changed: {e}", "Не удалось изменить {path}: {e}")
-        }
-    }
-}
-
-fn say_changes(game: &Path, done: install::Done, ui: &mut dyn Ui) {
+fn say_installed(game: &Path, done: install::Done, env: &Env, ui: &mut dyn Ui) {
     let lang = ui.lang();
     if let Some(backup) = done.backup {
         let backup = local(&backup);
@@ -633,24 +541,20 @@ fn say_changes(game: &Path, done: install::Done, ui: &mut dyn Ui) {
             ),
         );
     }
-}
-
-fn say_installed(game: &Path, env: &Env, ui: &mut dyn Ui) {
-    let lang = ui.lang();
     let setup = within(game, SETUP);
     let setup = setup.display();
     ui.say(Tone::Good, &tr!(lang, "Installed. Start the game as usual.", "Установлено. Запускайте игру как обычно."));
-    if env.linux() {
+    if env.linux {
         ui.say(
             Tone::Plain,
             &tr!(
                 lang,
-                "Proton loads the mod by itself now, and Steam needs no launch options for it.",
-                "Proton теперь сам загружает мод, параметры запуска в Steam для него не нужны."
+                "Proton loads the mod by itself: Steam needs no launch options for it.",
+                "Proton загружает мод сам: параметры запуска в Steam для него не нужны."
             ),
         );
     }
-    let archive = if env.linux() { "tar.gz" } else { "zip" };
+    let archive = if env.linux { "tar.gz" } else { "zip" };
     ui.say(
         Tone::Plain,
         &tr!(
@@ -665,12 +569,12 @@ fn open_package(env: &Env, ui: &mut dyn Ui) -> Option<Package> {
     let lang = ui.lang();
     let text = match package::open(env.folder()) {
         Ok(Some(package)) => return Some(package),
-        Ok(None) if env.linux() => tr!(
+        Ok(None) if env.linux => tr!(
             lang,
             "The folder \"files\" is not next to this program. Unpack the whole archive first, then start {PROGRAM} from the unpacked folder.",
             "Рядом с программой нет папки «files». Сначала распакуйте весь архив, затем запустите {PROGRAM} из распакованной папки."
         ),
-        Err(problem) if env.linux() => {
+        Err(problem) if env.linux => {
             let (Problem::Missing(file) | Problem::Changed(file) | Problem::Unknown(file) | Problem::Unreadable(file, _)) = &problem;
             let file = local(file);
             tr!(
@@ -756,13 +660,6 @@ fn uninstall(game: &Path, yes: bool, env: &Env, ui: &mut dyn Ui) -> bool {
     let keep = yes
         || !uninstall::has_settings(game)
         || ask(ui, &tr!(lang, "Keep your settings and the mod's logs?", "Оставить ваши настройки и логи мода?"), true) != Some(false);
-    if let (Some(busy), Some(written)) = (&env.proton_busy, manifest.proton) {
-        if let Err(stop) = proton::switch_off(game, written, busy) {
-            ui.say(Tone::Bad, &proton_text(&stop, ui));
-            nothing_changed(ui);
-            return false;
-        }
-    }
     match uninstall::uninstall(game, &manifest, keep, &env.exe) {
         Ok(report) => say_removed(game, keep, &report, ui),
         Err(e) => {

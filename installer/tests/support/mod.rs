@@ -90,31 +90,6 @@ pub fn fake_game(temp: &Temp) -> PathBuf {
     game
 }
 
-/// A registry file the way wineserver writes it.
-pub const USER_REG: &str = "WINE REGISTRY Version 2
-;; All keys relative to \\\\User\\\\S-1-5-21-0-0-0-1000
-
-#arch=win64
-
-[Control Panel\\\\Desktop] 1766800000
-#time=1dc76b0a1b2c3d4
-\"FontSmoothing\"=\"2\"
-\"UserPreferencesMask\"=hex:10,00,02,80,10,00,02,80,10,00,02,80,10,00,02,80,10,\\
-  00,02,80
-
-[Software\\\\Wine\\\\DllOverrides] 1766800000
-#time=1dc76b0a1b2c3d4
-\"*d3dcompiler_47\"=\"native\"
-@=\"\\x43f\\x440\"
-";
-
-/// The Wine prefix that Steam makes for `fake_game`; returns its registry file.
-pub fn fake_prefix(temp: &Temp) -> PathBuf {
-    let file = temp.join("SteamLibrary\\steamapps\\compatdata\\1326470\\pfx\\user.reg");
-    write(&file, USER_REG);
-    file
-}
-
 /// The mod's DLL: it exports what the game imports and carries the mod's name.
 pub fn our_dll(salt: &str) -> Vec<u8> {
     dll(&format!("sotf-complete {salt}"), HID_IMPORTS, &[("KERNEL32.dll", &["Sleep"])])
@@ -180,7 +155,7 @@ pub fn env(temp: &Temp, exe: &Path) -> Env {
         writable: Box::new(|_| Ok(true)),
         elevated: false,
         elevate: Box::new(|_| panic!("asked for administrator rights")),
-        proton_busy: None,
+        linux: false,
     }
 }
 

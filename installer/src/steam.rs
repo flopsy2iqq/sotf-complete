@@ -131,3 +131,13 @@ pub fn build_id(game: &Path) -> Option<String> {
     let id = app_value(game.parent()?.parent()?, "buildid")?;
     id.bytes().all(|b| b.is_ascii_digit()).then_some(id)
 }
+
+/// The Proton that ran the game last, and a folder inside of it. `None` where the
+/// game has not run in one.
+pub fn proton(game: &Path) -> Option<String> {
+    let data = game.parent()?.parent()?.join("compatdata").join(STEAM_APP);
+    let version = fs::read_to_string(data.join("version")).ok()?;
+    // The second line of config_info is that folder.
+    let info = read(&data.join("config_info"));
+    Some(format!("{} ({})", version.trim(), info.lines().nth(1).unwrap_or("?")))
+}

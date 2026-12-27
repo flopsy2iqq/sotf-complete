@@ -7,8 +7,10 @@
 //! Nothing is downloaded, and nothing outside the game folder is changed, except
 //! that the log archive goes to the desktop.
 //!
-//! On Linux the game runs in Steam's Proton, and one entry in the registry of the
-//! game's Wine prefix is added, which uninstalling takes out again (`proton`).
+//! On Linux the game runs in Steam's Proton. Wine gives a program its own copy of a
+//! DLL before one in the program's folder, but not with hid.dll, which Wine marks as
+//! one where the program's own comes first (`--prefer-native` in dlls/hid/Makefile.in,
+//! since 2021). So the same files work there, and Proton needs no setting.
 
 pub mod app;
 pub mod cli;
@@ -26,14 +28,12 @@ pub mod package;
 pub mod paths;
 pub mod pe;
 pub mod privacy;
-pub mod proton;
 pub mod sha256;
 pub mod steam;
 pub mod ui;
 pub mod uninstall;
 #[cfg(windows)]
 pub mod win32;
-pub mod wine_reg;
 pub mod zip;
 
 /// The functions of the system the program runs on: the same names on both.
