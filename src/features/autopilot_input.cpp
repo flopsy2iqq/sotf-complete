@@ -211,6 +211,10 @@ Vec3 MiddleOf(const Found& found) {
     return renderer ? BoundsOf(renderer).center : found.position;
 }
 
+constexpr const char* kLookUsage =
+    "look YAW PITCH, look at X Y Z, look at here METRES [SIDEWAYS], look at built [NUMBER] [METRES HIGHER], "
+    "look at CLASS [NUMBER]";
+
 struct Aim {
     std::optional<Vec3> point;  // else the angles
     cinema::Angles angles, sent;
@@ -220,20 +224,26 @@ Aim aim;
 void ReadAim(const Args& a, const Frame& f) {
     aim = {};
     if (!Same(a[0], "at")) {
-        if (a.size() != 2) Fail("look YAW PITCH, look at X Y Z, look at CLASS [NUMBER], look at built [NUMBER]");
+        if (a.size() != 2) Fail(kLookUsage);
         aim.angles = {Number(a[0]), std::clamp(Number(a[1]), -89.0f, 89.0f), 0};
         return;
     }
-    if (a.size() == 4) {
-        aim.point = Vec3{Number(a[1]), Number(a[2]), Number(a[3])};
-        return;
-    }
-    if (a.size() < 2 || a.size() > 3) Fail("look at X Y Z, look at CLASS [NUMBER], look at built [NUMBER]");
+    if (a.size() < 2) Fail(kLookUsage);
     const auto number = static_cast<size_t>(a.size() > 2 ? std::max(1.0f, Number(a[2])) : 1);
     if (Same(a[1], "built")) {
         Vec3 point{};
         if (!BuiltPoint(number, f.cameraPos, &point)) Fail("this script has not put up that many logs that still stand");
+        if (a.size() > 3) point.y += Number(a[3]);
         aim.point = point;
+    } else if (Same(a[1], "here")) {
+        // The ground in front of the player, wherever that is.
+        if (a.size() < 3) Fail(kLookUsage);
+        const Vec3 forward = Normalized({f.cameraForward.x, 0, f.cameraForward.z});
+        const float aside = a.size() > 3 ? Number(a[3]) : 0;
+        aim.point = Ground(f.playerPos + forward * Number(a[2]) + Vec3{forward.z, 0, -forward.x} * aside, false);
+    } else if (a.size() == 4) {
+        aim.point = Vec3{Number(a[1]), Number(a[2]), Number(a[3])};
+        return;
     } else {
         const auto list = Nearest(a[1], f.playerPos, number);
         if (list.size() < number) Fail("there are not that many near by");
@@ -323,7 +333,7 @@ bool InputReady(std::string* error) { return sc_bindings.Resolve(error); }
 
 std::vector<MoreCommand> InputCommands() {
     return {
-        {"look", 2, 4, 8, true, &Look, "look YAW PITCH, look at X Y Z, look at CLASS [NUMBER], look at built [NUMBER]"},
+        {"look", 2, 4, 8, true, &Look, kLookUsage},
         {"key", 1, 2, 10, false, &PressKey, "key NAME [SECONDS], key NAME down|up"},
         {"menu", 1, 2, 60, false, &Menu, "menu pause, menu options, menu tab NAME, menu back"},
     };

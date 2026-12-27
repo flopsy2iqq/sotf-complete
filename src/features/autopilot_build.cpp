@@ -302,7 +302,10 @@ constexpr int kMostRings = 60, kSpotsAtOnce = 6;
 bool Clearing(const Args& a, const Frame& f, const Step& s) {
     static Search search;
     const float radius = std::clamp(a.empty() ? 5.0f : Number(a[0]), 2.0f, 15.0f);
-    if (s.first) search = {f.playerPos, f.playerPos, 0, 0};
+    if (s.first) {
+        search = {f.playerPos, f.playerPos, 0, 0};
+        Built().clear();  // a new site: logs are counted from here
+    }
     if (f.now < s.retryAt) return false;
     if (s.step == 1) {
         Vec3 here = search.at;
@@ -398,6 +401,7 @@ void ForgetBuilding() {
     Obj* action = unity::OrNull(Holding().Get());
     Holding().Reset();
     if (action && PlanInHand(action)) DropPlan(action);
+    build::ForgetState();
 }
 
 }  // namespace sc::autopilot
