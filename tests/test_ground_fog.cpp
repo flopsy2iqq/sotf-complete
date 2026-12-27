@@ -57,7 +57,7 @@ TEST(GroundFog_AMorningLayerLiesOnTheBottomOfTheValley) {
     w.game.frame.hour = 7;
     w.game.Ticks(30, 0.1f);
     CHECK_EQ(w.Weight("sotf-complete haze"), 1.0f);
-    CHECK(About(w.Value("Fog", "meanFreePath"), 50, 0.1f));
+    CHECK(About(w.Value("Fog", "meanFreePath"), 60, 0.1f));
     CHECK(About(w.Value("Fog", "baseHeight"), 90, 0.1f));
     CHECK(About(w.Value("Fog", "maximumHeight"), 180, 0.1f));
     CHECK(About(w.Value("Fog", "depthExtent"), 120));  // light shafts further away
@@ -88,7 +88,7 @@ TEST(GroundFog_NoLongShaftsOnASlowComputer) {
     w.game.frame.tier = sc::Tier::kLow;
     w.game.frame.hour = 7;
     w.game.Ticks(30, 0.1f);
-    CHECK(About(w.Value("Fog", "meanFreePath"), 50, 0.1f));
+    CHECK(About(w.Value("Fog", "meanFreePath"), 60, 0.1f));
     CHECK(!w.Overrides("Fog", "depthExtent"));
 }
 
@@ -165,7 +165,7 @@ TEST(GroundFog_WetGroundSteams) {
     w.game.Ticks(5, 0.1f);
     CHECK(w.globals[w.density] > 0.7f && w.globals[w.density] < 0.9f);
     w.game.Ticks(20, 0.1f);
-    CHECK(w.Value("Fog", "meanFreePath") < 50 / 0.4f);  // more than on a dry day
+    CHECK(w.Value("Fog", "meanFreePath") < 60 / 0.4f);  // more than on a dry day
 }
 
 TEST(GroundFog_ChangesSlowly) {

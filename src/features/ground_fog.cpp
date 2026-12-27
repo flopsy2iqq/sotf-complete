@@ -63,7 +63,7 @@ float LayerOfHour(float hour) {
 
 // The layer at full strength, in metres. HDRP lets fog thin out by a factor of
 // 1000 between the base and the top.
-constexpr float kNear = 50;     // the mean free path at the bottom
+constexpr float kNear = 60;     // the mean free path at the bottom
 constexpr float kHeight = 90;   // from the bottom to the top
 // Mist fills valleys, not mountains. Up there one looks down on it, instead of
 // standing in it with the sun in the eyes. The highest lake lies at 245 m.
@@ -202,13 +202,14 @@ private:
         FollowValley(frame);
         // The game's haze turns into the layer while the first fifth of it comes.
         const float ours = Clamp01(shown_ * 5);
-        // A low sun is right in the picture, with fog that throws its light
-        // forward it burns out. In the evening it is always low.
+        // Fog that throws the light forward makes the shafts, but in a clearing
+        // with the sun ahead it burns the picture out: 0.5 did. In the evening
+        // the sun is always low, right in the picture.
         const float evening = InverseLerp(15, 18, frame.hour);
         hdrp::Override(distance_.Get(), 1 / ((1 - ours) / game_.distance + shown_ / kNear));
         hdrp::Override(bottom_.Get(), Lerp(game_.bottom, valley_, ours));
         hdrp::Override(top_.Get(), Lerp(game_.top, valley_ + kHeight, ours));
-        hdrp::Override(forward_.Get(), Lerp(game_.forward, Lerp(0.5f, 0.05f, evening), ours));
+        hdrp::Override(forward_.Get(), Lerp(game_.forward, Lerp(0.3f, 0.05f, evening), ours));
         hdrp::Override(sky_.Get(), Lerp(game_.sky, std::min(game_.sky, 0.5f), ours));
         // Light shafts exist only this far from the camera. The number of cells
         // stays the same, they get longer.

@@ -123,6 +123,7 @@ put everything back.
 | `volume CLASS FIELD VALUE...`, `volume off` | Overrides a parameter of a volume component, above the game's own volumes. |
 | `field CLASS FIELD ?`, `field CLASS FIELD VALUE`, `field CLASS FIELD off` | The same for a number in the nearest object of a class. |
 | `resolution W H`, `resolution off` | A window of that size, also one larger than the screen, for films. The game saves the size when it closes, so end with `off`. |
+| `canvas W H`, `canvas off` | The camera draws into a picture of that size instead of onto the screen, without the interface. For films in 4K: see [A film in 4K](#a-film-in-4k). |
 | `places` | The game's own list of places, and the times of the keys that are held. |
 
 ### Keys
@@ -134,6 +135,25 @@ put everything back.
   the mod's own hotkeys, which ask Windows, do not see them either.
 - The game takes keys only while its window is in front. When it is not, the command fails.
 - All of them go up when the script ends or fails and when the window goes to the back.
+
+### A film in 4K
+
+`record` writes each frame as a PNG, which takes about 0.7 seconds in 4K. While a canvas is there it hands the bare frames to a program that is waiting for them instead, and that is about seventeen times as fast:
+
+```
+python tools/film_server.py <ffmpeg.exe> <folder>
+```
+
+```
+quality high
+canvas 3840 2160
+record lake 60
+path lake.txt 8
+record off
+canvas off
+```
+
+The result is `<folder>\lake.mkv`, encoded by the graphics card (NVENC). Set the quality by hand first: 4K is slow, and on `auto` the mod would step down while you film. A script that stops puts the canvas away, so begin a new one with `canvas` again.
 
 ## The scripts in tools/autopilot
 
