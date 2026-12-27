@@ -5,11 +5,10 @@ using namespace sc_test;
 namespace {
 
 struct StormWorld : LightWorld {
-    Obj* clouds = nullptr;
+    Obj *clouds = nullptr, *moon = nullptr;
     StormWorld() : LightWorld("storm_light") {
-        const std::string cls = "Sons.Atmosphere.CloudManager";
-        clouds = game.Component(game.NewGameObject("CloudsSystem", {cls}), cls);
-        game.StaticField<Obj*>(cls, "_instance") = clouds;
+        moon = NewLight("MoonLight", 45);
+        clouds = Sky(sun, moon);
         game.Set(DataOf(sun), "volumetricDimmer", 3.0f);
     }
     void Storm(float factor) { game.Field<float>(clouds, "_currentCloudStormFactor") = factor; }
@@ -75,14 +74,15 @@ TEST(StormLight_NotAtNightAndNotInACave) {
     CHECK(About(w.Dimmer(), 1, 1e-3f));
 }
 
-TEST(StormLight_TheSunGetsItsStrengthBackWhenTheMoonRises) {
+TEST(StormLight_LeavesTheMoonToTheNight) {
     StormWorld w;
     w.Storm(0.7f);
     w.game.Ticks(110, 0.1f);
-    Obj* sunData = w.DataOf(w.sun);
-    w.sun = w.NewLight("MoonLight", 45);
-    w.game.Ticks(1, 0.1f);
-    CHECK_EQ(w.game.Get<float>(sunData, "lightDimmer"), 1.0f);
+    w.game.On("Sons.Atmosphere.SunLightManager::GetLight", [&](Call& c) { c.Return(w.moon); });
+    w.game.frame.night = true;
+    w.game.Ticks(110, 0.1f);
+    CHECK_EQ(w.game.Get<float>(w.DataOf(w.moon), "lightDimmer"), 1.0f);
+    CHECK(About(w.Dimmer(), 1, 1e-3f));
 }
 
 TEST(StormLight_PutsEverythingBack) {

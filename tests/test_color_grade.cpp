@@ -54,7 +54,7 @@ TEST(ColorGrade_LowSunIsWarmAndNightIsNot) {
     w.game.frame.night = true;
     w.game.Ticks(300, 0.1f);
     CHECK(w.Highlights().r < 0.5f && w.Highlights().b > 0.5f);
-    CHECK(About(w.Shade(), -0.4f));  // nights are for night_mood
+    CHECK(w.Shade() > -0.34f && w.Contrast() < 30);  // softer than the game
 }
 
 TEST(ColorGrade_NoTintIsStrong) {

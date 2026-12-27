@@ -1,9 +1,9 @@
 // Colours that follow the hour and the weather.
 //
 // The game has one look for the whole day. This adds small steps on top of it:
-// clear colours by day, warm light while the sun is low, cool shadows at night,
-// paler colours in the rain, and by day a little light in the deepest shade,
-// which the game darkens by 40 %. The steps are added to the values the game's
+// clear colours by day, warm light while the sun is low, softer contrast and cool
+// shadows at night, paler colours in the rain, and a little light in the deepest
+// shade, which the game darkens by 40 %. The steps are added to the values the game's
 // volumes give at this hour, and small enough to look like light and not like a
 // filter.
 //
@@ -38,7 +38,7 @@ struct Mood {
 };
 constexpr Mood kDay{8, 7, 0.08f, {-0.006f, 0, 0.012f}, {0.010f, 0.004f, -0.008f}};
 constexpr Mood kLowSun{6, 9, 0.16f, {-0.012f, -0.002f, 0.022f}, {0.045f, 0.008f, -0.045f}};
-constexpr Mood kNight{4, -2, 0, {-0.012f, 0, 0.022f}, {-0.004f, 0, 0.008f}};
+constexpr Mood kNight{-6, 0, 0.12f, {-0.012f, 0, 0.022f}, {-0.004f, 0, 0.008f}};
 constexpr Mood kRain{2, -4, 0.08f, {-0.006f, 0, 0.010f}, {-0.006f, 0.001f, 0.006f}};
 
 Mood Mix(const Mood& a, const Mood& b, float t) {

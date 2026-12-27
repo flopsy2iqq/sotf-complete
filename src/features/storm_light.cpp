@@ -16,6 +16,7 @@ namespace {
 SC_BINDINGS("storm_light");
 SC_CLASS(CloudManager, "Sons.Atmosphere", "CloudManager");
 SC_FIELD(CloudInstance, CloudManager, "static Sons.Atmosphere.CloudManager _instance", Obj*);
+SC_FIELD(CloudSun, CloudManager, "UnityEngine.Light _sunLight", Obj*);
 SC_FIELD(StormFactor, CloudManager, "System.Single _currentCloudStormFactor", float);
 SC_CLASS(Exposure, "UnityEngine.Rendering.HighDefinition", "Exposure");
 SC_FIELD(Compensation, Exposure, "UnityEngine.Rendering.FloatParameter compensation", Obj*);
@@ -50,7 +51,7 @@ public:
         storm_ = MoveTowards(storm_, frame.night ? 0 : storm, frame.dt / 10);
         seen_ = MoveTowards(seen_, outside ? 1.0f : 0.0f, frame.dt / 1.5f);
 
-        DimSun(1 - 0.45f * std::min(storm_ * strength, 1.5f));
+        DimSun(clouds ? unity::OrNull(CloudSun.Get(clouds)) : nullptr, 1 - 0.45f * std::min(storm_ * strength, 1.5f));
         const float weight = storm_ * seen_;
         if (weight > 0.003f && !volume_ && frame.now >= retry_) Start(frame);
         if (volume_ && set_ != strength) {
@@ -96,11 +97,10 @@ private:
     }
 
     // The game writes the intensity of the sun and the strength of its shadow
-    // every frame, but not the dimmer.
-    void DimSun(float factor) {
-        Obj* sun = hdrp::SunLight();
+    // every frame, but not the dimmer. The moon's belongs to night_mood.
+    void DimSun(Obj* sun, float factor) {
         const int32_t id = sun ? unity::InstanceId(sun) : 0;
-        if (id != sunId_) {  // the moon has taken over, or another world
+        if (id != sunId_) {  // another world
             PutSunBack();
             if (sun) sun_.Set(hdrp::LightData(sun));
             sunId_ = id;
