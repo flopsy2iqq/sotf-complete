@@ -21,6 +21,7 @@
 // does; the clamping of a ClampedFloatParameter happens only in its property,
 // so keep to its range yourself.
 #include <string>
+#include <vector>
 
 #include "unity.h"
 
@@ -117,6 +118,7 @@ public:
 private:
     unity::OwnObject object_;
     ManagedRef volume_, profile_;
+    std::vector<ManagedRef> components_;  // assets of their own: they do not go with the profile
 };
 
 }  // namespace sc::hdrp
