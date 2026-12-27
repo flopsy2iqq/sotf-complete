@@ -172,6 +172,7 @@ void FakeGame::Build(const std::vector<std::string>& omit) {
     value("UnityEngine", "Matrix4x4", 64), value("UnityEngine", "LayerMask", 4), value("UnityEngine", "RaycastHit", 44);
     value("UnityEngine", "FrameTiming", 88), value("FMOD.Studio", "System", 8);
     value("UnityEngine", "GradientColorKey", 20), value("UnityEngine", "GradientAlphaKey", 8);
+    value("UnityEngine", "ParticleSystem.Particle", 0x84);
     for (const char* c : {"Object", "Component", "Behaviour", "MonoBehaviour", "GameObject", "Transform",
                           "ScriptableObject"})
         g_fake->defineClass("UnityEngine", c, ParentOf(std::string("UnityEngine.") + c), -1);

@@ -1,0 +1,124 @@
+#include "sky_world.h"
+
+using namespace sc_test;
+using sc::runner::State;
+
+namespace {
+
+struct Camp : LifeWorld {
+    FakeSky sky;
+    std::vector<Obj*> fires;
+    explicit Camp(std::vector<std::string> omit = {}) : LifeWorld("fire_smoke", std::move(omit)), sky(game) {
+        game.frame.tier = sc::Tier::kHigh;
+        sky.Wind(0);
+    }
+    // A piece of a building with a place to cook and a fire.
+    Obj* Build(const char* name, Vec3 at, bool cooks = true) {
+        Obj* piece = game.NewGameObject(name, {"Construction.StructureElement"});
+        Obj* fire = game.NewGameObject("FireSphere", {"Rendering.FireParticle"});
+        Obj* hearth = game.NewGameObject("CookingSystem");
+        if (cooks) hearth = game.NewGameObject("CookingSystem", {"Construction.CookingFireNew"});
+        for (Obj* part : {fire, hearth}) sc::unity::SetParent(sc::unity::TransformOf(part), sc::unity::TransformOf(piece));
+        game.Set(game.Component(fire, "UnityEngine.Transform"), "position", at);
+        fires.push_back(game.Component(fire, "Rendering.FireParticle"));
+        List();
+        return fires.back();
+    }
+    void List() { game.StaticField<Obj*>("Rendering.FireParticle", "FireParticles") = game.List(fires); }
+    size_t In(int seconds) {
+        emitted.clear();
+        game.Ticks(seconds * 20, 0.05f);
+        return emitted.size();
+    }
+};
+
+}  // namespace
+
+TEST(FireSmoke_StandsHighInCalmAirAndLeansWithTheWind) {
+    Camp w;
+    w.Build("FireElement(Clone)", {0, 0, 30});
+    CHECK(w.In(30) > 25);
+    CHECK(w.emitted.size() < 40);
+    float calm = 0, leans = 0;
+    for (const Emitted& e : w.emitted) {
+        CHECK(std::hypot(e.position.x, e.position.z - 30) < 0.4f);
+        CHECK(std::fabs(e.position.y - 5) < 0.1f);
+        CHECK(std::fabs(e.velocity.x) < 0.2f);
+        calm += e.velocity.y * e.lifetime / static_cast<float>(w.emitted.size());
+    }
+    CHECK(calm > 35 && calm < 55);
+    w.sky.Wind(0.6f);
+    CHECK(w.In(30) > 0);
+    float high = 0;
+    for (const Emitted& e : w.emitted) {
+        CHECK(e.velocity.x > 1);
+        high += e.velocity.y * e.lifetime / static_cast<float>(w.emitted.size());
+        leans += e.velocity.x * e.lifetime / static_cast<float>(w.emitted.size());
+    }
+    CHECK(high < calm * 0.75f && leans > 20);
+}
+
+TEST(FireSmoke_NotFromTorchesAndBurningGround) {
+    Camp w;
+    w.Build("StandingFireElement(Clone)", {0, 0, 5});
+    w.Build("Something", {3, 0, 5}, false);
+    Obj* ground = w.game.NewGameObject("fire", {"Rendering.FireParticle"});
+    w.fires.push_back(w.game.Component(ground, "Rendering.FireParticle"));
+    w.List();
+    CHECK_EQ(w.In(20), size_t{0});
+}
+
+TEST(FireSmoke_ComesOutAboveTheRoofAndNotOfACave) {
+    Camp w;
+    w.Build("BonFireElement(Clone)", {0, 0, 20});
+    w.roofs.push_back({-5, 5, 15, 25, 7, 0});
+    CHECK(w.In(10) > 0);
+    for (const Emitted& e : w.emitted) CHECK(e.position.y > 7.5f && e.position.y < 8.5f);
+    w.roofs[0].height = 30;  // a mountain
+    w.In(2);
+    CHECK_EQ(w.In(10), size_t{0});
+}
+
+TEST(FireSmoke_GoesOnWhileItsFireIsOnlyUnloaded) {
+    Camp w;
+    w.Build("FireElement(Clone)", {0, 0, 300});
+    CHECK(w.In(10) > 0);
+    w.fires.clear();
+    w.List();
+    CHECK(w.In(10) > 0);
+    // From near one sees that it is out.
+    w.game.frame.cameraPos = {0, 1.7f, 250};
+    w.In(2);
+    CHECK_EQ(w.In(10), size_t{0});
+}
+
+TEST(FireSmoke_TheNearestFiresOnAWeakComputer) {
+    Camp w;
+    w.game.frame.tier = sc::Tier::kLow;
+    w.Build("FireElement(Clone)", {0, 0, 80});
+    w.Build("FireElement(Clone)", {0, 0, 20});
+    CHECK(w.In(20) > 0);
+    for (const Emitted& e : w.emitted) CHECK(e.position.z < 21);
+}
+
+TEST(FireSmoke_AFireThatDiesInTheList) {
+    Camp w;
+    Obj* fire = w.Build("FireElement(Clone)", {0, 0, 20});
+    CHECK(w.In(10) > 0);
+    w.game.Kill(sc::unity::GameObjectOf(fire));
+    w.In(2);
+    CHECK_EQ(w.In(10), size_t{0});
+    CHECK(w.Status().state == State::kRunning);
+}
+
+TEST(FireSmoke_LeavesNothingBehind) {
+    Camp w;
+    w.Build("FireElement(Clone)", {0, 0, 20});
+    w.CheckLeavesNothing([&] { w.game.Ticks(60, 0.1f); });
+}
+
+TEST(FireSmoke_StaysOffWithoutTheListOfFires) {
+    LifeWorld w("fire_smoke", {"Rendering.FireParticle::FireParticles"});
+    w.game.Ticks(3);
+    CHECK(w.Status().state == State::kUnavailable);
+}

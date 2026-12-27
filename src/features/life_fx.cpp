@@ -53,6 +53,9 @@ SC_CLASS(ParticleSystem, "UnityEngine", "ParticleSystem");
 SC_METHOD(EmitOne, ParticleSystem,
           "System.Void Emit_Injected(UnityEngine.ParticleSystem.EmitParams&, System.Int32)",
           void(Obj*, LifeEmitParams*, int32_t));
+SC_METHOD(SetAll, ParticleSystem, "System.Void SetParticles(UnityEngine.ParticleSystem.Particle[], System.Int32)",
+          void(Obj*, Obj*, int32_t));
+SC_CLASS(ParticleStruct, "UnityEngine", "ParticleSystem.Particle");
 SC_CLASS(Renderer, "UnityEngine", "ParticleSystemRenderer");
 SC_METHOD(SetVelocityScale, Renderer, "System.Void set_velocityScale(System.Single)", void(Obj*, float));
 SC_METHOD(SetLargest, Renderer, "System.Void set_maxParticleSize(System.Single)", void(Obj*, float));
@@ -274,6 +277,38 @@ float Draw(Shape shape, float x, float y) {
             const float wide = 0.26f * (1 - 0.55f * u) + 0.05f * Noise(u * 6 + 4, 2);
             return Clamp01((0.86f - std::fabs(u)) * 12) * Clamp01((wide - std::fabs(w)) * 14);
         }
+        case Shape::kLeaf: {
+            // Broadest behind the middle, pointed in front, slightly bent.
+            const float bent = y + 0.16f * x * x - 0.05f;
+            const float along = (x + 0.62f) / 1.46f;  // 0 at the stem, 1 at the point
+            const float wide = along <= 0 || along >= 1 ? 0 : 0.5f * std::sin(3.1416f * std::pow(along, 0.72f)) *
+                                                                  (1 + 0.1f * std::sin(along * 40));
+            const float rib = 1 - 0.3f * Clamp01(1 - std::fabs(bent) * 26);
+            const float blade = Clamp01((wide - std::fabs(bent)) * 16) * rib;
+            const float stem = x < -0.5f && x > -0.92f ? Clamp01(1.4f - std::fabs(bent) * 28) : 0;
+            return std::max(blade, stem);
+        }
+        case Shape::kSeed: {
+            // Hairs from one point upwards, the seed on a thread below.
+            const float dx = x, dy = y + 0.12f, d = std::hypot(dx, dy);
+            const float angle = std::atan2(dx, dy);  // 0 is up
+            const float hair = std::fabs(std::sin(angle * 6.5f));
+            float v = std::fabs(angle) < 1.45f ? Clamp01(1.3f - hair * d * 5.5f) * SmoothStep((0.86f - d) * 5) * 0.75f : 0;
+            v = std::max(v, 0.35f * Clamp01(1 - d / 0.8f) * (angle > -1.6f && angle < 1.6f ? 1.0f : 0.0f));
+            if (y < 0 && y > -0.75f) v = std::max(v, Clamp01(1 - std::fabs(x) * 22) * 0.8f);
+            const float seed = std::hypot(x / 0.07f, (y + 0.76f) / 0.13f);
+            return std::max(v, Clamp01((1.2f - seed) * 3)) * SmoothStep((1 - r) * 12);
+        }
+        case Shape::kMoth: {
+            const float side = std::fabs(x);
+            const auto wing = [&](float cx, float cy, float rx, float ry, float turn) {
+                const float c = std::cos(turn), s = std::sin(turn), px = side - cx, py = y - cy;
+                return Clamp01((1 - std::hypot((px * c + py * s) / rx, (py * c - px * s) / ry)) * 5);
+            };
+            const float front = wing(0.42f, 0.22f, 0.46f, 0.23f, 0.5f), back = wing(0.3f, -0.24f, 0.32f, 0.22f, -0.5f);
+            const float body = Clamp01((1 - std::hypot(x / 0.1f, y / 0.5f)) * 4);
+            return std::max(std::max(front, back * 0.85f) * 0.85f, body);
+        }
     }
     return 0;
 }
@@ -301,6 +336,7 @@ bool Emitter::Make(const Recipe& recipe, double now) {
         nextTry_ = now + kAskAgain;
         return false;
     }
+    most_ = look.maxParticles;
     LifeModule module{system_.System()};
     // Out of sight a system pauses; its particles would still be there, minutes
     // old, when the player turns round.
@@ -358,12 +394,36 @@ void Emitter::Put(const Particle& p) const {
     EmitOne(system, &e, 1);
 }
 
+void Emitter::Show(const std::vector<Particle>& particles) {
+    Obj* system = system_.System();
+    if (!system) return;
+    if (!shown_) shown_.Set(Il2CppApi::Get().NewArray(ParticleStruct.Get(), static_cast<size_t>(most_)));
+    const auto out = unity::ArrayItems<LifeParticle>(shown_.Get());
+    const size_t count = std::min(particles.size(), out.size());
+    for (size_t i = 0; i < count; ++i) {
+        const Particle& p = particles[i];
+        LifeParticle one{};
+        one.position = p.position;
+        one.rotation = {0, 0, p.rotation};
+        one.startSize = {p.size, p.size, p.size};
+        // In the middle of its life, where nothing fades it.
+        one.lifetime = 5;
+        one.startLifetime = 10;
+        one.seed = static_cast<uint32_t>(i) + 1;
+        const float channels[] = {p.color.r, p.color.g, p.color.b, p.color.a};
+        for (int c = 0; c < 4; ++c) one.color[c] = static_cast<uint8_t>(Clamp01(channels[c]) * 255 + 0.5f);
+        out[i] = one;
+    }
+    SetAll(system, shown_.Get(), static_cast<int32_t>(count));
+}
+
 void Emitter::Destroy() {
     system_.Destroy();
     if (material_) unity::Destroy(material_.Get());
     if (texture_) unity::Destroy(texture_.Get());
     material_.Reset();
     texture_.Reset();
+    shown_.Reset();
     nextTry_ = -1e9;
     told_ = false;
 }
