@@ -84,6 +84,8 @@ Windows may warn about the program, because it is not signed. **[docs/INSTALL.md
 
 To update, run the setup program of the new version: your settings are kept. To uninstall, start `sotf-complete-setup.exe` in `<game>\sotf-complete` and press **3**.
 
+<img src="docs/media/wide-gorge.jpg" alt="A gorge in a storm, the rain takes the distance away" width="100%">
+
 ## Settings
 
 `<game>\sotf-complete\sotf-complete.ini` holds every setting with a comment. Each feature is `on`, `off` or `auto`. `auto` means on, unless you have another mod that does the same thing. You can edit the file while the game runs, or change everything inside the game: **Options**, tab **SOTF-COMPLETE**.
