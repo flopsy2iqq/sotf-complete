@@ -428,7 +428,9 @@ fn the_archive_opens_with_the_tar_of_windows() {
     write(&path, archive.finish());
     let out = temp.join("out");
     fs::create_dir_all(&out).unwrap();
-    let done = Command::new(win32::system_dir().join("tar.exe")).arg("-xf").arg(&path).current_dir(&out).output().unwrap();
+    // A relative name, because tar.exe on an English Windows cannot open a path with
+    // Cyrillic letters.
+    let done = Command::new(win32::system_dir().join("tar.exe")).args(["-xf", "../a.zip"]).current_dir(&out).output().unwrap();
     assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
     assert_eq!(names(&out), ["empty.txt", "sotf-complete\\sotf-complete.log"]);
     assert_eq!(read(&out.join("sotf-complete\\sotf-complete.log")), "строка\r\n".repeat(1000));

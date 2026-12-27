@@ -47,7 +47,7 @@ jobs:
       # The runner brings Rust with it, and the program uses no other crates.
       - name: Setup program, tests
         shell: cmd
-        run: cargo test --locked --offline --manifest-path installer\Cargo.toml
+        run: cargo test --locked --offline --no-fail-fast --manifest-path installer\Cargo.toml
 
       - name: Setup program, release build
         shell: cmd
