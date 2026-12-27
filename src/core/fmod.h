@@ -91,6 +91,31 @@ private:
     Instance instance_;
 };
 
+// ---- Sounds that are no events: samples the mod has worked out itself
+
+struct Bus;
+
+class OwnSound {
+public:
+    OwnSound() = default;
+    ~OwnSound() = default;  // Reset has called Release; FMOD may be gone by now
+    OwnSound(const OwnSound&) = delete;
+    OwnSound& operator=(const OwnSound&) = delete;
+
+    // Mono, -1..1, 48 kHz. The samples are copied.
+    bool Make(std::span<const float> samples);
+    explicit operator bool() const;
+    // Once, without a place in the world, through this bus: its volume and what
+    // sits on it count.
+    bool Play(const Bus& bus, float gain = 1, float pitch = 1);
+    void Release();  // also stops what still plays
+
+private:
+    void* sound_ = nullptr;
+    void* bus_ = nullptr;     // kept alive while the sound is there
+    void* system_ = nullptr;  // the Studio system it was made in
+};
+
 // ---- Buses and global parameters
 
 struct Bus {

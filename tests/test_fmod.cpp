@@ -167,6 +167,39 @@ TEST(Fmod_VolumesAndGlobalParametersKeepWhatTheyAreGiven) {
     CHECK(fmod::FindBus("bus:/"));
 }
 
+TEST(Fmod_SamplesOfTheModsOwnGoThroughABus) {
+    sc_test::SoundWorld w;
+    if (!w.Open()) return;
+    std::vector<float> tone(9600);  // 0.2 s
+    for (size_t i = 0; i < tone.size(); ++i) tone[i] = 0.5f * std::sin(6.2831853f * 500 * static_cast<float>(i) / 48000);
+    const fmod::Bus bus = fmod::FindBus("bus:/SFX");
+    REQUIRE(bus);
+    fmod::OwnSound sound;
+    CHECK(!sound.Play(bus));  // there is none yet
+    CHECK(!sound.Make({}));
+    REQUIRE(sound.Make(tone));
+    sound.Play(bus, 0);  // opens the way into the mix
+    w.Run(0.1f);
+    CHECK(sound.Play(bus));
+    const sc_test::Levels whole = w.Peak(0.4f);
+    CHECK(sound.Play(bus, 0.1f));
+    const sc_test::Levels soft = w.Peak(0.4f);
+    CHECK(bus.SetVolume(0.1f));
+    w.Run(0.1f);
+    CHECK(sound.Play(bus));
+    const sc_test::Levels turnedDown = w.Peak(0.4f);
+    bus.SetVolume(1);
+    whole.Print("a tone of 0.5");
+    CHECK(std::fabs(whole.all + 9) < 4);
+    CHECK(std::fabs(whole.all - soft.all - 20) < 1);
+    CHECK(std::fabs(whole.all - turnedDown.all - 20) < 1);
+    w.Run(0.1f);
+    CHECK(sound.Play(bus));
+    sound.Release();  // while it plays
+    CHECK(!sound);
+    CHECK(w.Peak(0.3f).all < -90);
+}
+
 TEST(Bench_RendersOnlyBelowDotWork) {
     if (!bench::Bench::Available()) return;
     bench::Bench b;

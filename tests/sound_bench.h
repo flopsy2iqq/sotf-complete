@@ -137,6 +137,15 @@ public:
         bench.Update(12);  // pushes what is still in the writer's buffer to the file
         return Analyse(Read(from, to));
     }
+    // The loudest tenth of a second in what comes next, each band for itself: for
+    // shots, blows and beats, which Listen would leave out as clicks.
+    Levels Peak(float seconds) {
+        const unsigned long long from = Now();
+        Run(seconds);
+        const unsigned long long to = Now();
+        bench.Update(12);
+        return Analyse(Read(from, to), true);
+    }
 
 private:
     using Master = int(__stdcall*)(void*, void**);
@@ -214,7 +223,7 @@ private:
 
     // Power in each band. A stream the bench read too late clicks: blocks far
     // above the usual are left out, unless silence is the usual.
-    static Levels Analyse(const std::vector<float>& x) {
+    static Levels Analyse(const std::vector<float>& x, bool peak = false) {
         constexpr size_t kSize = 4096;
         std::vector<std::array<double, 4>> blocks;
         for (size_t at = 0; at + kSize <= x.size(); at += kSize / 2) {
@@ -230,6 +239,15 @@ private:
             }
             blocks.push_back(p);
         }
+        const auto db = [](double v) { return static_cast<float>(10 * std::log10(v + 1e-12)); };
+        if (peak) {
+            Levels out;
+            for (const auto& p : blocks) {
+                for (size_t b = 0; b < 4; ++b) out.band[b] = std::max(out.band[b], db(p[b]));
+                out.all = std::max(out.all, db(p[0] + p[1] + p[2] + p[3]));
+            }
+            return out;
+        }
         std::vector<double> total;
         for (const auto& p : blocks) total.push_back(p[0] + p[1] + p[2] + p[3]);
         std::vector<double> sorted = total;
@@ -243,11 +261,9 @@ private:
             count += 1;
         }
         Levels out;
-        const auto db = [&](double v) {
-            return static_cast<float>(10 * std::log10(v / std::max(count, 1.0) + 1e-12));
-        };
-        for (size_t b = 0; b < 4; ++b) out.band[b] = db(sum[b]);
-        out.all = db(sum[0] + sum[1] + sum[2] + sum[3]);
+        count = std::max(count, 1.0);
+        for (size_t b = 0; b < 4; ++b) out.band[b] = db(sum[b] / count);
+        out.all = db((sum[0] + sum[1] + sum[2] + sum[3]) / count);
         return out;
     }
 

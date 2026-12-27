@@ -36,6 +36,31 @@ struct MeteringInfo {
     short channels;
 };
 using H = void*;
+// FMOD_CREATESOUNDEXINFO; FMOD refuses another size.
+struct SoundInfo {
+    int size = sizeof(SoundInfo);
+    unsigned bytes = 0, fileOffset = 0;
+    int channels = 0, frequency = 0, format = 0;
+    unsigned decodeBuffer = 0;
+    int initialSubsound = 0, subsounds = 0;
+    int* inclusions = nullptr;
+    int inclusionCount = 0;
+    H pcmRead = nullptr, pcmSetPosition = nullptr, nonBlock = nullptr;
+    const char *dlsName = nullptr, *encryptionKey = nullptr;
+    int maxPolyphony = 0;
+    H userData = nullptr;
+    int suggestedType = 0;
+    H fileOpen = nullptr, fileClose = nullptr, fileRead = nullptr, fileSeek = nullptr, fileAsyncRead = nullptr,
+      fileAsyncCancel = nullptr, fileUserData = nullptr;
+    int fileBufferSize = 0, channelOrder = 0;
+    H soundGroup = nullptr;
+    unsigned initialSeek = 0, initialSeekUnit = 0;
+    int ignoreFileSystem = 0;
+    unsigned audioQueuePolicy = 0, midiGranularity = 0;
+    int nonBlockThread = 0;
+    H fsbGuid = nullptr;
+};
+static_assert(sizeof(SoundInfo) == 224);
 
 // name in the DLL, result, arguments
 #define SC_FMOD_FUNCTIONS(X)                                                           \
@@ -81,6 +106,12 @@ using H = void*;
     X(FMOD_Studio_Bus_LockChannelGroup, (H))                                           \
     X(FMOD_Studio_Bus_UnlockChannelGroup, (H))                                         \
     X(FMOD_Studio_Bus_GetChannelGroup, (H, H*))                                        \
+    X(FMOD_System_CreateSound, (H, const void*, unsigned, SoundInfo*, H*))             \
+    X(FMOD_System_PlaySound, (H, H, H, int, H*))                                       \
+    X(FMOD_Sound_Release, (H))                                                         \
+    X(FMOD_Channel_SetVolume, (H, float))                                              \
+    X(FMOD_Channel_SetPitch, (H, float))                                               \
+    X(FMOD_Channel_SetPaused, (H, int))                                                \
     X(FMOD_System_CreateDSPByType, (H, int, H*))                                       \
     X(FMOD_ChannelGroup_AddDSP, (H, int, H))                                           \
     X(FMOD_ChannelGroup_RemoveDSP, (H, H))                                             \
@@ -326,6 +357,51 @@ void OwnEvent::Stop(bool fade) {
         instance_.Release();
     }
     instance_ = {};
+}
+
+// ---- Sounds that are no events
+
+bool OwnSound::Make(std::span<const float> samples) {
+    Release();
+    H core = CoreSystem();
+    if (!core || samples.empty()) return false;
+    constexpr unsigned k2D = 0x8, kSample = 0x100, kMemory = 0x800, kRaw = 0x1000;  // FMOD_MODE
+    SoundInfo info;
+    info.bytes = static_cast<unsigned>(samples.size_bytes());
+    info.channels = 1;
+    info.frequency = 48000;
+    info.format = 5;  // FMOD_SOUND_FORMAT_PCMFLOAT
+    if (!Ok(g_f.FMOD_System_CreateSound(core, samples.data(), k2D | kSample | kMemory | kRaw, &info, &sound_))) {
+        sound_ = nullptr;
+        return false;
+    }
+    system_ = System();
+    return true;
+}
+OwnSound::operator bool() const { return sound_ && system_ == System(); }
+
+bool OwnSound::Play(const Bus& bus, float gain, float pitch) {
+    if (!*this) return false;
+    if (bus.handle != bus_) {
+        if (bus_) Ok(g_f.FMOD_Studio_Bus_UnlockChannelGroup(bus_));
+        // Without the lock a bus has a mixer channel only while something plays.
+        bus_ = bus.handle && Ok(g_f.FMOD_Studio_Bus_LockChannelGroup(bus.handle)) ? bus.handle : nullptr;
+    }
+    // A moment after it was asked for: until then nothing plays.
+    H group = nullptr, channel = nullptr;
+    if (!bus_ || !Ok(g_f.FMOD_Studio_Bus_GetChannelGroup(bus_, &group)) || !group) return false;
+    if (!Ok(g_f.FMOD_System_PlaySound(CoreSystem(), sound_, group, 1, &channel))) return false;
+    Ok(g_f.FMOD_Channel_SetVolume(channel, gain));
+    Ok(g_f.FMOD_Channel_SetPitch(channel, pitch));
+    return Ok(g_f.FMOD_Channel_SetPaused(channel, 0));
+}
+
+void OwnSound::Release() {
+    if (sound_ && System() == system_ && system_) {
+        Ok(g_f.FMOD_Sound_Release(sound_));
+        if (bus_) Ok(g_f.FMOD_Studio_Bus_UnlockChannelGroup(bus_));
+    }
+    sound_ = bus_ = system_ = nullptr;
 }
 
 // ---- Buses and global parameters
