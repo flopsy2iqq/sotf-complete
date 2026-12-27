@@ -31,6 +31,7 @@ SC_BINDINGS("handful");
 SC_CLASS(LocalPlayer, "TheForest.Utils", "LocalPlayer");
 SC_METHOD(PlayersInventory, LocalPlayer, "static TheForest.Items.Inventory.PlayerInventory get_Inventory()", Obj*());
 SC_CLASS(Inventory, "TheForest.Items.Inventory", "PlayerInventory");
+SC_METHOD(Owns, Inventory, "System.Boolean Owns(System.Int32)", bool(Obj*, int32_t));
 SC_METHOD(HasRoomFor, Inventory, "System.Boolean HasRoomFor(System.Int32, System.Int32)", bool(Obj*, int32_t, int32_t));
 
 SC_CLASS(PickUp, "Sons.Gameplay", "PickUp");
@@ -44,10 +45,15 @@ SC_FIELD(HasSpiders, PickUp, "System.Boolean _spawnSpiders", bool);
 SC_FIELD(BeingDestroyed, PickUp, "System.Boolean _isBeingDestroyed", bool);
 SC_METHOD(OnTake, PickUp, "System.Void OnTake(UnityEngine.InputSystem.InputAction.CallbackContext)", void(Obj*, KeyPress));
 SC_METHOD(Take, PickUp, "System.Void Take()", void(Obj*));
+SC_VIRTUAL(CanPlayerGather, PickUp, "System.Boolean CanPlayerGather()", bool(Obj*));
+// Food on a fire hangs on the first, on a drying rack or a holder on the other.
+SC_CLASS(FireHook, "Sons.Gameplay.Cooking", "CookingSurfaceHookPoint");
+SC_CLASS(ItemHook, "Sons.Gameplay", "ItemHookPoint");
 
 constexpr float kBetween = 0.09f;     // seconds from one thing to the next: each keeps its sound
 constexpr float kFromPlayer = 2.6f;   // metres; nothing jumps over from farther away
 constexpr int kMostColliders = 64;
+constexpr int32_t kBackpack = 402;    // without it one thing fits in the hand
 
 class Handful final : public Feature {
 public:
@@ -112,18 +118,22 @@ private:
     }
 
     // A thing that is simply put away: no log that goes on the shoulder, no
-    // tool that jumps into the hand, no crate that never runs out.
+    // tool that jumps into the hand, no crate that never runs out. And none that
+    // somebody has put in its place: raw meat over a fire is the same item as
+    // the piece beside it that is done.
     static bool OneOfMany(Obj* pickup) {
         return !FullBody.Get(pickup) && !EquipsItself.Get(pickup) && !Infinite.Get(pickup) && !HasSpiders.Get(pickup) &&
-               !Disabled.Get(pickup) && !Gone(pickup);
+               !Disabled.Get(pickup) && !Gone(pickup) && !unity::GetComponentInParent(pickup, FireHook) &&
+               !unity::GetComponentInParent(pickup, ItemHook);
     }
 
     void TakeNext(const Frame& frame, Obj* inventory) {
         if (next_ == 0) next_ = frame.now + kBetween;
         if (frame.now < next_) return;
         next_ = frame.now + kBetween;
-        Obj* best = HasRoomFor(inventory, item_, 1) ? Nearest(frame) : nullptr;
-        if (!best) {
+        Obj* best = Owns(inventory, kBackpack) && HasRoomFor(inventory, item_, 1) ? Nearest(frame) : nullptr;
+        // Take asks nobody; the key does: a cutscene may have begun since.
+        if (!best || !CanPlayerGather(best)) {
             left_ = 0;
             return;
         }
