@@ -87,10 +87,10 @@ TEST(LightCulling_LampsEndInTheDistanceAndTheSunDoesNot) {
     CHECK_EQ(w.Of(sun, "fadeDistance"), 10000.0f);
     CHECK_EQ(w.Of(shortLamp, "fadeDistance"), 5.0f);
     w.game.frame.tier = sc::Tier::kLow;
-    w.game.Ticks(80, 0.1f);
+    w.game.Ticks(120, 0.1f);
     CHECK_EQ(w.Of(lamp, "shadowFadeDistance"), 30.0f);
     w.game.Set<float>(lamp, "fadeDistance", 50);  // the game changes it
-    w.game.Ticks(80, 0.1f);
+    w.game.Ticks(120, 0.1f);
     CHECK_EQ(w.Of(lamp, "fadeDistance"), 50.0f);
 }
 

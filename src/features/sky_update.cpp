@@ -60,20 +60,22 @@ public:
             period_ = wanted;
             hdrp::Override(UpdatePeriod.Get(settings_.Get()), wanted);
         }
-        if (checkAt_ > 0 && frame.now >= checkAt_) {
-            checkAt_ = 0;
-            // What the camera really got from all volumes together.
-            const bool works = hdrp::Value<int32_t>(UpdateWhen.Get(hdrp::Blended(PhysicalSky))) == kRealtime;
-            if (works && !told_) LOGI("sky_update: the light of the sky is computed every %.2f s", static_cast<double>(wanted));
-            if (!works) LOG_LIMITED(Warn, 1, "sky_update: another volume decides how often the sky is computed");
+        if (told_ || frame.now < checkAt_) return;
+        // What the camera drawn last got from all volumes together. That may
+        // have been one that does not see the sky, so a no is asked again.
+        checkAt_ = frame.now + 2;
+        if (hdrp::Value<int32_t>(UpdateWhen.Get(hdrp::Blended(PhysicalSky))) == kRealtime) {
             told_ = true;
+            LOGI("sky_update: the light of the sky is computed every %.2f s", static_cast<double>(wanted));
+        } else if (++missed_ == 15) {
+            told_ = true;
+            LOGW("sky_update: the camera does not take the setting; the sky is computed as before");
         }
     }
 
     void Reset() override {
         volume_.Destroy();
         settings_.Set(nullptr);
-        checkAt_ = 0;
         period_ = 0;
     }
 
@@ -82,6 +84,7 @@ private:
     ManagedRef settings_;
     float period_ = 0;
     double checkAt_ = 0;
+    int missed_ = 0;
     bool told_ = false;
 };
 SC_FEATURE(SkyUpdate);

@@ -84,7 +84,7 @@ private:
         lamp.fog.Update(FogFade(data), lower(reach.volumetric), [&](float v) { SetFogFade(data, v); });
     }
 
-    unity::Scan scan_{LightData, 6};
+    unity::Scan scan_{LightData, 10};
     std::unordered_map<int32_t, Lamp> lamps_;  // by the instance id of the light data
     int passes_ = 0;
     bool told_ = false;
