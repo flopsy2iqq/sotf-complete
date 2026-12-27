@@ -5,7 +5,8 @@
 // switched off in the menu stays off: the menu switches the component of the
 // base volume off, and then nothing is overridden. The red vignette at low
 // health and the one while drowning lie on a higher priority and are not
-// touched.
+// touched. At night the corners stay as dark as in the game: there they are a
+// part of the darkness.
 #include "feature.h"
 #include "light_look.h"
 
@@ -26,9 +27,9 @@ public:
         : Feature({.id = "clean_picture",
                    .section = "light",
                    .title = {"Cleaner picture", "Чище картинка"},
-                   .help = {"Less film grain, lighter corners, no colour fringes. What you switched off in the game's "
+                   .help = {"Less film grain, lighter corners by day, no colour fringes. What you switched off in the game's "
                             "menu stays off.",
-                            "Меньше зерна, светлее углы, без цветной каймы. Выключенное в меню игры остаётся "
+                            "Меньше зерна, днём светлее углы, без цветной каймы. Выключенное в меню игры остаётся "
                             "выключенным."},
                    .interval = 0.5f,
                    .bindings = &sc_bindings,
@@ -46,8 +47,10 @@ public:
             own_[1].Set(volume_.Add(Vignette));
             own_[2].Set(volume_.Add(Fringes));
             volume_.SetWeight(1);
+            night_ = frame.night ? 1.0f : 0.0f;
         }
-        const float was[] = {Reduce(0, Grain, GrainIntensity, grain), Reduce(1, Vignette, VignetteIntensity, corners),
+        night_ = MoveTowards(night_, frame.night ? 1.0f : 0.0f, frame.dt / 20);
+        const float was[] = {Reduce(0, Grain, GrainIntensity, grain), Reduce(1, Vignette, VignetteIntensity, Lerp(corners, 1, night_)),
                              Reduce(2, Fringes, FringesIntensity, fringes)};
         if (!told_) {
             told_ = true;
@@ -82,6 +85,7 @@ private:
 
     hdrp::OwnVolume volume_;
     ManagedRef own_[3];
+    float night_ = 0;
     bool told_ = false;
 };
 SC_FEATURE(CleanPicture);

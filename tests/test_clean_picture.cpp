@@ -31,6 +31,21 @@ TEST(CleanPicture_KeepsAShareOfEach) {
     CHECK_EQ(w.Weight("sotf-complete clean picture"), 1.0f);
 }
 
+// Lighter corners are a good part of a dark picture, and nights stay dark.
+TEST(CleanPicture_AtNightTheCornersAreTheGames) {
+    PictureWorld w;
+    w.game.frame.night = true;
+    w.game.Ticks(10, 0.1f);
+    CHECK(About(w.Value("Vignette", "intensity"), 0.413f, 0.001f));
+    CHECK(About(w.Value("FilmGrain", "intensity"), 0.21f, 0.001f));
+    w.game.frame.night = false;
+    w.game.Ticks(100, 0.1f);  // the morning comes slowly
+    const float half = w.Value("Vignette", "intensity");
+    CHECK(half > 0.31f && half < 0.39f);
+    w.game.Ticks(150, 0.1f);
+    CHECK(About(w.Value("Vignette", "intensity"), 0.289f, 0.001f));
+}
+
 TEST(CleanPicture_WhatTheMenuSwitchedOffStaysOff) {
     PictureWorld w;
     w.game.Field<bool>(w.grain, "active") = false;

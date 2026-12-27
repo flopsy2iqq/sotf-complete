@@ -42,7 +42,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `ground_fog` | Mist in the morning, in the evening and after rain: in valleys, and between the trees, where the low sun draws light shafts. Nothing of it on a clear noon. | you | not measured | written |
 | `storm_light` | The light changes when a storm comes, and with clouds on LOW the blue sky closes. | you | not measured | written |
 | `color_grade` | Slight colour changes by time of day and weather, and shade you can see into, on top of whatever colour grade the player has. Nights are left as they are. | you | not measured | written |
-| `clean_picture` | Film grain, dark corners and colour fringes are reduced. What the game's menu switches off stays off. | you | not measured | written |
+| `clean_picture` | Film grain, dark corners and colour fringes are reduced; at night the corners stay dark. What the game's menu switches off stays off. | you | not measured | written |
 | `texture_detail` | Sharper textures at a flat angle and at a distance, except on slow computers. | you | not measured | written |
 
 ## Small life
