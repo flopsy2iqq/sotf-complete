@@ -81,7 +81,8 @@ constexpr float kLevel = 0.06f;        // m the ground may differ there
 constexpr float kSameSlope = 0.98f;    // cosine
 constexpr int32_t kMostColliders = 32;
 // Seconds an answer counts. The game asks on every frame; a feature may ask for
-// the answer less often than that, so ticks are no measure.
+// the answer less often than that, so ticks alone are no measure. But when a frame
+// takes longer than this, the answer of the last one still counts.
 constexpr double kFresh = 0.2;
 
 struct State {
@@ -91,6 +92,7 @@ struct State {
     ManagedRef blocker;
     InTheWay what = InTheWay::kNothing;
     double blockedAt = -1e9;  // RealSeconds
+    uint32_t ticks = 0, blockedOn = 0;  // of the feature that watches
 
     ManagedRef found;  // Collider[]
     int32_t water = 0, blockerLayer = 0, terrain = 0, tree = 0, pickUp = 0;
@@ -143,6 +145,7 @@ void Remember(Obj* collider) {
     if (!s.watching) return;
     s.blocker.Set(collider);
     s.blockedAt = RealSeconds();
+    s.blockedOn = s.ticks;
     const int32_t layer = collider ? unity::Layer(collider) : -1;
     s.what = layer == s.blockerLayer ? InTheWay::kForbidden
              : collider && IsBuilding(collider) ? InTheWay::kBuilding
@@ -389,11 +392,15 @@ void SetHelp(const Help* help) {
     if (help) s.help = *help;
     else s.shifted = false;
 }
-void SetWatching(bool on) { S().watching = on; }
+void SetWatching(bool on) {
+    S().watching = on;
+    ++S().ticks;
+}
 
 Refusal LastRefusal() {
     const State& s = S();
-    if (s.what == InTheWay::kNothing || RealSeconds() - s.blockedAt > kFresh) return {};
+    if (s.what == InTheWay::kNothing) return {};
+    if (RealSeconds() - s.blockedAt > kFresh && s.ticks - s.blockedOn > 1) return {};
     return {s.what, unity::OrNull(s.blocker.Get())};
 }
 float ShiftedBy() {

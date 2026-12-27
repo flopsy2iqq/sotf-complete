@@ -265,6 +265,29 @@ TEST(BuildReason_KnowsWhatWasInTheWayAlsoWhenItTicksRarely) {
     CHECK_EQ(w.Says(), "Too close to another building");
 }
 
+// Three frames a second: an old computer, or a film being recorded.
+TEST(BuildReason_KnowsWhatWasInTheWayAlsoWhenTheGameIsSlow) {
+    static double now = 0;
+    now = 500;
+    World w;
+    sc::SetRealSecondsForTest([] { return now; });
+    w.RedLog(w.stagedModule);
+    std::vector<sc::Obj*> other;
+    w.Building("other", 1, &other);
+    w.game.On(kGround + "::<CheckForInvalidPlacement>g__CheckForStructureProximity|23_1", [](Call& c) { c.Return(true); });
+    w.game.On("UnityEngine.Physics::OverlapBoxNonAlloc", [&](Call& c) {
+        reinterpret_cast<sc::Obj**>(sc::Il2CppApi::Get().ArrayData(c.Arg<sc::Obj*>(2)))[0] =
+            w.game.Component(other[0], "UnityEngine.Collider");
+        c.Return(1);
+    });
+    for (int i = 0; i < 10; ++i) {
+        CHECK(TooClose(w.stagedModule, w.target, {}, sc::kIdentity, {1, 1, 1}));
+        now += 0.35;
+        w.game.Ticks(1, 0.35f);
+    }
+    CHECK_EQ(w.Says(), "Too close to another building");
+}
+
 TEST(BuildReason_ForgetsARefusalOfLongAgo) {
     static double now = 0;
     now = 500;
@@ -283,7 +306,8 @@ TEST(BuildReason_ForgetsARefusalOfLongAgo) {
     CHECK(TooClose(w.stagedModule, w.target, {}, sc::kIdentity, {1, 1, 1}));
     now += 0.1;  // ten frames per second
     CHECK(sc::build::LastRefusal().what == sc::build::InTheWay::kBuilding);
-    now += 0.4;  // the feature has not ticked meanwhile
+    now += 0.4;
+    w.game.Ticks(2);  // nothing was in the way on these
     CHECK(sc::build::LastRefusal().what == sc::build::InTheWay::kNothing);
 }
 

@@ -35,7 +35,7 @@ struct Help {
     bool shift = true;        // look for a free place next to the one aimed at
 };
 void SetHelp(const Help* help);  // nullptr: none. Copied.
-void SetWatching(bool on);
+void SetWatching(bool on);  // on every tick
 
 enum class InTheWay { kNothing, kThing, kBuilding, kForbidden };
 struct Refusal {
