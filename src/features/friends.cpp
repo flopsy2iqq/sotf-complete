@@ -138,7 +138,10 @@ const Party& Now(const Frame& frame) {
     // The host's list has the host in it, a guest's list has only the others.
     for (Obj* entity : unity::ListItems(Entities.Get(tracker))) {
         Friend one;
-        if (entity == own || !Read(entity, frame.now, &one) || IsOwner(entity)) continue;
+        // Who made an entity does not say whose player it is: a host may have made them all.
+        // It only has to do when the player's own could not be found.
+        if (entity == own || (!own && unity::Alive(entity) && IsOwner(entity))) continue;
+        if (!Read(entity, frame.now, &one)) continue;
         if (std::any_of(g_party.others.begin(), g_party.others.end(), [&](const Friend& f) { return f.id == one.id; }))
             continue;
         g_party.others.push_back(std::move(one));

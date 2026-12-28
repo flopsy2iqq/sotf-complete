@@ -346,3 +346,15 @@ TEST(Friends_PretendedOnesDoWhenAlone) {
     c.Seconds(5);
     CHECK(!sc::friends::Now(c.game.frame).known);
 }
+
+TEST(Friends_AHostMayOwnThemAll) {
+    Company c("friend_down", sc::Role::kServer);
+    auto alex = c.Join("Alex", {0, 0, 50});
+    c.game.Set(alex.entity, "isOwner", true);
+    c.Seconds(1);
+    CHECK_EQ(sc::friends::Now(c.game.frame).others.size(), 1u);
+    // Without the player's own entity in reach, the one the computer owns is left out.
+    sc::unity::SetParent(c.game.frame.player, nullptr, false);
+    c.Seconds(1);
+    CHECK_EQ(sc::friends::Now(c.game.frame).others.size(), 0u);
+}

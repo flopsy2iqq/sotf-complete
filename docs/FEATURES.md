@@ -140,6 +140,14 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `inventory_clock` | The day and the time stand above the open inventory. | you | under 0.01 ms | works |
 | `save_reminder` | A line in the corner when you have not saved for 30 minutes, in a quiet moment. | you | under 0.01 ms | works |
 
+## Playing together
+
+| Feature | What it does | In co-op | Cost | Status |
+|---|---|---|---|---|
+| `friend_down` | When a friend is lying on the ground, a line in the corner says so, how far away and in which direction, until somebody has helped them up. | you | not measured | written |
+| `friend_distance` | From 25 m on, the distance stands below the name the game hangs over a friend. | you | not measured | written |
+| `sleep_news` | Who waits in bed is told who is still up and where they are; who is up is told that somebody waits in bed. | you | not measured | written |
+
 ## Speed
 
 | Feature | What it does | In co-op | Cost | Status |

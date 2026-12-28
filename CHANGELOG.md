@@ -2,6 +2,12 @@
 
 All notable changes to sotf-complete. The release notes on GitHub are taken from this file.
 
+## [0.1.2] - unreleased
+
+### Added
+
+- **Playing together:** a line in the corner says when a friend is down, how far away and in which direction (`friend_down`). The distance stands below the names of friends who are far away (`friend_distance`). Who waits in bed learns who is still up, and the others learn that somebody waits (`sleep_news`). Only the one who wants to see it needs the mod.
+
 ## [0.1.1] - 2026-12-28
 
 Still a beta, and a big one: 101 features instead of 56. **[Compare the scenes yourself](https://flopsy2iqq.github.io/sotf-complete/)**.
