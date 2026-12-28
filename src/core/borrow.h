@@ -7,6 +7,7 @@
 // flickering, only dimmer, and another mod's setting is kept and not fought.
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 namespace sc {
 
@@ -38,8 +39,8 @@ public:
     // Puts the base back, unless somebody else has written since.
     template <class Write>
     void Restore(T current, Write&& write) {
-        // Exactly: a base that differs by less than SameValue sees is still not what was there.
-        if (held_ && SameValue(current, written_) && !(base_ == current)) write(base_);
+        // Bit for bit: a base that differs by less than SameValue sees is still not what was there.
+        if (held_ && SameValue(current, written_) && std::memcmp(&base_, &current, sizeof(T)) != 0) write(base_);
         held_ = false;
     }
     void Forget() { held_ = false; }  // the object is gone
