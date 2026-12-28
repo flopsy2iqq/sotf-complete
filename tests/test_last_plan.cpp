@@ -10,6 +10,17 @@ namespace {
 
 bool Near(float a, float b, float by) { return std::fabs(a - b) < by; }
 
+SC_BINDINGS("test: last_plan");
+SC_CLASS(Bag, "TheForest.Items.Inventory", "PlayerInventory");
+SC_METHOD(RightHand, Bag, "Sons.Inventory.ItemInstance get_RightHandItem()", Obj*(Obj*));
+SC_METHOD(LeftHand, Bag, "Sons.Inventory.ItemInstance get_LeftHandItem()", Obj*(Obj*));
+SC_CLASS(Instance, "Sons.Inventory", "ItemInstance");
+SC_METHOD(DataOf, Instance, "Sons.Items.Core.ItemData get_Data()", Obj*(Obj*));
+SC_CLASS(ItemData, "Sons.Items.Core", "ItemData");
+SC_FIELD(ItemId, ItemData, "System.Int32 _id", int32_t);
+SC_FIELD(NeverStored, ItemData, "System.Boolean _canNotBeStored", bool);
+SC_FIELD(DropsAlways, ItemData, "System.Boolean _alwaysDropOnUnequip", bool);
+
 const std::string kSingle = std::string(BaseLife::kActions) + ".SinglePlaceOperation";
 const std::string kBag = "TheForest.Items.Inventory.PlayerInventory";
 
@@ -165,6 +176,50 @@ TEST(LastPlan_LogsInTheArmsAreNotDropped) {
     b.inArms = 0;
     b.Press(Builder::kK);
     CHECK_EQ(b.entered, 1);
+}
+
+// The game lets fall what cannot be put away.
+TEST(LastPlan_WhatWouldFallIsKept) {
+    Builder b;
+    b.Build(b.rack);
+    Obj* held = b.game.New("Sons.Inventory.ItemInstance");
+    Obj* item = b.game.New("Sons.Items.Core.ItemData");
+    bool left = false;
+    b.game.Field<int32_t>(item, "_id") = 626;
+    b.game.On("Sons.Inventory.ItemInstance::get_Data", [&](Call& c) { c.Return(item); });
+    b.game.On(kBag + "::get_RightHandItem", [&](Call& c) { c.Return(left ? nullptr : held); });
+    b.game.On(kBag + "::get_LeftHandItem", [&](Call& c) { c.Return(left ? held : nullptr); });
+    int told = 0;
+    const auto refused = [&] {
+        b.Press(Builder::kK);
+        CHECK_EQ(b.entered, 0);
+        CHECK_EQ(b.stashed, 0);
+        CHECK_EQ(b.told.size(), static_cast<size_t>(++told));
+        CHECK_EQ(b.told.back(), "Your arms are full");
+    };
+    b.game.Field<bool>(item, "_alwaysDropOnUnequip") = true;  // a hang glider
+    refused();
+    b.game.Field<bool>(item, "_alwaysDropOnUnequip") = false;
+    b.game.Field<bool>(item, "_canNotBeStored") = true;
+    left = true;
+    refused();
+    b.game.Field<bool>(item, "_canNotBeStored") = false;
+    b.bag[402] = 0;  // no backpack: an axe would fall, too
+    refused();
+    b.game.Field<int32_t>(item, "_id") = 380;
+    b.Press(Builder::kK);
+    CHECK_EQ(b.entered, 1);
+}
+TEST(LastPlan_ThingsThatCanBePutAwayAre) {
+    Builder b;
+    b.Build(b.rack);
+    Obj* held = b.game.New("Sons.Inventory.ItemInstance");
+    Obj* item = b.game.New("Sons.Items.Core.ItemData");
+    b.game.On("Sons.Inventory.ItemInstance::get_Data", [&](Call& c) { c.Return(item); });
+    b.game.On(kBag + "::get_RightHandItem", [&](Call& c) { c.Return(held); });
+    b.Press(Builder::kK);
+    CHECK_EQ(b.entered, 1);
+    CHECK_EQ(b.stashed, 1);
 }
 
 TEST(LastPlan_LeavesThePlanOneStandsAt) {
