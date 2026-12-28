@@ -97,7 +97,7 @@
       }
       first = false;
     });
-    all(".wide > h2, .about > *, .wide > .lead, .points > li, .facts > div, .clips > li, .film, .listen > h2, .listen > p, .tape, .steps > li, .get-it .buttons, .questions details, .guide > h2, .group > h2, .fps tbody tr, .made tbody tr").forEach((what) => sight.observe(what));
+    all(".wide > h2, .about > *, .wide > .lead, .points > li, .facts > div, .clips > li, .film, .listen > h2, .listen > p, .tape, .steps > li, .get-it .buttons, .thanks .wide > *, .questions details, .guide > h2, .group > h2, .fps tbody tr, .made tbody tr").forEach((what) => sight.observe(what));
   }
 
   // ---- The list of contents shows where you are

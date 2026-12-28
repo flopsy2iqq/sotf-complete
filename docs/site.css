@@ -55,6 +55,11 @@ h3 { font-size: 1.375rem; }
 .bar nav { display: flex; flex-wrap: wrap; gap: 0 1.75rem; margin-right: auto; }
 .bar .get { color: var(--lamp); font-weight: 600; }
 
+.support { display: inline-flex; align-items: center; gap: .45rem; }
+.bar .support { padding: .3rem .8rem; border: 2px solid #ff5e5b; border-radius: 3px; transition: background-color .2s ease; }
+.bar .support:hover { background: #4a1f24; text-decoration: none; }
+.support svg { fill: #ff5e5b; }
+.support .heart { transform-origin: 12px 13px; }
 /* ---- Buttons */
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; }
 .button { display: inline-block; transition: transform .16s var(--out), background-color .2s ease; padding: .8rem 1.5rem; border-radius: 4px; background: var(--lamp); color: var(--night); font-size: 1.1875rem; font-weight: 600; text-decoration: none; }
@@ -230,7 +235,26 @@ th, td { text-align: left; padding: .6rem 1.25rem .6rem 0; vertical-align: top; 
 .find input::placeholder { color: #93a3af; }
 [hidden] { display: none !important; }
 
-.foot { padding-block: clamp(2.5rem, 5vw, 4rem); background: #070c12; }
+/* ---- Thanks: a band in the colour of the lamp at the end of every page */
+.thanks { padding-block: clamp(3rem, 6vw, 5rem); background: var(--lamp); color: var(--night); }
+.thanks .wide { display: grid; gap: 1.25rem; }
+.thanks h2 { font-size: clamp(2.25rem, 5vw, 4.25rem); line-height: 1; }
+.foot .thanks p { max-width: 44rem; color: var(--night); font-size: clamp(1.125rem, 1.5vw, 1.3125rem); }
+.foot .thanks .buttons { max-width: none; margin-top: .75rem; gap: 1rem; }
+.whole { white-space: nowrap; }
+.give { display: inline-flex; align-items: center; gap: .9rem; padding: 1.05rem 1.9rem 1.05rem 1.5rem; border-radius: 3px; background: var(--night); color: #fff; font-size: clamp(1.25rem, 1.8vw, 1.5rem); font-weight: 600; text-decoration: none; transition: transform .16s var(--out), background-color .2s ease; }
+.give:hover { background: #1c2c3a; }
+.give:active { transform: scale(.97); }
+.give svg { flex: none; width: 2.25rem; height: 2.25rem; fill: #ff5e5b; }
+.give .heart { fill: #fff; transform-origin: 9.5px 12px; }
+@media (min-width: 60rem) {
+  .thanks .wide { grid-template-columns: 1fr auto; column-gap: 4rem; align-items: center; }
+  .thanks h2 { align-self: end; }
+  .foot .thanks p:not(.buttons) { align-self: start; }
+  .foot .thanks .buttons { grid-area: 1 / 2 / span 2; flex-direction: column; align-items: stretch; margin: 0; }
+}
+.foot { padding-bottom: clamp(2.5rem, 5vw, 4rem); background: #070c12; }
+.foot > .wide { padding-top: clamp(2.5rem, 5vw, 4rem); }
 .foot .wide { display: grid; gap: 1.25rem; }
 .foot ul { list-style: none; display: flex; flex-wrap: wrap; gap: .75rem 2rem; font-size: 1.1875rem; }
 .foot p { max-width: 52rem; color: var(--mist); font-size: 1rem; }
@@ -243,11 +267,15 @@ th, td { text-align: left; padding: .6rem 1.25rem .6rem 0; vertical-align: top; 
   .clips li:first-child video { margin-bottom: 1rem; }
 }
 @media (max-width: 46rem) {
+  .give { gap: .7rem; padding: .85rem 1.5rem .85rem 1.2rem; font-size: 1.125rem; }
+  .give svg { width: 1.75rem; height: 1.75rem; }
+  .bar .support { padding-inline: .4rem; }
+  .support span { position: absolute; clip-path: inset(50%); }  /* the heart alone */
   :root { --bar: 0rem; }
-  .bar { position: static; flex-wrap: wrap; gap: 0 1rem; padding-block: .6rem; font-size: 1.0625rem; }
-  .brand { font-size: 1.25rem; }
+  .bar { position: static; flex-wrap: wrap; gap: 0 .75rem; padding-block: .6rem; font-size: 1.0625rem; }
+  .brand { gap: .35rem; font-size: 1.125rem; }
   .bar nav { order: 3; flex-basis: 100%; gap: 0 1.1rem; }
-  .language { margin-left: auto; }
+  .support { margin-left: auto; }
   .scene { height: 78vh; height: 78svh; }
   .hero { height: 88vh; height: 88svh; min-height: 36rem; }
   .hero .handle, .hero .side { top: 24%; }
@@ -272,6 +300,15 @@ th, td { text-align: left; padding: .6rem 1.25rem .6rem 0; vertical-align: top; 
   .list .state { grid-column: 1; grid-row: auto; margin-top: .35rem; }
 }
 
+@media (max-width: 27rem) {
+  .bar { gap: 0 .5rem; font-size: 1rem; }
+  .brand { font-size: 1rem; }
+  .brand img { width: 1.625rem; height: 1.625rem; }
+  .bar .support { padding-inline: .3rem; }
+  .bar nav { gap: 0 .8rem; }
+}
+@media (max-width: 23.5rem) { .bar { gap: 0 .35rem; font-size: .9375rem; } }
+
 /* ---- Motion. Nothing here hides a text: without support or script the page stands still.
    From page to page the line of the comparisons draws the new page over the old one.
    What shows between the two pictures is the ground of the transition, in the lamp's yellow. */
@@ -289,6 +326,7 @@ th, td { text-align: left; padding: .6rem 1.25rem .6rem 0; vertical-align: top; 
 @keyframes moves-in { from { --x: 3%; } }
 @keyframes arrive { from { opacity: 0; transform: translateY(2rem); filter: blur(6px); } }
 @keyframes settle { from { transform: scale(1.09); } }
+@keyframes beat { 30% { transform: scale(1.35); } 60% { transform: scale(.95); } }
 @keyframes ring { from { opacity: .8; } to { opacity: 0; transform: scale(1.7); } }
 @media (prefers-reduced-motion: no-preference) {
   .hero { animation: moves-in 1.9s cubic-bezier(.65, 0, .3, 1) .15s backwards; }
@@ -311,6 +349,7 @@ th, td { text-align: left; padding: .6rem 1.25rem .6rem 0; vertical-align: top; 
   .handle:hover svg { transform: scale(1.15); }
   .film:hover .play { transform: translate(-50%, -50%) scale(1.07); }
   .film:hover img { transform: scale(1.025); }
+  .give:hover .heart, .support:hover .heart { animation: beat .5s var(--out); }
 }
 @media (prefers-reduced-motion: reduce) {
   html:focus-within { scroll-behavior: auto; }
