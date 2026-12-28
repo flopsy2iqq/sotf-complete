@@ -176,9 +176,9 @@ def scene(name, lang, release):
         return (f'<div class="{kind}"><img{lazy} src="{src}-2400.webp" srcset="{src}-1200.webp 1200w, {src}-2400.webp 2400w" '
                 f'sizes="max(100vw, 140vh)" width="2400" height="1350" alt="{esc(alt)}"></div>')
     words = f"<h2>{title}</h2>\n      <p>{text}</p>" if not hero else say(
-        "<h1><span>SOTF Complete</span> [[the overhaul mod for||большой мод для]] <b>Sons Of The Forest</b></h1>\n"
-        "      <p>[[Mist and storms that change the island. Rain that stays outside when you step in. Building that tells you what is wrong. Free, without a mod loader, and your friends do not need it.||"
-        "Туман и грозы, которые меняют остров. Дождь, который остаётся за дверью. Строительство, которое говорит, что не так. Бесплатно, без загрузчика модов, и друзьям ставить ничего не нужно.]]</p>\n"
+        "<h1><span>SOTF Complete</span> [[the all-in-one mod for||мод «всё в одном» для]] <b>Sons Of The Forest</b></h1>\n"
+        "      <p>[[Fixes, more FPS, easier building, better sound and a better picture: one mod instead of dozens, and a switch for nearly every part of it. Free, without a mod loader, and your friends do not need it.||"
+        "Исправления, больше FPS, удобное строительство, звук и картинка лучше: один мод вместо десятков, и почти у каждой части свой переключатель. Бесплатно, без загрузчика модов, и друзьям ставить ничего не нужно.]]</p>\n"
         f'      <p class="buttons">{buttons(release, lang)}</p>', lang)
     return say(f"""<section class="scene{' hero' if hero else ''}" id="{name}">
     {picture("without", without)}
@@ -265,7 +265,9 @@ def frame(lang, page, title, description, body, data, extra=""):
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="{root}logo/sotf-complete-mark.svg">
-<link rel="icon" type="image/png" href="{root}logo/sotf-complete-mark-512.png">
+<link rel="icon" type="image/png" sizes="96x96" href="{root}logo/icon-96.png">
+<link rel="icon" sizes="16x16 32x32 48x48" href="{root}favicon.ico">
+<link rel="apple-touch-icon" href="{root}logo/icon-180.png">
 <style>@media (prefers-reduced-motion: no-preference) {{ @view-transition {{ navigation: auto; }} }}</style>
 <link rel="stylesheet" href="{root}site.css?v={style}">
 <script src="{root}site.js?v={script}" defer></script>
@@ -347,9 +349,9 @@ def build():
         values = dict(common, root=root_of(lang, "home"), features=link(lang, "home", "features"), install=link(lang, "home", "install"), fps=fps(lang), frames=frames(lang), tapes=tapes(lang), buttons=buttons(release, lang))
         asked = questions(lang)
         values["faq"] = "\n".join(f"  <details><summary>{q}</summary><p>{a}</p></details>" for q, a in asked)
-        title = pair("SOTF Complete: the overhaul mod for Sons Of The Forest||SOTF Complete: большой мод для Sons Of The Forest", lang)
-        text = pair("SOTF Complete is a free overhaul mod for Sons Of The Forest: mist, storms, quiet indoors, easier building, a fast preset for slow PCs. No mod loader.||"
-                    "SOTF Complete: бесплатный мод для Sons Of The Forest. Туман, грозы, тишина в доме, удобное строительство, быстрый пресет для слабых ПК.", lang)
+        title = pair("SOTF Complete: the all-in-one mod for Sons Of The Forest||SOTF Complete: мод «всё в одном» для Sons Of The Forest", lang)
+        text = pair("SOTF Complete: one free mod for Sons Of The Forest instead of dozens. Fixes, more FPS, easier building, better sound and picture, each with a switch.||"
+                    "SOTF Complete: один бесплатный мод для Sons Of The Forest вместо десятков. Исправления, больше FPS, стройка, звук и картинка, и всё с выключателями.", lang)
         data = [software(lang, release, text, count),
                 {"@type": "WebSite", "name": "SOTF Complete", "alternateName": ["sotf-complete", "Sons Of The Forest Complete"], "url": BASE + path_of(lang, "home"), "inLanguage": lang},
                 {"@type": "VideoObject", "name": pair("SOTF Complete: trailer of the Sons Of The Forest overhaul mod||SOTF Complete: трейлер большого мода для Sons Of The Forest", lang),

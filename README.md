@@ -6,8 +6,8 @@
 
 [![Build](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml/badge.svg)](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml) ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-3B607A) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-**SOTF Complete: one mod that finishes what Sons Of The Forest leaves rough: light, weather, sound, building, interface and speed.**<br>
-One file and one folder, no mod loader. Made so that the other players do not need it.
+**SOTF Complete: the all-in-one mod for Sons Of The Forest. Fixes, more FPS, easier building, better sound and a better picture, in one download.**<br>
+More than 100 fixes and improvements, nearly each with its own switch. No mod loader, and your friends do not need it.
 
 <a href="https://youtu.be/8uecoH932PU"><img src="docs/media/trailer.webp" alt="Watch the trailer on YouTube: scenes of the game with the mod, from a misty morning to a starry night" width="100%"></a>
 <br><a href="https://youtu.be/8uecoH932PU"><b>Watch the trailer</b>, 1:41 in 4K</a>
@@ -16,6 +16,19 @@ One file and one folder, no mod loader. Made so that the other players do not ne
 
 > [!IMPORTANT]
 > **[Download the newest version](https://github.com/flopsy2iqq/sotf-complete/releases).** Copy your saves before you play with it: [here is how](docs/INSTALL.md#copy-your-saves). So far it has been played in single player on one computer with an RTX 3080, so reports from co-op, slower computers and Linux are especially welcome. [docs/FEATURES.md](docs/FEATURES.md) shows how far each feature has been tested.
+
+## One mod instead of dozens
+
+There is a small mod for this fix and another one for that. SOTF Complete is a single download for the whole game, and you decide what is in it: **switch on what you need and leave the rest off**, right in the game's options. The better picture is only one part of it.
+
+| | |
+|---|---|
+| **Fixes** | The log you look at comes off the wall, not the one behind it. When a plan does not fit, you are told why. Rain goes quiet indoors. Walls of a base stop animals, a stuck companion gets free, and nobody wakes up in the middle of enemies. |
+| **Speed and stability** | A preset that runs faster than the game itself, smaller dips when the game cleans up its memory, less stuttering when the graphics card runs out of memory, and worlds that load sooner. |
+| **Comfort** | Fill a holder by holding one key, take a handful at once, look closer, run on by yourself, mark a place on the map, find your arrows, hear what happened at home while you were out. |
+| **Atmosphere** | Mist, storms, stars, snow, caves, fire, echoes in the hills. |
+
+> **"This will eat my FPS."** It is built not to. The mod saves time elsewhere and spends it on the picture. On `high` the game ran about as fast as without the mod, and in the forest a little faster. On `low` it ran 8 to 17 % faster. You do not even have to choose: the mod picks the preset that suits your PC. [The numbers](#speed)
 
 ## See the difference
 
@@ -73,7 +86,7 @@ One file and one folder, no mod loader. Made so that the other players do not ne
 
 ## Speed
 
-There are four presets, as in the game's own graphics settings: `low`, `medium`, `high` and `ultra`. You do not have to choose: on `auto` the mod looks at your graphics card, processor, memory and resolution, starts with the preset that suits them, and steps down if the game still runs slowly. `low` is for slow computers and runs 8 to 17 % faster than the game without the mod; `medium` and `high` run about as fast as the game.
+There are four presets, as in the game's own graphics settings: `low`, `medium`, `high` and `ultra`. You do not have to choose: on `auto` the mod looks at your graphics card, processor, memory and resolution, starts with the preset that suits them, and steps down if the game still runs slowly. `low` is for slow computers and runs 8 to 17 % faster than the game without the mod; `medium` and `high` run about as fast as the game, and in the forest a little faster. `low` is steadier too: the slowest 1 % of its frames came at 96 per second on average, against 84 without the mod.
 
 | Frames per second | Without the mod | `low` | `medium` | `high` |
 |---|---|---|---|---|

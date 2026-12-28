@@ -4,7 +4,7 @@ All notable changes to sotf-complete. The release notes on GitHub are taken from
 
 ## [1.0.0] - 2026-12-29
 
-The first full release: 110 features, a setup program for Windows and one for Linux, and settings inside the game's options.
+The first full release: one mod instead of dozens. 110 features fix what the game gets wrong, make it faster, easier to build in and better to look at and listen to, and nearly every one has its own switch in the game's options.
 
 ### Added
 
