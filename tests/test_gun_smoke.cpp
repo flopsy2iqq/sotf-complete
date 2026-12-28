@@ -13,14 +13,16 @@ constexpr const char* kPistol = "event:/SotF Events/player sounds/Weapons/Pistol
 
 struct Range : LifeWorld {
     sc::bench::Bench bench;
+    Obj* items = nullptr;
     Obj* gun = nullptr;
     Obj* muzzle = nullptr;
     Vec3 barrel{};
 
     Range() : LifeWorld("gun_smoke") {
         const std::string player = "TheForest.Utils.LocalPlayer";
-        Obj* items = game.Component(game.NewGameObject("items", {"TheForest.Items.Inventory.PlayerInventory"}),
-                                    "TheForest.Items.Inventory.PlayerInventory");
+        items = game.Component(game.NewGameObject("items", {"TheForest.Items.Inventory.PlayerInventory"}),
+                               "TheForest.Items.Inventory.PlayerInventory");
+        game.Field<Obj*>(items, "_equipmentSlots") = Array({nullptr, nullptr, nullptr});
         Obj* item = game.New("Sons.Inventory.ItemInstance");
         gun = game.NewGameObject("PistolHeld", {"Sons.Weapon.RangedWeapon"});
         muzzle = game.Component(game.NewGameObject("ProjectileVisualTransform"), "UnityEngine.Transform");
@@ -104,6 +106,42 @@ TEST(GunSmoke_CurlsFromAHotBarrel) {
     // Without a gun that can be found it comes from where a barrel would be.
     CHECK(r.Shoot(r.barrel) > 5);
     CHECK(sc::Distance(r.emitted[0].position, r.game.frame.cameraPos) < 1.1f);
+}
+
+// The first shot took 15 ms in the game: the way to the barrel and the puffs are
+// gone through once behind the black screen.
+TEST(GunSmoke_TheFirstShotIsRehearsed) {
+    Range r;
+    if (!sc::bench::Bench::Available()) return;
+    std::string error;
+    REQUIRE(r.bench.Open(&error));
+    r.game.ForgetCalls();
+    REQUIRE(r.game.frame.unseen);
+    r.Run(0.5f);
+    CHECK_EQ(r.emitted.size(), size_t{0});  // nothing that could be seen
+    CHECK(r.warmed.size() > 5);
+    CHECK_EQ(r.game.Calls("TheForest.Items.Inventory.PlayerInventory::get_RightHandItem"), 1);
+    CHECK(r.game.Calls("UnityEngine.Transform::get_position_Injected") + r.game.Calls("UnityEngine.Transform::get_position") > 0);
+    r.warmed.clear();
+    r.Run(3);
+    CHECK_EQ(r.warmed.size() + r.emitted.size(), size_t{0});  // once
+    CHECK(r.Shoot(r.barrel) > 5);
+}
+
+// While a world loads the player may be there before the inventory has woken up:
+// asked for the held item, the game would throw then.
+TEST(GunSmoke_DoesNotAskAnInventoryThatStillSleeps) {
+    Range r;
+    if (!sc::bench::Bench::Available()) return;
+    std::string error;
+    REQUIRE(r.bench.Open(&error));
+    r.game.Field<Obj*>(r.items, "_equipmentSlots") = nullptr;
+    r.game.ForgetCalls();
+    r.Run(0.5f);
+    CHECK_EQ(r.game.Calls("TheForest.Items.Inventory.PlayerInventory::get_RightHandItem"), 0);
+    CHECK(r.warmed.size() > 5);
+    CHECK_EQ(r.emitted.size(), size_t{0});
+    CHECK(r.Shoot(r.barrel) > 5);
 }
 
 TEST(GunSmoke_LeavesNothing) {

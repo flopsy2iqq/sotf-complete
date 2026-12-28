@@ -14,7 +14,7 @@ bool IsFire(sc::Color c) { return c.r > 2 * c.g && c.g > 2 * c.b; }
 struct HandWorld : LightWorld {
     Obj *lighterLight = nullptr, *flashLight = nullptr, *torchLight = nullptr;
     Obj* inventory = nullptr;
-    Obj *friendsLight = nullptr, *arc = nullptr, *lighterItem = nullptr;
+    Obj *friendsLight = nullptr, *arc = nullptr, *lighterItem = nullptr, *holder = nullptr;
     std::vector<Obj*> items;
     explicit HandWorld(std::vector<std::string> omit = {}) : LightWorld("better_lighter", std::move(omit)) {
         const std::string cls = "TheForest.Items.Inventory.PlayerInventory";
@@ -25,9 +25,26 @@ struct HandWorld : LightWorld {
                 [](Call& c) { c.Return(c.Arg<float>(0) > 6600 ? kFilter : sc::Color{1, 1, 1, 1}); });
     }
 
+    // PlasmaLighterHeld, which knows nothing of a lighter, with a Renderable, which
+    // loads PlasmaLighterAnimated and puts it beside itself; that one has the controller.
     void Lighter() {
-        Obj* c = Held("Sons.Item.PlasmaLighterController");
+        LighterWithoutItsPicture();
+        LoadThePicture();
+    }
+    void LighterWithoutItsPicture() {
+        holder = InHand(game.NewGameObject("PlasmaLighterHeld"));
+        Obj* renderable = game.NewGameObject("Renderable");
+        sc::unity::SetParent(sc::unity::TransformOf(renderable), sc::unity::TransformOf(holder));
+    }
+    void LoadThePicture() {
+        Obj* c = NewLighter();
+        sc::unity::SetParent(sc::unity::TransformOf(c), sc::unity::TransformOf(holder));
+    }
+    Obj* NewLighter() {
+        const char* cls = "Sons.Item.PlasmaLighterController";
+        Obj* c = game.Component(game.NewGameObject("PlasmaLighterAnimated", {cls}), cls);
         Fill(c);
+        return c;
     }
     // Both of its lights and the arc, as in the game's own prefab.
     void Fill(Obj* c) {
@@ -39,6 +56,7 @@ struct HandWorld : LightWorld {
             game.Set(*light, "color", kViolet);
             game.Set(*light, "useColorTemperature", true);
             game.Set(*light, "colorTemperature", 8832.0f);
+            sc::unity::SetEnabled(*light, light == &lighterLight);
             sc::unity::SetParent(sc::unity::TransformOf(*light), sc::unity::TransformOf(group));
         }
         if (!arc) {
@@ -79,15 +97,16 @@ struct HandWorld : LightWorld {
         game.Field<Obj*>(game.Component(torchLight, flicker), "_light") = torchLight;
         sc::unity::SetParent(sc::unity::TransformOf(torchLight), sc::unity::TransformOf(c));
     }
-    // An item in one of the hands.
-    Obj* Held(const char* cls) {
-        Obj* object = game.NewGameObject(cls, {cls});
+    // An item in one of the hands: the flashlight and the torch have their
+    // controllers on the object itself.
+    Obj* Held(const char* cls) { return game.Component(InHand(game.NewGameObject(cls, {cls})), cls); }
+    Obj* InHand(Obj* object) {
         items.push_back(game.New("Sons.Inventory.ItemInstance"));
         game.Field<Obj*>(items.back(), "<ItemObject>k__BackingField") = object;
         // T[]: what a List<T> keeps its items in.
         game.Field<Obj*>(inventory, "_equipmentSlots") =
             *reinterpret_cast<Obj**>(reinterpret_cast<uint8_t*>(game.List(items)) + 0x10);
-        return game.Component(object, cls);
+        return object;
     }
     // On the body of a friend.
     Obj* OfAFriend(const char* cls, Obj* light) {
@@ -240,16 +259,50 @@ TEST(BetterLighter_TheLightsOfFriendsToo) {
     w.torchLight = w.NewLight("FireLight", 300, 12, {flicker});
     w.OfAFriend("Sons.Weapon.TorchWeaponController", w.torchLight);
     Obj* lamp = w.NewLight("Lamp", 300, 12);
-    const char* lighter = "Sons.Item.PlasmaLighterController";
-    w.Fill(w.game.Component(w.game.NewGameObject(lighter, {lighter}), lighter));
+    w.NewLighter();
+    // Of the two lights of a lighter the game lights the second one for a friend.
+    sc::unity::SetEnabled(w.lighterLight, false);
+    sc::unity::SetEnabled(w.friendsLight, true);
     w.game.Ticks(80, 0.1f);
-    // Of the two lights of a lighter, the game lights the second one for a friend.
     CHECK(IsFire(w.Sent(w.friendsLight)));
     CHECK(About(w.Range(w.friendsLight), 22.5f));
     CHECK(!IsFire(w.Sent(w.lighterLight)));
     CHECK(About(w.Range(w.flashLight), 75));
     CHECK(About(w.Range(w.torchLight), 18));
     CHECK_EQ(w.Range(lamp), 12.0f);
+}
+
+// The hand has it at once, its lights only when the game has loaded them.
+TEST(BetterLighter_TheLighterIsLoadedLater) {
+    HandWorld w;
+    w.LighterWithoutItsPicture();
+    w.game.Ticks(20, 0.1f);
+    w.LoadThePicture();
+    CHECK_EQ(w.Range(w.lighterLight), 15.0f);
+    w.game.Ticks(3, 0.1f);
+    CHECK(About(w.Range(w.lighterLight), 22.5f));
+    CHECK(IsFire(w.Sent(w.lighterLight)));
+    CHECK(!IsFire(w.Sent(w.friendsLight)));
+}
+
+// Wherever the game keeps it: a lighter whose light burns for this player is theirs.
+TEST(BetterLighter_ALighterThatIsInNoSlot) {
+    for (const auto role : {sc::Role::kSingle, sc::Role::kClient}) {
+        HandWorld w;
+        w.game.frame.role = role;
+        Obj* lamp = w.NewLight("Lamp", 300, 12);
+        w.NewLighter();
+        w.game.Ticks(80, 0.1f);
+        CHECK(About(w.Range(w.lighterLight), 22.5f));
+        CHECK(IsFire(w.Sent(w.lighterLight)));
+        CHECK(IsFire(sc::unity::GetColor(w.arc, w.Glow())));
+        CHECK_EQ(w.Range(w.friendsLight), 15.0f);
+        CHECK_EQ(w.Range(lamp), 12.0f);
+        w.Switch(false);
+        w.game.Ticks(1);
+        CHECK_EQ(w.Range(w.lighterLight), 15.0f);
+        CHECK(w.ArcIsTheGames());
+    }
 }
 
 TEST(BetterLighter_NeverSearchesForScriptsDuringPlay) {

@@ -5,6 +5,10 @@
 // put something in, so one walks from rack to rack to find the one with room.
 // The number is the game's own, from the same place it reads it from, and close
 // up its own display takes over.
+//
+// An open rack is four posts and much air, and nothing else as long as it is
+// empty. What one looks at then is the box around it in which the game lets the
+// player use it: a trigger on the layer of the things to pick up.
 #include <algorithm>
 #include <cstdio>
 #include <vector>
@@ -77,6 +81,7 @@ public:
         text_.clear();
         alpha_ = 0;
         look_ = 0;
+        bare_ = 0;
         said_ = false;
     }
 
@@ -89,14 +94,21 @@ private:
     }
 
     void Look(const Frame& frame) {
-        if (!mask_) mask_ = unity::LayerMaskOf({"Default", "Prop", "BasicCollider", "Terrain"});
+        if (!mask_) {
+            mask_ = unity::LayerMaskOf({"Default", "Prop", "BasicCollider", "Terrain"});
+            reach_ = unity::LayerMaskOf({"PickUp"});
+        }
         RaycastHit hit{};
-        Obj* collider = unity::Raycast(frame.cameraPos, frame.cameraForward, static_cast<float>(range), mask_, &hit)
-                            ? unity::HitCollider(hit)
-                            : nullptr;
-        Obj* thing = collider ? unity::GetComponentInParent(collider, ScrewStructure) : nullptr;
+        float limit = static_cast<float>(range);
+        Obj* thing = nullptr;
+        if (unity::Raycast(frame.cameraPos, frame.cameraForward, limit, mask_, &hit)) {
+            limit = hit.distance;
+            thing = FurnitureOf(hit);
+        }
+        if ((!thing || unity::InstanceId(thing) == bare_) &&
+            unity::Raycast(frame.cameraPos, frame.cameraForward, limit, reach_, &hit, true))
+            if (Obj* around = FurnitureOf(hit)) thing = around;
         if (!thing) {
-            // A rack is mostly air: the line slips through it all the time.
             if (seen_ > 0 && frame.now - seen_ > kSlips) Forget();
             return;
         }
@@ -109,6 +121,11 @@ private:
             if (places_.size() >= kMostPlaces) break;
             places_.emplace_back().Set(place);
         }
+        if (places_.empty()) bare_ = unity::InstanceId(thing);
+    }
+    static Obj* FurnitureOf(const RaycastHit& hit) {
+        Obj* collider = unity::HitCollider(hit);
+        return collider ? unity::GetComponentInParent(collider, ScrewStructure) : nullptr;
     }
 
     std::string Words() const {
@@ -158,7 +175,8 @@ private:
     ManagedRef thing_;
     std::vector<ManagedRef> places_;
     std::string text_;
-    int32_t mask_ = 0;
+    int32_t mask_ = 0, reach_ = 0;
+    int32_t bare_ = 0;  // the last piece of furniture that holds nothing
     float alpha_ = 0;
     double look_ = 0, count_ = 0, seen_ = 0;
     bool has_ = false, said_ = false;

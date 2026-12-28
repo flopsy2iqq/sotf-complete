@@ -135,6 +135,7 @@ constexpr double kAskAgain = 5;
 constexpr int32_t kTransparent = 3000;
 constexpr int kTexture = 64;
 constexpr int kLargeTexture = 128;  // for what is metres wide
+constexpr int32_t kNeverTooFar = 13;  // the layer "CullingNone", as for the pictures of sky_fx.h
 
 // The game's two materials, by their ids: a handle would outlive the Reset of
 // the features.
@@ -293,17 +294,6 @@ float Draw(Shape shape, float x, float y) {
             const float wide = 0.26f * (1 - 0.55f * u) + 0.05f * Noise(u * 6 + 4, 2);
             return Clamp01((0.86f - std::fabs(u)) * 12) * Clamp01((wide - std::fabs(w)) * 14);
         }
-        case Shape::kLeaf: {
-            // Broadest behind the middle, pointed in front, slightly bent.
-            const float bent = y + 0.16f * x * x - 0.05f;
-            const float along = (x + 0.62f) / 1.46f;  // 0 at the stem, 1 at the point
-            const float wide = along <= 0 || along >= 1 ? 0 : 0.5f * std::sin(3.1416f * std::pow(along, 0.72f)) *
-                                                                  (1 + 0.1f * std::sin(along * 40));
-            const float rib = 1 - 0.3f * Clamp01(1 - std::fabs(bent) * 26);
-            const float blade = Clamp01((wide - std::fabs(bent)) * 16) * rib;
-            const float stem = x < -0.5f && x > -0.92f ? Clamp01(1.4f - std::fabs(bent) * 28) : 0;
-            return std::max(blade, stem);
-        }
         case Shape::kSeed: {
             // Hairs from one point upwards, the seed on a thread below.
             const float dx = x, dy = y + 0.12f, d = std::hypot(dx, dy);
@@ -353,6 +343,7 @@ bool Emitter::Make(const Recipe& recipe, double now) {
     }
     most_ = look.maxParticles;
     LifeModule module{system_.System()};
+    if (recipe.landmark) unity::SetLayer(module.system, kNeverTooFar);
     // Out of sight a system pauses; its particles would still be there, minutes
     // old, when the player turns round.
     SetCulling(&module, kAlwaysSimulate);

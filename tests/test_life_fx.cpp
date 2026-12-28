@@ -47,7 +47,7 @@ TEST(LifeFx_AsksAgainWhenTheMaterialIsNotLoadedYet) {
 
 TEST(LifeFx_PicturesAreOpaqueInsideAndClearAtTheEdge) {
     for (const life::Shape shape :
-         {life::Shape::kDot, life::Shape::kPuff, life::Shape::kWisp, life::Shape::kCrown, life::Shape::kChip, life::Shape::kLeaf,
+         {life::Shape::kDot, life::Shape::kPuff, life::Shape::kWisp, life::Shape::kCrown, life::Shape::kChip,
           life::Shape::kSeed, life::Shape::kMoth}) {
         float most = 0, sum = 0;
         for (int y = 0; y < 64; ++y)

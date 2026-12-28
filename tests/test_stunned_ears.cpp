@@ -131,6 +131,8 @@ TEST(StunnedEars_LeavesNothing) {
         e.Switch("stunned_ears", false);
         e.Run(0.05f);
     }
+    // The bombs themselves hiss for some seconds more, a little differently each time.
+    e.Run(8);
     const Levels off = e.Listen(2);
     CHECK(std::fabs(off.High() - before.High()) < 1.5f);
     CHECK(std::fabs(off.all - before.all) < 1.5f);

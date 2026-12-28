@@ -54,7 +54,6 @@ enum class Shape {
     kWisp,   // torn streaks of a thin mist, longer than high
     kCrown,  // water thrown up by a drop, seen from the side
     kChip,   // a splinter with a hard edge
-    kLeaf,   // a small leaf with its stem
     kSeed,   // a seed that hangs from a tuft of fine hairs
     kMoth,   // two pairs of wings, seen from above
 };
@@ -73,13 +72,17 @@ struct Recipe {
     float brake = 0;               // 0..1: share of its speed a particle loses in 1/30 s
     float speedStretch = 0;        // with look.stretch: metres longer for every m/s
     float largest = 0.2f;          // of the screen's height
+    // Something that is to be seen from far away. The game's camera leaves out
+    // everything else beyond 150 m, measured to the middle of all the particles of
+    // the system: two of them at the ends of the island, and neither is drawn.
+    bool landmark = false;
 };
 
 struct Particle {
     Vec3 position, velocity;
     float size, lifetime;
     float rotation = 0;  // radians
-    Color color{1, 1, 1, 1};
+    Color color{1, 1, 1, 1};  // sRGB, as in a paint program: the engine turns it into light (ToGamma)
 };
 
 class Emitter {

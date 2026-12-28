@@ -1,0 +1,91 @@
+# The small animals of the mod, each one called before the camera and photographed.
+# In a loaded world; about three minutes. Pictures: shots\an_*.png. The line of the
+# command in sotf-complete.log says how far away the animal is and how many pixels
+# wide on a screen of 1080 lines.
+
+godmode on
+enemies none
+hints off
+hud off
+hands off
+weather clear
+season summer
+time 12
+freeze_time on
+# The shore of a lake, looking over the water.
+teleport 1129.48 245 -519.97 0
+wait 6
+
+# ---- in the middle of the view, a few steps away
+mark insects
+look 0 -8
+animal butterflies
+wait 0.3
+screenshot an_butterflies_0
+wait 2
+screenshot an_butterflies_1
+look 0 -10
+animal dragonflies
+wait 0.3
+screenshot an_dragonflies_0
+wait 2
+screenshot an_dragonflies_1
+
+# ---- three leaps; the command ends when the fish is at its highest
+mark fish
+look 330 -8
+try animal fish_jump
+screenshot an_fish
+
+# ---- the flocks cross the view for five to ten seconds
+mark birds
+look 0 15
+animal sky_birds small
+wait 0.6
+screenshot an_small_birds
+animal sky_birds crows
+wait 0.6
+screenshot an_crows
+animal sky_birds geese
+wait 0.6
+screenshot an_geese_0
+wait 1.5
+screenshot an_geese_1
+animal sky_birds hawk
+wait 1
+screenshot an_hawk
+
+# ---- a flock out of the crowns, without a shot
+mark startled
+animal startled_crows
+screenshot an_startled_0
+wait 1
+screenshot an_startled_1
+wait 4
+screenshot an_startled_2
+
+# ---- against the sky of the hour at which they fly; and as they come by themselves
+mark bats
+time 17:40
+wait 4
+look 0 18
+animal dusk_bats bats
+wait 0.5
+screenshot an_bats_0
+animal dusk_bats cave
+wait 3
+screenshot an_bats_cave
+
+# ---- to be heard, not seen
+mark calls
+animal distant_calls loon
+wait 8
+animal distant_calls woodpecker
+wait 8
+animal distant_calls crows
+wait 8
+
+hands on
+hud on
+hints on
+mark animals done

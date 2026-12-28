@@ -9,13 +9,9 @@ namespace {
 constexpr const char* kButterflies = "sotf-complete butterflies";
 constexpr const char* kDragonflies = "sotf-complete dragonflies";
 
-// Middle of each animal: `each` triangles belong to one, but they are sorted by
-// distance. So by what lies together.
-std::vector<Vec3> Animals(const std::vector<Seen>& shown, float size) {
+std::vector<Vec3> Places(WingsWorld& w, const char* mesh) {
     std::vector<Vec3> out;
-    for (const Seen& s : shown)
-        if (std::none_of(out.begin(), out.end(), [&](Vec3 o) { return Distance(o, s.Middle()) < size * 2.5f; }))
-            out.push_back(s.Middle());
+    for (const Animal& a : w.Animals(mesh, 0.25f)) out.push_back(a.at);
     return out;
 }
 }  // namespace
@@ -23,13 +19,13 @@ std::vector<Vec3> Animals(const std::vector<Seen>& shown, float size) {
 TEST(Butterflies_FlutterOverAMeadowInTheSun) {
     WingsWorld w("butterflies");
     w.Seconds(40);
-    const auto all = Animals(w.Show(kButterflies), 0.04f);
-    CHECK(all.size() >= 3 && all.size() <= 4);
+    const auto all = Places(w, kButterflies);
+    CHECK(all.size() >= 4 && all.size() <= 6);
     for (int i = 0; i < 900; ++i) {
         w.game.Ticks(1, 1.0f / 30);
-        for (const Vec3 at : Animals(w.Show(kButterflies), 0.04f)) {
+        for (const Vec3 at : Places(w, kButterflies)) {
             CHECK(at.y > WingsWorld::kGround - 0.05f && at.y < WingsWorld::kGround + 4);
-            CHECK(Distance(at, w.game.frame.cameraPos) < 17);
+            CHECK(Distance(at, w.game.frame.cameraPos) < 12);
         }
     }
 }
@@ -63,7 +59,7 @@ TEST(Butterflies_AShowerAndAPlayerWhoRunsAway) {
     w.game.frame.cameraPos.x += 200;
     w.game.frame.playerPos.x += 200;
     w.Seconds(2);
-    for (const Vec3 at : Animals(w.Show(kButterflies), 0.04f)) CHECK(at.x > 180);
+    for (const Vec3 at : Places(w, kButterflies)) CHECK(at.x > 180);
     w.Seconds(30);
     CHECK(!w.Show(kButterflies).empty());
 }
@@ -77,19 +73,20 @@ TEST(Dragonflies_OverTheWaterAndAwayFromThePlayer) {
     WingsWorld w("dragonflies");
     w.lakes.push_back({-30, 30, 3, 40, 19.4f});
     w.Seconds(60);
-    auto all = Animals(w.Show(kDragonflies), 0.08f);
-    CHECK(all.size() >= 3 && all.size() <= 4);
+    auto all = Places(w, kDragonflies);
+    CHECK(all.size() >= 4 && all.size() <= 6);
     for (int i = 0; i < 900; ++i) {
         w.game.Ticks(1, 1.0f / 30);
-        for (const Vec3 at : Animals(w.Show(kDragonflies), 0.08f)) CHECK(at.y > 19.4f && at.y < 21.5f && at.z > 2);
+        // Over the water, or over the shore in front of the player.
+        for (const Vec3 at : Places(w, kDragonflies)) CHECK(at.y > 19.4f && at.y < 21.9f && at.z > 1);
     }
-    all = Animals(w.Show(kDragonflies), 0.08f);
+    all = Places(w, kDragonflies);
     REQUIRE(!all.empty());
     // The player steps up to one.
     w.game.frame.cameraPos = all[0] + Vec3{0.6f, 0.3f, 0};
     w.game.frame.playerPos = w.game.frame.cameraPos - Vec3{0, 1.7f, 0};
     w.Seconds(1.5f);
-    for (const Vec3 at : Animals(w.Show(kDragonflies), 0.08f)) CHECK(Distance(at, w.game.frame.cameraPos) > 0.9f);
+    for (const Vec3 at : Places(w, kDragonflies)) CHECK(Distance(at, w.game.frame.cameraPos) > 0.9f);
 }
 
 TEST(Dragonflies_OnlyAtWaterOnWarmDryDays) {

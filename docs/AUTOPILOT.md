@@ -92,12 +92,14 @@ quit
 | `build at X Y Z YAW NAME` | The same at a place of your own. |
 | `build beam X Y Z YAW` | One log on the ground, its middle there, pointing to YAW. |
 | `build wall X Y Z YAW [LOGS]` | The same with LOGS more on top of it, 4 unless said, until the wall is complete. |
+| `build gate X Y Z YAW`, `build gate here [METRES] [SIDEWAYS]` | A palisade of five logs with a gate in it, across the view. Its handle: `look at Construction.DefensiveWallGateInteraction`. |
 | `build beam here [METRES] [SIDEWAYS]`, `build wall here [METRES] [SIDEWAYS] [LOGS]` | In front of the player, across the view. |
 | `clearing [METRES]` | To the nearest flat, empty and dry ground with that radius (5 unless said): new games start anywhere. A new building site: `look at built` and `expect logs` count from here. |
 | `plan NAME`, `plan off` | Takes the plan of a building in hand, as from the book; puts it away. |
 | `expect logs AMOUNT`, `expect plan on\|off` | Fails when not that many logs of this site stand, or the plan is not in the hand. |
 | `expect usable NAME\|nothing` | Fails when the key E would not take a thing with this in its name, or would take one. |
 | `console LINE` | A line for the game's own debug console. |
+| `animal FEATURE [KIND]` | Lets an animal of the mod appear in front of the camera now, whatever the hour, the season and the weather, and logs how far away and how many pixels wide it is: `sky_birds` (`small`, `crows`, `geese`, `hawk`), `startled_crows`, `dusk_bats` (`bats`, `cave`), `fish_jump` (needs a lake in front, 5 to 20 m away; ends when the fish is at its highest), `butterflies`, `dragonflies`, `distant_calls` (`loon`, `woodpecker`, `crows`). The feature has to be on. |
 | `feature ID\|all on\|off\|always\|preset` | One feature of the mod, or all but the camera. |
 | `option ID NAME VALUE` | One option of a feature, as in the ini. |
 | `mod on\|off` | The whole mod at once, for before and after. |
@@ -168,6 +170,7 @@ Copy them next to the ini, and name one there.
 | `interface_pause.txt` | a loaded world | The same page from the pause menu. |
 | `building.txt` | a loaded world | The four building features, each off and on. |
 | `base_life.txt` | a loaded world of a normal game | Holders, plans, repairs and fires: the features that help with living in a base. |
+| `animals.txt` | a loaded world | Every small animal of the mod, called before the camera and photographed. |
 | `prompt.txt` | a loaded world | The prompt with the key E, before and after the free camera. |
 | `all.txt` | the main menu | All of them, with a new creative game in between. |
 | `loading.txt` | the main menu | How long a world loads, with and without the two loading features. `tools/cold_files.py` first. |
