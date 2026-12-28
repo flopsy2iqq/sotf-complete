@@ -17,6 +17,7 @@
 
 #include "build_text.h"
 #include "feature.h"
+#include "fire_fuel.h"
 #include "settings.h"
 #include "ui_kit.h"
 
@@ -27,21 +28,9 @@ SC_BINDINGS("look_info");
 SC_CLASS(Grabber, "Sons.Gameplay.Grabber", "Grabber");
 SC_METHOD(HasFocus, Grabber, "static System.Boolean get_IsFocused()", bool());
 SC_METHOD(Focus, Grabber, "static UnityEngine.Collider get_FocusedCollider()", Obj*());
-SC_CLASS(DayTime, "Sons.Environment", "TimeOfDayHolder");
-SC_METHOD(DaySeconds, DayTime, "static System.Double GetTimeOfDayDelta()", double());  // that passed in this frame
 
 SC_CLASS(Fire, "Construction", "CookingFireNew");
-SC_FIELD(FireState, Fire, "Construction.CookingFireNew.FireSaveData _saveData", Obj*);
-SC_FIELD(FireFuel, Fire, "Construction.CookingFireNew.FuelController _fuel", Obj*);
 SC_FIELD(FireSurface, Fire, "Sons.Gameplay.Cooking.CookingSurface _cookingSurface", Obj*);
-SC_CLASS(State, "Construction", "CookingFireNew.FireSaveData");
-SC_FIELD(Lit, State, "System.Boolean <IsLit>k__BackingField", bool);
-SC_FIELD(FuelLeft, State, "System.Single <Fuel>k__BackingField", float);
-SC_FIELD(FuelFactor, State, "System.Single <FuelDrainRate>k__BackingField", float);
-SC_CLASS(Fuel, "Construction", "CookingFireNew.FuelController");
-// Not get_DrainRate: that one gives the fire's FuelDrainRate again, the part that the stones around it leave.
-SC_FIELD(DrainDry, Fuel, "System.Single _drainRate", float);
-SC_FIELD(DrainRaining, Fuel, "System.Single _drainRateRaining", float);
 SC_CLASS(Flame, "Rendering", "FireParticle");
 SC_FIELD(Flames, Flame, "static System.Collections.Generic.List<Rendering.FireParticle> FireParticles", Obj*);  // that burn
 SC_CLASS(Piece, "Construction", "StructureElement");
@@ -120,13 +109,13 @@ public:
                             "Посмотрите на костёр, на еду над ним, на сушилку или на грядку, и пара слов под прицелом "
                             "скажет, сколько ещё ждать. В гостях видно только костры и грядки"},
                    .bindings = &sc_bindings,
-                   .needs = {ui::Ready, build::TextReady}}) {}
+                   .needs = {ui::Ready, build::TextReady, fire_fuel::Ready}}) {}
 
     void Tick(const Frame& frame) override {
         const bool may = !frame.inInventory && !frame.paused && !frame.constructing && !frame.unseen &&
                          Distance(frame.cameraPos, frame.playerPos) < kInTheHead;
         Look(frame, may);
-        if (what_ != What::kNothing) MeasureDay();
+        if (what_ != What::kNothing) day_.Measure();
         if (what_ != What::kNothing && frame.now >= ask_) {
             ask_ = frame.now + kAsk;
             ui::FollowGameLanguage(frame.now);
@@ -138,7 +127,7 @@ public:
             if (has_ && !said_) {
                 said_ = true;
                 LOGI("look_info: the first words are about %s; a second is %.0f s of the game's day",
-                     kNames[static_cast<size_t>(what_)], pace_);
+                     kNames[static_cast<size_t>(what_)], day_.Get());
             }
         }
         const bool show = may && what_ != What::kNothing && has_;
@@ -154,7 +143,7 @@ public:
         focus_ = nullptr;
         said_why_ = nullptr;
         alpha_ = 0;
-        pace_ = 0;
+        day_.Forget();
         ask_ = seek_ = 0;
         has_ = said_ = focused_ = false;
     }
@@ -163,16 +152,7 @@ private:
     enum class What { kNothing, kFood, kDrying, kFire, kPlant };
     static constexpr const char* kNames[] = {"nothing", "food on a fire", "a drying rack", "a fire", "a plant"};
 
-    // Seconds of the game's day in one real second.
-    void MeasureDay() {
-        const float dt = unity::DeltaTime();
-        if (dt <= 0) return;
-        const auto pace = static_cast<float>(DaySeconds() / dt);
-        // A jump of the clock, as after sleeping, is no pace.
-        if (!(pace > 0) || pace > 5000) return;
-        pace_ = pace_ > 0 ? Lerp(pace_, pace, 0.1f) : pace;
-    }
-    float Real(float daySeconds) const { return pace_ > 0 ? daySeconds / pace_ : 0; }
+    float Real(float daySeconds) const { return day_.Get() > 0 ? daySeconds / day_.Get() : 0; }
 
     struct Seen {
         What what = What::kNothing;
@@ -283,7 +263,7 @@ private:
                 if (!unity::Alive(OnHook.Get(thing)) || whole <= 0 || left <= 0) return {};
                 return Share({"Dried: %s%%", "Высушено: %s%%"}, 1 - left / whole);
             }
-            case What::kFire: return OfFire(thing, frame);
+            case What::kFire: return OfFire(thing);
             case What::kPlant: {
                 const float whole = GrowTime.Get(thing);
                 if (whole <= 0) return {};
@@ -298,32 +278,22 @@ private:
 
     std::string OfFood(Obj* spot) {
         if (!unity::Alive(Food.Get(spot))) return {};
-        if (pace_ <= 0) return Nothing(kStandsStill);
+        if (day_.Get() <= 0) {
+            why_ = "the time of day stands still, and with it the cooking";
+            return {};
+        }
         if (const float left = CookLeft.Get(spot); left > 0) return Fill({"Done in %s", "Готово через %s"}, Span(Real(left)));
         if (const float left = BurnLeft.Get(spot); left > 0)
             return Fill({"Done! Burns in %s", "Готово! Сгорит через %s"}, Span(Real(left)));
         return {};
     }
 
-    std::string OfFire(Obj* fire, const Frame& frame) {
-        if (Obj* surface = FireSurface.Get(fire); unity::Alive(surface) && pace_ > 0)
+    std::string OfFire(Obj* fire) {
+        if (Obj* surface = FireSurface.Get(fire); unity::Alive(surface) && day_.Get() > 0)
             if (Obj* pot = PotOn.Get(surface); pot && PotCooks(pot) && PotLeft.Get(pot) > 0)
                 return Fill({"Done in %s", "Готово через %s"}, Span(Real(PotLeft.Get(pot))));
-        Obj* state = FireState.Get(fire);
-        Obj* fuel = FireFuel.Get(fire);
-        if (!state || !fuel) return Nothing("it has no fuel to count");
-        if (!Lit.Get(state)) return Nothing("it does not burn");
-        if (pace_ <= 0) return Nothing(kStandsStill);
-        const float rate = (frame.rain == Rain::kHeavy ? DrainRaining : DrainDry).Get(fuel);
-        const float perSecond = Clamp01(FuelFactor.Get(state)) * rate * pace_;
-        if (perSecond <= 0) return Nothing("it burns for ever");
-        return Fill({"Burns for %s more", "Гореть ещё %s"}, Span(FuelLeft.Get(state) / perSecond));
-    }
-
-    static constexpr const char* kStandsStill = "the time of day stands still, and with it fires and food";
-    std::string Nothing(const char* why) {
-        why_ = why;
-        return {};
+        const auto lasts = fire_fuel::Lasts(fire, day_, &why_);
+        return lasts ? Fill({"Burns for %s more", "Гореть ещё %s"}, Span(*lasts)) : std::string();
     }
 
     build::CrosshairText label_;
@@ -332,7 +302,8 @@ private:
     Obj* focus_ = nullptr;  // only compared
     std::string text_;
     const char *why_ = "", *said_why_ = nullptr;
-    float alpha_ = 0, pace_ = 0;
+    float alpha_ = 0;
+    fire_fuel::DayPace day_;
     double ask_ = 0, seek_ = 0;
     bool has_ = false, said_ = false;
     bool focused_ = false;  // the thing is what the game's key would act on

@@ -1,4 +1,5 @@
 // look_info: the words under the crosshair about what the player looks at.
+#include "fires.h"
 #include "handy_hands.h"
 
 using namespace sc_test;
@@ -14,18 +15,14 @@ constexpr const char* kCollider = "UnityEngine.Collider";
 
 SC_BINDINGS("test: look_info");
 SC_CLASS(GameObject, "UnityEngine", "GameObject");
-SC_CLASS(Fuel, "Construction", "CookingFireNew.FuelController");
-SC_METHOD(OfReinforcing, Fuel, "System.Single get_DrainRate()", float(Obj*));
-SC_FIELD(Dry, Fuel, "System.Single _drainRate", float);
-SC_FIELD(Raining, Fuel, "System.Single _drainRateRaining", float);
 SC_CLASS(Flame, "Rendering", "FireParticle");
 SC_FIELD(Flames, Flame, "static System.Collections.Generic.List<Rendering.FireParticle> FireParticles", Obj*);
 SC_CLASS(Piece, "Construction", "StructureElement");
 
 struct Camp : HandyPlayer {
     Obj *focus = nullptr, *hud = nullptr;
-    double pace = 30;  // seconds of the game's day in a real one
-    Obj *fire = nullptr, *state = nullptr, *fuel = nullptr;
+    Fires fires{game};
+    Obj *fire = nullptr, *burning = nullptr;  // the object and its CookingFireNew
 
     explicit Camp(std::vector<std::string> omit = {}) : HandyPlayer(std::move(omit)) {
         REQUIRE(sc_bindings.Resolve(nullptr));
@@ -38,22 +35,9 @@ struct Camp : HandyPlayer {
             Under(hud, game.NewGameObject("message", {"TMPro.TextMeshProUGUI"}));
         game.On("Sons.Gameplay.Grabber.Grabber::get_IsFocused", [this](Call& c) { c.Return(focus != nullptr); });
         game.On("Sons.Gameplay.Grabber.Grabber::get_FocusedCollider", [this](Call& c) { c.Return(focus); });
-        game.On("Sons.Environment.TimeOfDayHolder::GetTimeOfDayDelta", [this](Call& c) { c.Return(pace * game.frame.dt); });
-        // Not what the name promises: the part that the stones around a fire leave.
-        game.On("Construction.CookingFireNew.FuelController::get_DrainRate",
-                [this](Call& c) { c.Return(game.Field<float>(state, "<FuelDrainRate>k__BackingField")); });
-
         fire = game.NewGameObject("Fire", {kFire});
-        state = game.New("Construction.CookingFireNew.FireSaveData");
-        game.Field<bool>(state, "<IsLit>k__BackingField") = true;
-        game.Field<float>(state, "<Fuel>k__BackingField") = 300;
-        game.Field<float>(state, "<FuelDrainRate>k__BackingField") = 1;
-        Obj* burning = game.Component(fire, kFire);
-        game.Field<Obj*>(burning, "_saveData") = state;
-        fuel = game.New("Construction.CookingFireNew.FuelController");
-        game.Field<float>(fuel, "_drainRate") = 0.05f;
-        game.Field<float>(fuel, "_drainRateRaining") = 0.2f;
-        game.Field<Obj*>(burning, "_fuel") = fuel;
+        burning = game.Component(fire, kFire);
+        fires.Light(burning, 300);
         feature = &game.Only("look_info");
         game.Ticks(130);  // over the first seconds, which nobody sees
     }
@@ -109,29 +93,30 @@ TEST(LookInfo_AFireSaysHowLong) {
     Camp c;
     CHECK_EQ(c.Says(), "");
     c.LookAt(c.fire);
-    // 300 of fuel, 0.05 for a second of the day, 30 of those in a real one: 200 s
+    // 300 of fuel, 0.0533 for a second of the day, 30 of those in a real one: 188 s
     CHECK_EQ(c.Says(), "Burns for 3 min more");
-    c.pace = 60;  // the days of this world pass faster
+    c.fires.pace = 60;  // the days of this world pass faster
     c.game.Ticks(400);
     CHECK_EQ(c.Says(), "Burns for 2 min more");
-    c.game.Field<float>(c.state, "<Fuel>k__BackingField") = 60;
+    c.fires.Fuel(c.burning) = 60;
     c.game.Ticks(60);
     CHECK_EQ(c.Says(), "Burns for 20 s more");
     c.LookAt(nullptr);
     CHECK_EQ(c.Says(), "");
-    c.game.Field<bool>(c.state, "<IsLit>k__BackingField") = false;
+    c.fires.Lit(c.burning) = false;
     c.LookAt(c.fire);
     CHECK_EQ(c.Says(), "");
 }
 
 TEST(LookInfo_RainAndStonesChangeHowLong) {
     Camp c;
-    c.game.frame.rain = sc::Rain::kHeavy;
+    c.game.frame.rain = sc::Rain::kLight;
+    c.fires.raining = true;
     c.LookAt(c.fire);
-    CHECK_EQ(c.Says(), "Burns for 50 s more");
-    c.game.Field<float>(c.state, "<FuelDrainRate>k__BackingField") = 0.25f;
+    CHECK_EQ(c.Says(), "Burns for 55 s more");
+    c.fires.Stones(c.burning) = 0.25f;
     c.game.Ticks(60);
-    CHECK_EQ(c.Says(), "Burns for 3 min more");
+    CHECK_EQ(c.Says(), "Burns for 4 min more");
 }
 
 // The game's own key reaches 1.7 m. One sees a fire from further away.
@@ -174,10 +159,10 @@ TEST(LookInfo_NoWordsBeforeAFreeCamera) {
 
 TEST(LookInfo_NothingWhileTheDayStandsStill) {
     Camp c;
-    c.pace = 0;
+    c.fires.pace = 0;
     c.LookAt(c.fire);
     CHECK_EQ(c.Says(), "");
-    c.pace = 30;
+    c.fires.pace = 30;
     c.game.Ticks(60);
     CHECK_EQ(c.Says(), "Burns for 3 min more");
 }
