@@ -35,7 +35,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `stunned_ears` | After an explosion nearby everything sounds dull for a few seconds, after a shot in a closed room or a cave for about one. Ringing in the ears is an option, off by default. | you | under 0.01 ms | works |
 | `heartbeat` | You hear your heart when your health is below 35 %, faster and louder the less is left, and softly when you are out of breath. | you | under 0.01 ms | works |
 | `hit_weight` | Hits on flesh and blocked blows get a deep thump under their sound; a blow that lands on you is deeper, the harder it was. | you | under 0.01 ms | works |
-| `distant_calls` | A loon from the side of a real lake at night, a woodpecker by day, crows in autumn and winter: seldom, and never while the forest holds its breath. | you | under 0.01 ms | runs |
+| `distant_calls` | A loon from the side of a real lake at night, a woodpecker by day, crows in autumn and winter: seldom, and never while the forest holds its breath. | you | under 0.01 ms | works |
 
 ## Light and picture
 
@@ -82,12 +82,12 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `fire_smoke` | A tall column of smoke over the campfires you have built. Thin beside the fire, it leans with the wind and can be seen from 300 m away. | you | under 0.01 ms | runs |
 | `moths` | In mild, dry nights moths circle around lamps and fires near you. | you | under 0.01 ms | runs |
 | `gun_smoke` | Smoke hangs in front of a gun for a moment after a shot and drifts with the wind; after several shots it curls from the barrel. | you | under 0.01 ms | works |
-| `sky_birds` | Flocks cross the sky, most of them in the morning and evening; geese in a V in autumn, some in spring; around noon a bird of prey circles over a hill. | you | 0.03 ms | runs |
-| `startled_crows` | A shot, an explosion or a falling tree sends up the crows in the trees near by. They circle, caw and leave; those trees then stay empty for five minutes. | you | under 0.01 ms | runs |
-| `dusk_bats` | At sunset and at sunrise bats hunt over clearings; once an evening a stream of them leaves a cave near you. None in rain or winter. | you | under 0.01 ms | runs |
-| `fish_jump` | Now and then a fish leaps out of a calm lake, with a splash and rings on the water. | you | under 0.01 ms | runs |
-| `butterflies` | On dry, sunny days butterflies flutter over meadows, rest on stones and logs, and give way to you. | you | 0.03 ms | runs |
-| `dragonflies` | On warm, dry days dragonflies hover and dart over lakes and rivers. | you | 0.03 ms | runs |
+| `sky_birds` | Flocks cross the sky, most of them in the morning and evening; geese in a V in autumn, some in spring; around noon a bird of prey circles over a hill. | you | 0.03 ms | works |
+| `startled_crows` | A shot, an explosion or a falling tree sends up the crows in the trees near by. They circle, caw and leave; those trees then stay empty for five minutes. | you | under 0.01 ms | works |
+| `dusk_bats` | At sunset and at sunrise bats hunt over clearings; once an evening a stream of them leaves a cave near you. None in rain or winter. | you | under 0.01 ms | works |
+| `fish_jump` | Now and then a fish leaps out of a calm lake, with a splash and rings on the water. | you | under 0.01 ms | works |
+| `butterflies` | On dry, sunny days butterflies flutter over meadows, rest on stones and logs, and give way to you. | you | 0.03 ms | works |
+| `dragonflies` | On warm, dry days dragonflies hover and dart over lakes and rivers. | you | 0.03 ms | works |
 
 ## World
 

@@ -15,7 +15,7 @@ One file and one folder, no mod loader. Made so that the other players do not ne
 </div>
 
 > [!IMPORTANT]
-> **This is a beta: [download 0.1.1](https://github.com/flopsy2iqq/sotf-complete/releases).** Copy your saves before you play with it: [here is how](docs/INSTALL.md#copy-your-saves). Of its 101 features, 51 have been seen, heard or measured at work in the real game, 49 run there without errors but still need a close look, and one has not been tried. Co-op has not been tried yet either. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
+> **This is a beta: [download 0.1.1](https://github.com/flopsy2iqq/sotf-complete/releases).** Copy your saves before you play with it: [here is how](docs/INSTALL.md#copy-your-saves). Of its 101 features, 58 have been seen, heard or measured at work in the real game, 42 run there without errors but still need a close look, and one has not been tried. Co-op has not been tried yet either. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
 
 ## See the difference
 
