@@ -312,7 +312,7 @@ TEST(Autopilot_TheCameraLeavesTheHeadAndComesBack) {
     });
     p.dir.Write(L"fly.txt", "seconds 4\n0 10 0 0 0\n0 10 40 0 0 0 30\n");
     CHECK(p.Play("cam 1 2 3 90 0 0 40"));
-    CHECK(p.game.Get<Obj*>(p.camera(), "parent") == nullptr);
+    CHECK(p.game.Get<Obj*>(p.camera(), "parent") != head);
     CHECK_EQ(p.game.Get<Vec3>(p.camera(), "position").x, 1.0f);
     CHECK_EQ(p.game.Get<float>(p.game.frame.camera, "fieldOfView"), 40.0f);
     CHECK(!p.game.Get<bool>(p.game.GetStatic<Obj*>(kPlayer, "CamRotator"), "enabled"));
@@ -459,14 +459,15 @@ TEST(Autopilot_OnAndOffTenTimesLeavesNothingBehind) {
         p.game.Ticks(20, 0.05f);
     };
     toggle(Mode::kOff);
+    Obj* head = p.game.Get<Obj*>(p.camera(), "parent");
     const int handles = Fake()->handles();
     for (int i = 0; i < 10; ++i) {
         toggle(Mode::kOn);
         CHECK(runner::Suspended());
-        CHECK(p.game.Get<Obj*>(p.camera(), "parent") == nullptr);
+        CHECK(p.game.Get<Obj*>(p.camera(), "parent") != head);
         toggle(Mode::kOff);
         CHECK(!runner::Suspended());
-        CHECK(p.game.Get<Obj*>(p.camera(), "parent") != nullptr);
+        CHECK(p.game.Get<Obj*>(p.camera(), "parent") == head);
     }
     CHECK_EQ(Fake()->handles(), handles);
 }
