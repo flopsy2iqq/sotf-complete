@@ -240,7 +240,8 @@ void Picture::Show(Vec3 position, Quat rotation, Vec3 scale, Color color) {
     if (!transform) return;
     unity::SetPose(transform, position, rotation);
     unity::SetLocalScale(transform, scale);
-    if (std::memcmp(&color, &color_, sizeof(Color)) != 0) unity::SetColor(material_.Get(), ColorId(), color);
+    if (std::memcmp(&color, &color_, sizeof(Color)) != 0)
+        unity::SetColor(material_.Get(), ColorId(), {ToGamma(color.r), ToGamma(color.g), ToGamma(color.b), color.a});
     color_ = color;
     if (!shown_) unity::SetActive(object_.Get(), true);
     shown_ = true;

@@ -67,7 +67,11 @@ TEST(SkyFx_APictureAddsItsLightAndGoesAwayWhole) {
 
     picture.Show({1, 2, 3}, kIdentity, {4, 5, 6}, {0.5f, 0, 0, 1});
     CHECK(fake.Shown("test picture"));
-    CHECK_EQ(fake.Light("test picture").r, 0.5f);
+    CHECK(std::fabs(fake.Light("test picture").r - 0.5f) < 1e-4f);
+    // The engine takes the number for sRGB: 0.5 as it stands would be 0.21 of light.
+    CHECK(unity::GetColor(material, unity::PropertyId("_UnlitColor")).r > 0.73f);
+    picture.Show({1, 2, 3}, kIdentity, {4, 5, 6}, {7, 0.001f, 0, 1});  // above white too
+    CHECK(std::fabs(fake.Light("test picture").r - 7) < 1e-3f && std::fabs(fake.Light("test picture").g - 0.001f) < 1e-5f);
     CHECK_EQ(unity::Position(unity::TransformOf(renderer)).z, 3.0f);
     picture.Hide();
     CHECK(!fake.Shown("test picture"));
