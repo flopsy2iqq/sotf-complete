@@ -72,6 +72,12 @@ void ReadOptions(const IniFile& ini, const OptionOwner& owner) {
     }
 }
 
+// Settings of earlier versions that another one has replaced. A player who has
+// them in the file has done nothing wrong and is told nothing.
+bool IsGone(const std::string& section, const std::string& key) {
+    return section == "light" && key == "better_lighter.lighter_white";  // 0.1.0; now lighter_flame
+}
+
 void Apply(const IniFile& ini) {
     ReadOptions(ini, Get());
     // Every name the mod knows, to find the ones it does not.
@@ -98,7 +104,7 @@ void Apply(const IniFile& ini) {
     for (const auto& [section, keys] : ini.All()) {
         const auto at = known.find(section);
         for (const auto& [key, value] : keys)
-            if (at == known.end() || !at->second.count(key))
+            if ((at == known.end() || !at->second.count(key)) && !IsGone(section, key))
                 WarnOnce("[" + section + "] " + key + " is not a setting of this version");
     }
     LogSetLevel(Get().debugLog ? LogLevel::Debug : LogLevel::Info);
