@@ -223,8 +223,8 @@ private:
 // A bit mask of layers by name: LayerMaskOf({"Terrain", "Prop"}). Throws when
 // the game has no such layer. Allocates; keep the result.
 int32_t LayerMaskOf(std::initializer_list<const char*> names);
-// Triggers are ignored. direction has length 1. hit may be nullptr.
-bool Raycast(Vec3 origin, Vec3 direction, float distance, int32_t mask, RaycastHit* hit = nullptr);
+// Triggers are ignored unless asked for. direction has length 1. hit may be nullptr.
+bool Raycast(Vec3 origin, Vec3 direction, float distance, int32_t mask, RaycastHit* hit = nullptr, bool triggers = false);
 Obj* HitCollider(const RaycastHit& hit);
 
 // The colliders in a sphere, into an array that is made once.
