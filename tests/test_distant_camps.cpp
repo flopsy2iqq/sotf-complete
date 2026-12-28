@@ -1,6 +1,6 @@
 // distant_camps: flames and smoke of a burning fire further away, and the
 // game's own switching left alone.
-#include "fake_game.h"
+#include "life_world.h"
 #include "runner.h"
 #include "test_framework.h"
 
@@ -15,14 +15,11 @@ const char* kFire = "Sons.Ai.Vail.StimuliTypes.CampFireStimuli";
 const char* kSwitch = "Sons.Gameplay.ActiveWorldLocationDistanceDisabler";
 const char* kObject = "Sons.Characters.VillageObject";
 
-struct Night {
-    FakeGame game;
-    Obj *village, *fireObject, *fire, *flameSwitch, *flames, *smoke, *lod, *object;
-    explicit Night(std::vector<std::string> omit = {}) : game(std::move(omit)) {
-        game.EnterWorld();
+struct Night : LifeWorld {
+    Obj *village, *fireObject, *fire, *flameSwitch, *flames, *tongues, *smoke, *lod, *object;
+    explicit Night(std::vector<std::string> omit = {}) : LifeWorld("distant_camps", omit) {
         game.frame.inOutsideWorld = true;
         game.SetParent(kSwitch, "Sons.Utils.DistanceActivationBase");
-        game.Only("distant_camps");
         village = game.Component(game.NewGameObject("village", {kVillage}), kVillage);
         // The simulation knows every zone of the world, not only the villages.
         const std::string zone = "Sons.Ai.Vail.VailZoneBase", simulation = "Sons.Ai.Vail.VailWorldSimulation";
@@ -34,6 +31,9 @@ struct Night {
         fire = game.Component(fireObject, kFire);
         flameSwitch = game.Component(fireObject, kSwitch);
         flames = game.NewGameObject("flames");
+        game.SetParent("UnityEngine.ParticleSystemRenderer", "UnityEngine.Renderer");
+        tongues = game.NewGameObject("tongues", {"UnityEngine.ParticleSystemRenderer"});
+        sc::unity::SetParent(sc::unity::TransformOf(tongues), sc::unity::TransformOf(flames));
         smoke = game.NewGameObject("smoke", {"UnityEngine.LODGroup"});
         lod = game.Component(smoke, "UnityEngine.LODGroup");
         game.Set(lod, "size", 8.0f);
@@ -85,6 +85,64 @@ TEST(DistantCamps_ABurningFireIsSeenFromAHill) {
     w.Look();
     CHECK(!w.Smoke());
     CHECK_EQ(w.game.Get<float>(w.lod, "size"), 8.0f);
+}
+
+// The camera of the game leaves out what is on the layer "Default" and 150 m away.
+TEST(DistantCamps_TheCameraDoesNotLeaveTheFlamesOut) {
+    Night w;
+    CHECK_EQ(sc::unity::Layer(w.tongues), 0);
+    w.Look();
+    CHECK_EQ(sc::unity::Layer(w.tongues), 13);
+    w.At(40);
+    w.GameFlames(true);
+    w.Look();
+    CHECK(w.Flames());
+    CHECK_EQ(sc::unity::Layer(w.tongues), 0);
+    w.At(300);
+    w.GameFlames(false);
+    w.Look();
+    CHECK_EQ(sc::unity::Layer(w.tongues), 13);
+    w.At(2000);
+    w.Look();
+    CHECK(!w.Flames());
+    CHECK_EQ(sc::unity::Layer(w.tongues), 0);
+    // What the game has put on a layer of its own stays there.
+    sc::unity::SetLayer(w.tongues, 21);
+    w.At(300);
+    w.Look();
+    CHECK_EQ(sc::unity::Layer(w.tongues), 21);
+}
+
+// Three hundred metres away a flame is smaller than a pixel.
+TEST(DistantCamps_ByNightAGlowStandsOverTheFire) {
+    Night w;
+    w.game.frame.night = true;
+    w.Look();
+    REQUIRE(!w.emitted.empty());
+    float widest = 0, opaque = 0;
+    for (const Emitted& e : w.emitted) {
+        CHECK_EQ(sc::unity::Layer(e.system), 13);
+        CHECK(sc::Distance(e.position, {0, 1, 0}) < 1);
+        widest = std::max(widest, e.size);
+        opaque = std::max(opaque, e.alpha / 255.0f);
+    }
+    CHECK(widest > 6 && widest < 16);
+    CHECK(opaque > 0.6f);
+    const auto seen = [&](float metres) {
+        w.At(metres);
+        w.Look();
+        w.emitted.clear();
+        w.Look();
+        return !w.emitted.empty();
+    };
+    CHECK(seen(900));
+    CHECK(!seen(1100));
+    CHECK(!seen(40));  // here the flames are enough
+    w.game.Field<bool>(w.fire, "_lit") = false;
+    CHECK(!seen(300));
+    w.game.Field<bool>(w.fire, "_lit") = true;
+    w.game.frame.night = false;
+    CHECK(!seen(300));
 }
 
 TEST(DistantCamps_NoFireNoLight) {
