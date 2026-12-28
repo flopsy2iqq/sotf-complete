@@ -226,13 +226,12 @@ private:
              life::PixelsWide(2 * birds_.front().size, distance));
     }
 
-    // How much higher or lower than the first a goose flies: what is farther from
-    // the player is held up, so that they look at the V, not along it.
+    // How much higher or lower than the first a goose flies: the player stands below,
+    // so what is farther from them lies lower. They look at the V, not along it.
     float Lean(Vec3 slot, const Frame& frame) const {
         const Vec3 way{std::sin(flock_.course), 0, std::cos(flock_.course)};
         const Vec3 away = Normalized({flock_.center.x - frame.cameraPos.x, 0, flock_.center.z - frame.cameraPos.z});
-        const float beyond = Dot(Vec3{way.z, 0, -way.x} * slot.x + way * slot.z, away);
-        return beyond * (beyond > 0 ? 0.65f : 0.25f);
+        return -0.45f * Dot(Vec3{way.z, 0, -way.x} * slot.x + way * slot.z, away);
     }
 
     // The way past the player. A flight takes a while: when they come near, they
