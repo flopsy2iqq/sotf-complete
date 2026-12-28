@@ -91,7 +91,7 @@ public:
 
     void Tick(const Frame& frame) override {
         LookInHands();
-        if (frame.role != Role::kSingle) lights_.Step(frame.now, 8, [&](Obj* light) { TakeOfOthers(light); });
+        lights_.Step(frame.now, 8, [&](Obj* light) { TakeFromTheWorld(light, frame.role == Role::kSingle); });
         for (size_t i = 0; i < held_.size();) {
             Held& h = held_[i];
             Obj* light = h.light.Get();
@@ -170,6 +170,7 @@ private:
 
     void TakeLighter(Obj* lighter, Obj* light) {
         if (!unity::Alive(light) || Known(light)) return;
+        const float range = hdrp::Range(light);
         Take(light, nullptr, true);
         Obj* group = unity::OrNull(LighterArcs.Get(lighter));
         if (!group) return;
@@ -183,25 +184,28 @@ private:
             a.id = id;
             arcs_.push_back(std::move(a));
         }
-        if (!toldOfFlame_) {
-            toldOfFlame_ = true;
+        if (!toldOfLighter_) {
+            toldOfLighter_ = true;
             const Color c = hdrp::LightColor(light);
-            LOGI("better_lighter: the lighter's light is (%.2f %.2f %.2f) at %.0f K, it gets the colour of a flame, and so do %zu materials of its arc",
-                 c.r, c.g, c.b, Temperature(light), arcs_.size());
+            LOGI("better_lighter: the lighter reaches %.1f m instead of %.0f; its light is (%.2f %.2f %.2f) at %.0f K, "
+                 "that and %zu materials of its arc are turned into fire by %.0f %%",
+                 range * reach, range, c.r, c.g, c.b, Temperature(light), arcs_.size(), flame * 100);
         }
     }
 
-    // What this player holds: the inventory knows the objects in both hands, and
-    // the controller sits on the object itself.
+    // What this player holds: the inventory knows the objects in both hands. The
+    // controllers of the flashlight and the torch sit on the object itself. That of
+    // the lighter does not: its object, PlasmaLighterHeld, is an empty holder, and the
+    // game loads PlasmaLighterAnimated below it a moment later.
     void LookInHands() {
         Obj* inventory = unity::OrNull(InventoryOf());
         if (!inventory) return;
         for (Obj* item : unity::ArrayItems(HandsOf.Get(inventory))) {
             Obj* object = item ? unity::OrNull(HeldObject.Get(item)) : nullptr;
             if (!object) continue;
-            if (Obj* c = unity::GetComponent(object, Lighter)) TakeLighter(c, LighterLight.Get(c));
-            else if (Obj* f = unity::GetComponent(object, Flashlight)) Take(nullptr, FlashlightLight.Get(f), false);
+            if (Obj* f = unity::GetComponent(object, Flashlight)) Take(nullptr, FlashlightLight.Get(f), false);
             else if (Obj* torch = unity::GetComponent(object, Torch)) TakeTorch(torch);
+            else if (Obj* c = unity::GetComponentInChildren(object, Lighter, true)) TakeLighter(c, LighterLight.Get(c));
         }
     }
     // Its lights come with the flames, some time after the torch itself.
@@ -216,11 +220,16 @@ private:
         return std::any_of(held_.begin(), held_.end(), [&](const Held& h) { return h.id == id; });
     }
 
-    // What the others hold is on their bodies; every light says whose it is.
-    void TakeOfOthers(Obj* light) {
+    // What the others hold is on their bodies; every light says whose it is. A
+    // player's own lighter is found this way too, wherever the game may keep it.
+    void TakeFromTheWorld(Obj* light, bool alone) {
         if (Obj* c = unity::GetComponentInParent(light, Lighter)) {
-            // The game lights a second light in the hand of a friend, not this player's.
-            if (FriendsLighterLight.Get(c) == light) TakeLighter(c, light);
+            // It has two lights: the game lights the first in this player's hand and
+            // the second in that of a friend.
+            const bool its = light == LighterLight.Get(c) || light == FriendsLighterLight.Get(c);
+            if (its && unity::Enabled(light)) TakeLighter(c, light);
+        } else if (alone) {
+            return;
         } else if (Obj* f = unity::GetComponentInParent(light, Flashlight)) {
             if (Obj* data = FlashlightLight.Get(f); data && data == hdrp::LightData(light)) Take(light, data, false);
         } else if (unity::GetComponentInParent(light, Torch) && unity::GetComponent(light, Flicker)) {
@@ -238,10 +247,10 @@ private:
         h.data.Set(data);
         h.id = unity::InstanceId(light);
         h.lighter = lighter;
-        if (!told_) {
+        if (!told_ && !lighter) {
             told_ = true;
-            LOGI("better_lighter: %s reaches %.0f m instead of %.0f", lighter ? "the lighter" : "the light in the hand",
-                 hdrp::Range(light) * reach, hdrp::Range(light));
+            LOGI("better_lighter: the light in the hand reaches %.0f m instead of %.0f", hdrp::Range(light) * reach,
+                 hdrp::Range(light));
         }
         held_.push_back(std::move(h));
     }
@@ -249,7 +258,7 @@ private:
     unity::Scan lights_{Light, 4};
     std::vector<Held> held_;
     std::vector<Arc> arcs_;
-    bool told_ = false, toldOfFlame_ = false;
+    bool told_ = false, toldOfLighter_ = false;
 };
 SC_FEATURE(BetterLighter);
 

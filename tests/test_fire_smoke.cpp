@@ -30,7 +30,26 @@ struct Camp : LifeWorld {
         game.Ticks(seconds * 20, 0.05f);
         return emitted.size();
     }
+    // Whether the game's camera draws it. It leaves out what is too far away, by the
+    // layer, and measures to the middle of all the particles of a system (its
+    // CullDistanceSettings, with Radial).
+    bool Drawn() {
+        if (emitted.empty()) return false;
+        const int32_t layer = sc::unity::Layer(emitted[0].system);
+        CHECK(layer == 0 || layer == 13);
+        if (layer == 13) return true;  // CullingNone
+        Vec3 low = emitted[0].position, high = low;
+        for (const Emitted& e : emitted) {
+            low = {std::min(low.x, e.position.x), std::min(low.y, e.position.y), std::min(low.z, e.position.z)};
+            high = {std::max(high.x, e.position.x), std::max(high.y, e.position.y), std::max(high.z, e.position.z)};
+        }
+        return Distance((low + high) * 0.5f, game.frame.cameraPos) < 150;  // Default
+    }
 };
+
+// What the picture makes of white in the sun, of the wood and of the haze over the
+// sea on a clear morning, in linear light: read from pictures of the game.
+constexpr float kSunlit = 1.6f, kWood = 0.19f, kHaze = 1.7f;
 
 }  // namespace
 
@@ -74,6 +93,37 @@ TEST(FireSmoke_ThickFromAfarAndThinFromNear) {
     CHECK(close < away * 0.4f);
     CHECK(std::fabs(away - farther) < 0.08f);
     CHECK(away > 0.5f);
+}
+
+TEST(FireSmoke_IsDrawnFromFarAway) {
+    Camp w;
+    w.Build("FireElement(Clone)", {0, 0, 80});
+    w.In(10);
+    CHECK(w.Drawn());
+    w.game.frame.cameraPos = {0, 60, -300};
+    w.In(10);
+    CHECK(w.Drawn());
+}
+
+// The camp at the lake and the cabin at the other end of the island: the smoke of
+// both is one system, and its middle lies far from either.
+TEST(FireSmoke_IsDrawnWithAnotherFireFarAway) {
+    Camp w;
+    w.Build("FireElement(Clone)", {0, 0, 80});
+    w.Build("FireElement(Clone)", {590, 0, -640});
+    w.In(10);
+    CHECK(w.Drawn());
+}
+
+TEST(FireSmoke_DarkerThanTheHazeAndLighterThanTheWood) {
+    Camp w;
+    w.Build("FireElement(Clone)", {0, 0, 80});
+    CHECK(w.In(30) > 50);
+    for (const Emitted& e : w.emitted) {
+        const float light = sc::ToLinear(static_cast<float>(e.red) / 255) * kSunlit;  // as the engine does
+        CHECK(light > 3 * kWood && light < 0.65f * kHaze);
+        CHECK(e.size >= 2);  // the trunk of the column, as wide as a crown of a tree in the end
+    }
 }
 
 TEST(FireSmoke_NotFromTorchesAndBurningGround) {
