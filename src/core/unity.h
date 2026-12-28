@@ -35,6 +35,9 @@ void Destroy(Obj* object);      // at the end of the frame
 Obj* Instantiate(Obj* original, Obj* parentTransform = nullptr);
 // Keeps an object made by the mod from being unloaded with a scene or saved.
 void Keep(Obj* object);
+// The other way round, for an object of the mod's own that holds one of the game's:
+// both have to go when the world they stand in goes.
+void EndWithItsScene(Obj* object);
 
 // ---- Arrays and lists
 

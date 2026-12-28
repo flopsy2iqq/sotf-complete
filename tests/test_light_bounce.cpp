@@ -18,6 +18,11 @@ struct BounceWorld : LampWorld {
         Preset(sc::Tier::kHigh);
         game.SetParent("Sons.TerrainDetail.TreeManager", "UnityEngine.MonoBehaviour");
     }
+    void Stand(Vec3 feet, Vec3 ahead) {
+        game.frame.playerPos = feet;
+        game.frame.cameraPos = feet + Vec3{0, 1.7f, 0};
+        game.frame.cameraForward = ahead;
+    }
     void Night() {
         game.frame.night = true;
         game.frame.hour = 1;
@@ -429,7 +434,7 @@ TEST(LightBounce_ARoomDoesNotGetDarkerForIt) {
     BounceWorld w;
     w.House({1, 0, -2}, {5, 2.6f, 2});
     w.Campfire({3, 0.7f, 0});
-    w.game.frame.playerPos = {2, 0, 0};
+    w.Stand({2, 0, 0}, {1, 0, 0});
     w.Indoors();
     w.game.Ticks(60, 0.1f);
     const float steps = w.Steps();
@@ -439,8 +444,54 @@ TEST(LightBounce_ARoomDoesNotGetDarkerForIt) {
     CHECK(About(w.Steps(), steps / 2, 0.02f));
     w.Indoors(1);  // the player steps out of the door
     w.game.frame.room = sc::Room::kNone;
+    w.game.Ticks(3, 0.1f);  // at once: the night there is as dark as it is
+    CHECK_EQ(w.Steps(), 0.0f);
+}
+
+// Out of the door and through the window the night is the night, too.
+TEST(LightBounce_LookingOutOfTheRoomTheNightIsDark) {
+    BounceWorld w;
+    w.House({1, 0, -2}, {5, 2.6f, 2});
+    w.solid.pop_back();  // the wall towards +z
+    w.Campfire({3, 0.7f, 0});
+    w.Stand({2, 0, 0}, {0, 0, 1});
+    w.Indoors();
     w.game.Ticks(60, 0.1f);
     CHECK_EQ(w.Steps(), 0.0f);
+    w.Stand({2, 0, 0}, {1, 0, 0});  // back to the fire
+    w.game.Ticks(60, 0.1f);
+    CHECK(w.Steps() > 0.4f);
+    w.solid.push_back({{-20, 0, 9}, {20, 8, 10}});  // a rock behind the door
+    w.Stand({2, 0, 0}, {0, 0, 1});
+    w.game.Ticks(20, 0.1f);
+    CHECK_EQ(w.Steps(), 0.0f);
+}
+
+// By day the eyes have no need of it, and a storm has taken a step of its own.
+TEST(LightBounce_ByDayAFireplaceChangesNothingForTheEyes) {
+    BounceWorld w;
+    w.Day(50);
+    w.House({1, 0, -2}, {5, 2.6f, 2});
+    w.Campfire({3, 0.7f, 0});
+    w.Stand({2, 0, 0}, {1, 0, 0});
+    w.Indoors();
+    w.game.Ticks(60, 0.1f);
+    CHECK_EQ(w.Steps(), 0.0f);
+}
+
+// Walking up to a camp at night: its light comes little by little.
+TEST(LightBounce_AFarFireDoesNotJumpIntoView) {
+    BounceWorld w;
+    w.Campfire({40, kFlames, 0});
+    float last = 0, most = 0, jump = 0;
+    for (float x = 0; x < 34; x += 0.25f) {  // 2.5 metres a second
+        w.game.frame.cameraPos = {x, 1.7f, 0};
+        w.game.Ticks(1, 0.1f);
+        const float now = w.Bounced({36, 0, 0}, kUp);
+        jump = std::max(jump, now - last), most = std::max(most, now), last = now;
+    }
+    CHECK(most > 0);
+    CHECK(jump < most * 0.08f);
 }
 
 TEST(LightBounce_TheNightStaysAsDarkBesideAFireInTheOpen) {

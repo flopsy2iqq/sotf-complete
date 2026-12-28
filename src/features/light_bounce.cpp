@@ -63,6 +63,12 @@ constexpr float kFireInRoom = 2.5f;
 // brighter by so much, and what is lit by the lamp alone looks as it did before.
 constexpr float kEyesFire = 0.75f, kEyesLamp = 0.3f;
 constexpr float kSameRoom = 6;       // metres from the player to the lamp
+constexpr float kDoorsClosed = 0.2f, kDoorsOpen = 0.4f;  // openness: from all of the steps to none
+constexpr float kLongestRoom = 12;   // metres; whoever sees farther looks out of the house
+// The light of a lamp that stands far away comes and goes over this part of the
+// distance from which on it counts, so nobody walks into it as into a wall.
+constexpr float kFadesFrom = 0.7f;
+constexpr float kKeepsPlace = 2;     // metres by which another lamp has to be nearer
 constexpr float kBeam = 0.4f;        // the same for the end of a beam
 constexpr float kInHand = 0.9f;      // and in front of a lighter or torch
 constexpr float kSun = 0.35f;        // what a floor gives back of the sun
@@ -240,6 +246,7 @@ public:
         // ball of light without shadows would shine in.
         const bool inHouse = frame.inOutsideWorld && !frame.inCave && frame.room >= Room::kCeiling && frame.openness < 0.4f;
         outside_ = MoveTowards(outside_, inHouse ? 0.0f : 1.0f, frame.dt / 0.6f);
+        edge_ = MoveTowards(edge_, edgeWanted_, frame.dt * 6);
         for (size_t i = 0; i < spots_.size();) {
             if (Show(spots_[i], frame)) {
                 ++i;
@@ -263,8 +270,11 @@ public:
         lamps_.Reset();
         eyes_.Destroy();
         steps_ = 0;
-        chooseAt_ = eyesAt_ = 0;
+        chooseAt_ = eyesAt_ = lookAt_ = 0;
         outside_ = 1;
+        edge_ = edgeWanted_ = kReach;
+        dark_ = -1;
+        looksOut_ = false;
     }
 
 private:
@@ -312,16 +322,21 @@ private:
         for (const look::Lamp& l : lamps_.All()) {
             if (!l.on || (l.kind == look::LampKind::kInHand && !hand)) continue;
             const bool has = std::any_of(spots_.begin(), spots_.end(), [&](const Spot& s) { return s.lamp == l.id && s.wanted; });
-            nearest.emplace_back(l.away - (has ? 2 : 0), &l);
+            nearest.emplace_back(l.away - (has ? kKeepsPlace : 0), &l);
         }
         std::stable_sort(nearest.begin(), nearest.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
         for (Spot& s : spots_) s.wanted = false;
         std::vector<Vec3> taken;
         size_t count = 0;
+        edgeWanted_ = kReach;
         for (const auto& [away, l] : nearest) {
-            if (count >= most) break;
             const bool held = l->kind == look::LampKind::kInHand;
             if (!held && std::any_of(taken.begin(), taken.end(), [&](Vec3 t) { return Distance(t, l->at) < kAsOne; })) continue;
+            if (count >= most) {
+                // Where the last one gives its place to this one nothing is left of its light.
+                if (most) edgeWanted_ = std::min(kReach, l->away + kKeepsPlace);
+                break;
+            }
             if (!held) taken.push_back(l->at);
             ++count;
             auto s = std::find_if(spots_.begin(), spots_.end(), [&](const Spot& k) { return k.lamp == l->id; });
@@ -415,7 +430,8 @@ private:
         const bool on = s.wanted && AimOf(s, &now) &&
                         (!s.lights || (s.lights == now.lights && s.glow[0].Kind() == now.shape));
         if (on) s.aim = now;
-        s.shown = MoveTowards(s.shown, on ? 1.0f : 0.0f, frame.dt / (s.held ? 0.25f : 0.8f));
+        const float away = Distance(s.lampAt, frame.cameraPos);
+        s.shown = MoveTowards(s.shown, on ? 1.0f : 0.0f, frame.dt / (s.held ? 0.25f : away < 6 ? 0.8f : 2.5f));
         if (s.shown <= 0) {
             // A beam into the empty air may meet something again at any moment.
             Dark(s);
@@ -440,6 +456,7 @@ private:
         s.at = Lerp(s.at, s.aim.at, glide);
         s.facing = Normalized(Lerp(s.facing, s.aim.normal, glide));
         float power = s.aim.power * strength * s.shown / static_cast<float>(s.lights);
+        if (!s.held) power *= SmoothStep(InverseLerp(edge_, edge_ * kFadesFrom, away));
         const Color color = OffTheGround(s.color);
         if (!ball) {
             s.glow[0].Sheet(s.at, s.facing, s.aim.side, s.aim.range, color, power);
@@ -453,15 +470,33 @@ private:
         return true;
     }
 
-    // Only in a room with a lamp: outside, the night has to stay as dark as it is.
+    // Does the player look through a door or window? There is no ceiling where the
+    // view ends.
+    static bool LooksOut(const Frame& frame) {
+        RaycastHit hit;
+        if (!unity::Raycast(frame.cameraPos, frame.cameraForward, kLongestRoom, look::SolidMask(), &hit)) return true;
+        return !unity::Raycast(hit.point - frame.cameraForward * 0.3f, {0, 1, 0}, 5.5f, look::SolidMask(), &hit);
+    }
+
+    // Only in a room with a lamp, by night, and while the player looks at the room:
+    // outside, the night has to stay as dark as it is. By day the eyes have light
+    // enough, and storm_light has taken a step of its own.
     void Eyes(const Frame& frame, bool inHouse) {
+        const float night = frame.night ? 1.0f : 0.0f;
+        dark_ = dark_ < 0 ? night : MoveTowards(dark_, night, frame.dt / 20);
         float steps = 0;
         for (const Spot& s : spots_)
             if (s.lights && !s.held && !s.beam && s.space.room && Distance(s.lampAt, frame.playerPos) < kSameRoom)
                 steps = std::max(steps, (s.kind == look::LampKind::kFire ? kEyesFire : kEyesLamp) * s.shown);
         // The inventory lies in front of the camera and has its own lamp.
         steps = inHouse && !frame.inInventory ? std::min(steps * strength, 1.0f) : 0.0f;
-        steps_ = MoveTowards(steps_, steps, frame.dt / 1.5f);
+        steps *= dark_ * SmoothStep(InverseLerp(kDoorsOpen, kDoorsClosed, frame.openness));
+        if (steps > 0 && frame.now >= lookAt_) {
+            lookAt_ = frame.now + 0.15;
+            looksOut_ = LooksOut(frame);
+        }
+        if (looksOut_) steps = 0;
+        steps_ = MoveTowards(steps_, steps, frame.dt / (!inHouse ? 0.2f : steps < steps_ ? 0.5f : 1.5f));
         if (steps_ <= 0) {
             if (eyes_) eyes_.Destroy();
             return;
@@ -479,11 +514,14 @@ private:
     std::vector<Spot> spots_;
     light::ExposureFloor eyes_;
     float steps_ = 0;
-    double eyesAt_ = 0;
+    float dark_ = -1;         // 0 by day, 1 by night; -1 before the first look
+    bool looksOut_ = false;
+    double eyesAt_ = 0, lookAt_ = 0;
     SunInTheHouse sunny_;
     float outside_ = 1;  // of the balls under the open sky: 0 while the player is in a house
     size_t turn_ = 0;
     double chooseAt_ = 0;
+    float edge_ = kReach, edgeWanted_ = kReach;  // where the light of the farthest lamp has ended
     bool told_ = false, toldSun_ = false;
 };
 SC_FEATURE(LightBounce);

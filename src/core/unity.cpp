@@ -223,6 +223,9 @@ Obj* Instantiate(Obj* original, Obj* parentTransform) {
 void Keep(Obj* object) {
     if (Alive(object)) SetHideFlags(object, kHideAndDontSave);
 }
+void EndWithItsScene(Obj* object) {
+    if (Alive(object)) SetHideFlags(object, 0);
+}
 
 // ---- Arrays and lists
 

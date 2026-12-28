@@ -115,6 +115,7 @@ bool CameraHold::Take(bool alone, std::string* why) {
     // In the scene the camera belongs to: it has to end with that world.
     hook_.Create("sotf-complete camera", parent_.Get());
     unity::SetParent(hook_.Transform(), nullptr);
+    unity::EndWithItsScene(hook_.Get());
     unity::SetPose(hook_.Transform(), unity::Position(transform), unity::Rotation(transform));
     unity::SetLocalScale(hook_.Transform(), {1, 1, 1});
     unity::SetParent(transform, hook_.Transform());

@@ -27,6 +27,7 @@
 #include "host.h"
 #include "ini.h"
 #include "loading.h"
+#include "runner.h"
 #include "settings.h"
 #include "speed_read_ahead.h"
 
@@ -89,11 +90,13 @@ public:
         // Alone it does harm. Measured on a hard disk: 66 s for a world as the game
         // loads it, 44 s with both features, but 87 s with this one alone.
         const Feature* fast = Feature::Find("fast_loading");
-        if (fast && settings::ModeOf(*fast) == Mode::kOff) {
+        const auto state = fast ? runner::StatusOf(*fast).state : runner::State::kUnavailable;
+        if (state == runner::State::kUnavailable || state == runner::State::kFailed ||
+            settings::ModeOf(*fast) == Mode::kOff) {
             if (std::exchange(rests_, true)) return;
             if (const auto early = std::exchange(g_early, nullptr)) early->stop = true;
             Reset();
-            LOGI("read_ahead: fast_loading is off, and without it this would make loading slower: nothing is read");
+            LOGI("read_ahead: fast_loading does not run, and without it this would make loading slower: nothing is read");
             return;
         }
         rests_ = false;

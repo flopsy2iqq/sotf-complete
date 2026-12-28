@@ -78,6 +78,9 @@ TEST(Unity_OwnObjectsLeaveNothingBehind) {
     CHECK(own && own.Get() == go);
     CHECK_EQ(game.Get<int32_t>(go, "hideFlags"), 61);
     CHECK_EQ(game.Calls("UnityEngine.Object::DontDestroyOnLoad"), 1);
+    // One that holds an object of the game goes with the world of that object.
+    unity::EndWithItsScene(go);
+    CHECK_EQ(game.Get<int32_t>(go, "hideFlags"), 0);
     own.Destroy();
     CHECK(!own && own.Get() == nullptr);
     CHECK_EQ(game.Living("UnityEngine.Object"), objects);

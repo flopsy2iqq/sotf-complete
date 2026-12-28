@@ -262,6 +262,16 @@ TEST(ReadAhead_RestsWhileFastLoadingIsOff) {
     sc::LogClose();
 }
 
+// Switched on, but this version of the game does not have what it needs.
+TEST(ReadAhead_RestsWhenFastLoadingCannotRun) {
+    TempDir log(L"read_ahead_alone");
+    sc::LogOpen(log.Str() + L"\\log.txt", sc::LogLevel::Info);
+    Disk d(true, {"UnityEngine.Application::set_backgroundLoadingPriority"});
+    d.Run(3);
+    sc::LogClose();
+    CHECK(ReadAll(log.Path() / L"log.txt").find("nothing is read") != std::string::npos);
+}
+
 TEST(ReadAhead_AfterAnUpdateItListensAgain) {
     Disk d;
     d.Run(3);
