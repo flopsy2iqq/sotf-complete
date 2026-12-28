@@ -1,5 +1,6 @@
 // home_fires: news of a fire the player left burning.
 #include "base_life.h"
+#include "fires.h"
 
 using namespace sc_test;
 using sc::Vec3;
@@ -10,27 +11,14 @@ SC_BINDINGS("test: home_fires");
 SC_CLASS(Flames, "Rendering", "FireParticle");
 SC_FIELD(Burning, Flames, "static System.Collections.Generic.List<Rendering.FireParticle> FireParticles", Obj*);
 SC_CLASS(Piece, "Construction", "StructureElement");
-SC_CLASS(Fuel, "Construction", "CookingFireNew.FuelController");
-SC_METHOD(DrainRate, Fuel, "System.Single get_DrainRate()", float(Obj*));
-SC_FIELD(Rate, Fuel, "System.Single _drainRate", float);
-SC_FIELD(RateInRain, Fuel, "System.Single _drainRateRaining", float);
-SC_CLASS(Weather, "TheForest.World", "WeatherSystem");
-SC_FIELD(TheWeather, Weather, "static TheForest.World.WeatherSystem Instance", Obj*);
-SC_FIELD(Clouds, Weather, "Sons.Atmosphere.CloudState _cloudState", int32_t);
 
 struct Hearth : BaseLife {
-    static constexpr const char* kFire = "Construction.CookingFireNew";
+    static constexpr const char* kFire = Fires::kFire;
     static constexpr const char* kFlames = "Rendering.FireParticle";
-    double pace = 30;  // seconds of the game's day in a real one
+    Fires wood{game};
     std::vector<Obj*> fires, pieces, burning;
-    Obj* weather = nullptr;
     Hearth() {
         game.On("UnityEngine.Time::get_deltaTime", [this](Call& c) { c.Return(game.frame.dt); });
-        game.On("Sons.Environment.TimeOfDayHolder::GetTimeOfDayDelta", [this](Call& c) { c.Return(pace * game.frame.dt); });
-        // Clamp01(FuelDrainRate), and not a rate at all.
-        game.On("Construction.CookingFireNew.FuelController::get_DrainRate", [](Call& c) { c.Return(1.0f); });
-        weather = game.New("TheForest.World.WeatherSystem");
-        game.StaticField<Obj*>("TheForest.World.WeatherSystem", "Instance") = weather;
         Fire({2, 0, 0}, 3000);
         Start("home_fires");
         game.Ticks(100, 0.1f);
@@ -49,14 +37,7 @@ struct Hearth : BaseLife {
         burning.push_back(game.Component(flames, kFlames));
         List();
         Obj* fire = game.Component(cooking, kFire);
-        game.Field<Obj*>(fire, "_fuel") = game.New("Construction.CookingFireNew.FuelController");
-        game.Field<float>(game.Field<Obj*>(fire, "_fuel"), "_drainRate") = 0.0533f;
-        game.Field<float>(game.Field<Obj*>(fire, "_fuel"), "_drainRateRaining") = 0.1778f;
-        Obj* state = game.New("Construction.CookingFireNew.FireSaveData");
-        game.Field<Obj*>(fire, "_saveData") = state;
-        game.Field<bool>(state, "<IsLit>k__BackingField") = true;
-        game.Field<float>(state, "<Fuel>k__BackingField") = fuel;
-        game.Field<float>(state, "<FuelDrainRate>k__BackingField") = 1;
+        wood.Light(fire, fuel);
         fires.push_back(fire);
         return fire;
     }
@@ -68,9 +49,8 @@ struct Hearth : BaseLife {
         game.Kill(fires[i]);
         game.Kill(pieces[i]);
     }
-    Obj* State_(size_t i = 0) { return game.Field<Obj*>(fires[i], "_saveData"); }
-    void Fuel(float v, size_t i = 0) { game.Field<float>(State_(i), "<Fuel>k__BackingField") = v; }
-    void Lit(bool on, size_t i = 0) { game.Field<bool>(State_(i), "<IsLit>k__BackingField") = on; }
+    void Fuel(float v, size_t i = 0) { wood.Fuel(fires[i]) = v; }
+    void Lit(bool on, size_t i = 0) { wood.Lit(fires[i]) = on; }
     void Go(float x) {
         const float dx = x - game.frame.playerPos.x;
         game.frame.playerPos.x += dx;
@@ -115,7 +95,7 @@ TEST(HomeFires_WoodBurnsFasterInRain) {
     h.Go(3);  // 9 minutes
     CHECK(h.told.empty());
     h.Go(100);
-    h.game.Field<int32_t>(h.weather, "_cloudState") = 3;
+    h.wood.raining = true;
     h.Go(3);
     CHECK_EQ(h.told.size(), 1u);
     CHECK_EQ(h.told.back(), "The fire here burns for about 3 min more");

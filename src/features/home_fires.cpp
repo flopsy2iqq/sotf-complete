@@ -13,41 +13,24 @@
 // the piece. A fire that burns down may be taken away by the game altogether:
 // one that is no longer there is out as well.
 //
-// How fast the day of a world passes is a setting of it, so what is said in
-// minutes is measured in real ones. Wood burns by the clock of the day, more than
-// three times as fast in rain (CookingFireNew.FuelController.UpdateDrain).
+// How long the wood lasts, in real minutes, is reckoned in fire_fuel.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <vector>
 
 #include "feature.h"
+#include "fire_fuel.h"
 #include "handy_keys.h"
 
 namespace sc {
 namespace {
 
 SC_BINDINGS("home_fires");
-SC_CLASS(DayTime, "Sons.Environment", "TimeOfDayHolder");
-SC_METHOD(DaySeconds, DayTime, "static System.Double GetTimeOfDayDelta()", double());  // that passed in this frame
 SC_CLASS(Burning, "Rendering", "FireParticle");
 SC_FIELD(AllBurning, Burning, "static System.Collections.Generic.List<Rendering.FireParticle> FireParticles", Obj*);
 SC_CLASS(Piece, "Construction", "StructureElement");
 SC_CLASS(Fire, "Construction", "CookingFireNew");
-SC_FIELD(FireState, Fire, "Construction.CookingFireNew.FireSaveData _saveData", Obj*);
-SC_FIELD(FireFuel, Fire, "Construction.CookingFireNew.FuelController _fuel", Obj*);
-SC_CLASS(State, "Construction", "CookingFireNew.FireSaveData");
-SC_FIELD(Lit, State, "System.Boolean <IsLit>k__BackingField", bool);
-SC_FIELD(FuelLeft, State, "System.Single <Fuel>k__BackingField", float);
-SC_FIELD(FuelFactor, State, "System.Single <FuelDrainRate>k__BackingField", float);
-SC_CLASS(Fuel, "Construction", "CookingFireNew.FuelController");
-// get_DrainRate is not what it says: only the factor of this fire, 0 to 1.
-SC_FIELD(DrainRate, Fuel, "System.Single _drainRate", float);
-SC_FIELD(DrainInRain, Fuel, "System.Single _drainRateRaining", float);
-SC_CLASS(Weather, "TheForest.World", "WeatherSystem");
-SC_FIELD(TheWeather, Weather, "static TheForest.World.WeatherSystem Instance", Obj*);
-SC_FIELD(Clouds, Weather, "Sons.Atmosphere.CloudState _cloudState", int32_t);
-SC_ENUM(kRaining, "Sons.Atmosphere.CloudState.Raining", 3);
 
 constexpr float kHome = 18;         // m: back at the fire
 constexpr float kAway = 45;         // m: gone from it
@@ -74,7 +57,7 @@ public:
                             "или скоро погаснет. О том, что вот-вот погаснет костёр рядом, тоже будет сказано"},
                    .interval = 0.25f,
                    .bindings = &sc_bindings,
-                   .needs = {handy::KeysReady}}) {}
+                   .needs = {handy::KeysReady, fire_fuel::Ready}}) {}
 
     void Tick(const Frame& frame) override {
         if (frame.unseen) return;
@@ -83,7 +66,7 @@ public:
             others_.clear();
             world_ = frame.world;
         }
-        MeasureDay();
+        pace_.Measure();
         if (frame.now >= look_) {
             look_ = frame.now + kLookEvery;
             LookForMore();
@@ -106,7 +89,7 @@ public:
         fires_.clear();
         others_.clear();
         look_ = 0;
-        pace_ = 0;
+        pace_.Forget();
         tell_ = 0;
         out_ = 0;
         lowest_ = 0;
@@ -124,16 +107,6 @@ private:
         bool leftLit = false;    // burning when they went
         bool warned = false;     // that it is about to go out
     };
-
-    // Seconds of the game's day in one real second.
-    void MeasureDay() {
-        const float dt = unity::DeltaTime();
-        if (dt <= 0) return;
-        const auto pace = static_cast<float>(DaySeconds() / dt);
-        // A jump of the clock, as after sleeping, is no pace.
-        if (!(pace > 0) || pace > 5000) return;
-        pace_ = pace_ > 0 ? Lerp(pace_, pace, 0.1f) : pace;
-    }
 
     void LookForMore() {
         for (Obj* burning : unity::ListItems(AllBurning.Get())) {
@@ -161,7 +134,7 @@ private:
             fires_.push_back(std::move(k));
             if (!said_) {
                 said_ = true;
-                LOGI("home_fires: follows the first fire; a second is %.0f s of the game's day", pace_);
+                LOGI("home_fires: follows the first fire; a second is %.0f s of the game's day", pace_.Get());
             }
         }
     }
@@ -186,23 +159,11 @@ private:
         return false;
     }
 
-    // Real seconds until it goes out; a very large number when that is not known.
-    float Lasts(Obj* fire, Obj* state) const {
-        Obj* fuel = FireFuel.Get(fire);
-        if (!fuel) return 1e9f;
-        Obj* weather = unity::OrNull(TheWeather.Get());
-        const bool rain = weather && Clouds.Get(weather) == kRaining;
-        const float perSecond = Clamp01(FuelFactor.Get(state)) * (rain ? DrainInRain : DrainRate).Get(fuel) * pace_;
-        return perSecond > 0 ? FuelLeft.Get(state) / perSecond : 1e9f;
-    }
-
     void Follow(const Frame& frame, Known& k) {
         const float gone = Distance(k.at, frame.playerPos);
         if (gone > kHome && k.away) return;  // nothing to ask while one is out
         Obj* fire = k.fire.Get();
-        Obj* state = FireState.Get(fire);
-        if (!state) return;
-        const bool lit = k.lit = Lit.Get(state);
+        const bool lit = k.lit = fire_fuel::IsLit(fire);
         if (gone > kAway) {
             k.away = k.theirs;
             k.leftLit = lit;
@@ -211,7 +172,7 @@ private:
         if (gone > kHome) return;
         k.theirs |= lit;
         // Only whoever runs the world knows how much wood is left.
-        const float lasts = lit && frame.IsHost() ? Lasts(fire, state) : 1e9f;
+        const float lasts = lit && frame.IsHost() ? fire_fuel::Lasts(fire, pace_).value_or(1e9f) : 1e9f;
         if (k.away) {
             k.away = false;
             if (k.leftLit && !lit) {
@@ -261,7 +222,7 @@ private:
     std::vector<Known> fires_;
     std::vector<int32_t> others_;  // flames that belong to no campfire
     uint32_t world_ = 0;
-    float pace_ = 0;
+    fire_fuel::DayPace pace_;
     double look_ = 0;
     double tell_ = 0;  // when to speak; 0: nothing to say
     int out_ = 0;
