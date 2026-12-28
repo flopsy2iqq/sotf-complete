@@ -5,7 +5,7 @@
 // go of it: ConstructionSystem.PlaceAction with the module of the building
 // system that knows this kind of place. The game's own check of the place runs
 // first; when it refuses, the log drops to the ground and the command fails.
-// Nothing is taken from the player.
+// Nothing is taken from the player. A gate is made of five logs in the same way.
 //
 // And two commands for scripts about building: "clearing" finds flat, empty
 // ground, because every new game begins somewhere else, and "expect" lets a
@@ -40,12 +40,16 @@ SC_VIRTUAL(ProfileFor, Module,
            bool(Obj*, Obj*, int32_t, Obj**));
 SC_CLASS(BeamModule, "Construction", "PlaceBeamOnGroundModule");
 SC_CLASS(WallModule, "Construction", "PlaceWallStructureModule");
+SC_CLASS(PostModule, "Construction", "PlacePilarOnGroundModule");
+SC_CLASS(PalisadeModule, "Construction", "PlaceDefensiveWallStructureModule");
+SC_CLASS(GateModule, "Construction", "PlaceDefensiveWallGateStructureModule");
 SC_CLASS(Target, "Construction", "TargetInfo");
 SC_METHOD(InitTarget, Target, "System.Void .ctor()", void(Obj*));
 SC_METHOD(SetPosition, Target, "System.Void SetPlacePosition(UnityEngine.Vector3)", void(Obj*, Vec3));
 SC_METHOD(SetAxis, Target, "System.Void SetPlaceAxis(UnityEngine.Vector3)", void(Obj*, Vec3));
 SC_FIELD(Editing, Target, "Construction.TargetInfo.Structures <Editing>k__BackingField", Obj*);
 SC_FIELD(Support, Target, "Construction.TargetInfo.Structures <Support1>k__BackingField", Obj*);
+SC_FIELD(Support2, Target, "Construction.TargetInfo.Structures <Support2>k__BackingField", Obj*);
 SC_CLASS(Structures, "Construction", "TargetInfo.Structures");
 SC_FIELD(StructureOf, Structures, "Construction.Structure <Structure>k__BackingField", Obj*);
 SC_METHOD(SetStructure, Structures, "System.Void Set(Construction.IStructure)", void(Obj*, Obj*));
@@ -62,6 +66,10 @@ SC_METHOD(HasWall, Beam, "System.Boolean Construction.IWallSupport.HasWallAtDir(
 SC_CLASS(Structure, "Construction", "Structure");
 SC_VIRTUAL(IsCompleted, Structure, "System.Boolean IsCompleted()", bool(Obj*));
 SC_METHOD(LastElement, Structure, "Construction.StructureElement GetLastElement()", Obj*(Obj*));
+SC_CLASS(Element, "Construction", "StructureElement");
+SC_METHOD(SizeOf, Element, "UnityEngine.Vector3 get_Size()", Vec3(Obj*));
+SC_ENUM(kBack, "Construction.Directions.Back", 0);
+SC_ENUM(kLeft, "Construction.Directions.Left", 2);
 SC_CLASS(Grid, "Construction", "GridSnapSize");
 SC_METHOD(HalfLog, Grid, "static System.Single get_HalfLength()", float());
 SC_CLASS(Items, "Sons.Items.Core", "ItemDatabaseManager");
@@ -88,7 +96,8 @@ SC_METHOD(DropPlan, PlanAction, "System.Void ExitPlacementMode()", void(Obj*));
 // "Log_Legacy", shown as "Log": the only wood in the lists of the two modules.
 constexpr int32_t kLog = 78;
 // How a module numbers its lists: 1 is the plain way to place, 2 the other one.
-constexpr int32_t kPlain = 1;
+constexpr int32_t kPlain = 1, kOther = 2;
+constexpr int32_t kItemsEnd = 800;  // the numbers of the things end before that
 constexpr int32_t kMostModules = 400;
 constexpr double kBetweenLogs = 0.25;  // seconds; it also looks like building
 
@@ -127,16 +136,33 @@ Obj* ModuleOf(const ClassRef& cls) {
     return found;
 }
 
-// One log for this place. What it became is in the target's Editing.
+// One piece for this place. What it became is in the target's Editing.
+Obj* PlaceWith(Obj* module, Obj* profile, int32_t way, Obj* target) {
+    ManagedRef data;
+    data.Set(Il2CppApi::Get().NewObject(PlaceData.Get()));
+    InitPlaceData(data.Get(), target, profile, way, 1);
+    PlaceAction(module, data.Get());
+    return unity::OrNull(StructureOf.Get(Editing.Get(target)));
+}
 Obj* PlaceLog(const ClassRef& moduleClass, Obj* target) {
     Obj* module = ModuleOf(moduleClass);
     Obj* profile = nullptr;
     if (!ProfileFor(module, ItemById(kLog), kPlain, &profile) || !profile) Fail("the game builds nothing there with a log");
-    ManagedRef data;
-    data.Set(Il2CppApi::Get().NewObject(PlaceData.Get()));
-    InitPlaceData(data.Get(), target, profile, kPlain, 1);
-    PlaceAction(module, data.Get());
-    return unity::OrNull(StructureOf.Get(Editing.Get(target)));
+    return PlaceWith(module, profile, kPlain, target);
+}
+// The same with a log in either way, or with the first thing that will do.
+Obj* PlaceAny(const ClassRef& moduleClass, Obj* target) {
+    Obj* module = ModuleOf(moduleClass);
+    for (int32_t item = kLog; item < kItemsEnd; ++item) {
+        Obj* data = ItemById(item);
+        for (const int32_t way : {kPlain, kOther}) {
+            Obj* profile = nullptr;
+            if (!data || !ProfileFor(module, data, way, &profile) || !profile) continue;
+            LOGI("autopilot:   with item %d, way %d", item, way);
+            return PlaceWith(module, profile, way, target);
+        }
+    }
+    Fail("the game has nothing to build that with");
 }
 
 struct Spot {
@@ -352,6 +378,66 @@ bool Clearing(const Args& a, const Frame& f, const Step& s) {
     return false;
 }
 
+// ---- A gate. The game makes one out of a whole piece of palisade, five logs
+// side by side, when the player holds the bar against its upper part
+// (PlaceDefensiveWallGateStructureModule.TryStage). So: a post, four logs next
+// to it, the bar.
+struct GateWork {
+    ManagedRef target;
+    Vec3 first{}, along{};
+    int logs = 0;
+};
+GateWork& TheGate() {
+    static auto* gate = new GateWork();
+    return *gate;
+}
+constexpr int kPalisade = 5;
+
+bool BuildGate(const Args& a, const Frame& f, const Step& s) {
+    GateWork& work = TheGate();
+    if (s.first) {
+        size_t next = 0;
+        const Spot spot = ReadSpot(a, f, &next);
+        const float turn = spot.yaw / 57.29578f;
+        work = {};
+        work.along = {std::sin(turn), 0, std::cos(turn)};
+        work.first = spot.middle - work.along * 0.8f;
+        work.target.Set(Il2CppApi::Get().NewObject(Target.Get()));
+        InitTarget(work.target.Get());
+        SetPosition(work.target.Get(), work.first);
+        SetAxis(work.target.Get(), {work.along.z, 0, -work.along.x});
+        Obj* post = PlaceAny(PostModule, work.target.Get());
+        if (!post) Fail("the game refused the first log of the palisade");
+        Remember(post);
+        work.logs = 1;
+        return false;
+    }
+    Obj* target = work.target.Get();
+    Obj* standing = unity::OrNull(StructureOf.Get(Editing.Get(target)));
+    if (!standing) Fail("the palisade is gone");
+    if (work.logs < kPalisade) {
+        Obj* last = LastElement(standing);
+        if (!last) Fail("the last log of the palisade is gone");
+        SetPosition(target, work.first + work.along * (SizeOf(last).x * static_cast<float>(work.logs)));
+        Obj* made = PlaceAny(PalisadeModule, target);
+        if (!made) Fail("the game refused a log of the palisade");
+        Remember(made);
+        ++work.logs;
+        return false;
+    }
+    if (!IsCompleted(standing)) Fail("the palisade is not whole after five logs");
+    // Seen from in front of its left half, nearer to its last log.
+    SetDirection(Editing.Get(target), kBack);
+    SetDirection(Support.Get(target), kLeft);
+    SetDirection(Support2.Get(target), kLeft);
+    SetPosition(target, work.first + work.along * (SizeOf(LastElement(standing)).x * 2));
+    Obj* gate = PlaceAny(GateModule, target);
+    if (!gate) Fail("the game made no gate of it");
+    LOGI("autopilot:   a gate at %s; its handle: look at Construction.DefensiveWallGateInteraction", At(work.first).c_str());
+    work = {};
+    return true;
+}
+
 }  // namespace
 
 bool BuildReady(std::string* error) { return build::StateReady(error) && sc_bindings.Resolve(error); }
@@ -364,11 +450,12 @@ std::vector<MoreCommand> BuildCommands() {
     };
 }
 
-bool IsLogWork(const std::string& word) { return Same(word, "beam") || Same(word, "wall"); }
+bool IsLogWork(const std::string& word) { return Same(word, "beam") || Same(word, "wall") || Same(word, "gate"); }
 
 bool BuildLogs(const Args& a, const Frame& f, const Step& s) {
     if (f.now < s.retryAt) return false;
     s.retryAt = f.now + kBetweenLogs;
+    if (Same(a[0], "gate")) return BuildGate(a, f, s);
     if (s.first) {
         size_t next = 0;
         const Spot spot = ReadSpot(a, f, &next);
@@ -415,6 +502,7 @@ bool BuiltPoint(size_t number, Vec3 eyes, Vec3* point) {
 void ForgetBuilding() {
     Built().clear();
     TheWall().target.Reset();
+    TheGate() = {};
     Obj* action = unity::OrNull(Holding().Get());
     Holding().Reset();
     if (action && PlanInHand(action)) DropPlan(action);

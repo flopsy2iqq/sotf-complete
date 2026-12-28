@@ -389,6 +389,66 @@ TEST(AutopilotBuild_AWallIsABeamWithLogsOnTop) {
     CHECK(p.Logged("as high as it gets; 5 logs less"));
 }
 
+// Five logs side by side, as thick as they are, and what makes a gate of them.
+TEST(AutopilotBuild_AGateIsAPalisadeWithABar) {
+    Carpenter p;
+    for (const char* m : {"PlacePilarOnGroundModule", "PlaceDefensiveWallStructureModule", "PlaceDefensiveWallGateStructureModule"})
+        p.game.SetParent(kBuild + m, kBuild + "ConstructionModule");
+    p.game.SetParent(kBuild + "StructureElement", "UnityEngine.MonoBehaviour");
+    Obj* modules[] = {p.game.New(kBuild + "PlacePilarOnGroundModule"),
+                      p.game.New(kBuild + "PlaceDefensiveWallStructureModule"),
+                      p.game.New(kBuild + "PlaceDefensiveWallGateStructureModule")};
+    p.game.On(kBuild + "ConstructionSystem::GetModule", [&](Call& c) {
+        if (c.Arg<int32_t>(0) > 2) p.game.Throw("out of range");
+        c.Return(modules[c.Arg<int32_t>(0)]);
+    });
+    // A post is a log placed the other way, the bar is a stick.
+    Obj *log = p.game.New("Sons.Items.Core.ItemData"), *stick = p.game.New("Sons.Items.Core.ItemData");
+    p.game.On("Sons.Items.Core.ItemDatabaseManager::ItemById", [&](Call& c) {
+        c.Return(c.Arg<int32_t>(0) == 78 ? log : c.Arg<int32_t>(0) == 392 ? stick : nullptr);
+    });
+    p.game.On(kBuild + "ConstructionModule::TryGetValidProfile", [&](Call& c) {
+        const bool fits = c.self == modules[2] ? c.Arg<Obj*>(0) == stick && c.Arg<int32_t>(1) == 1
+                                               : c.Arg<Obj*>(0) == log && c.Arg<int32_t>(1) == 2;
+        *c.Arg<Obj**>(2) = fits ? p.profile : nullptr;
+        c.Return(fits);
+    });
+    p.game.On(kBuild + "ModulePlaceData::.ctor", [&](Call& c) { p.data[c.self] = {c.Arg<Obj*>(0), c.Arg<Obj*>(1)}; });
+    p.game.On(kBuild + "TargetInfo::.ctor", [&](Call& c) {
+        for (const char* f : {"<Editing>k__BackingField", "<Support1>k__BackingField", "<Support2>k__BackingField"})
+            p.game.Field<Obj*>(c.self, f) = p.game.New(kBuild + "TargetInfo.Structures");
+    });
+    p.game.On(kBuild + "TargetInfo.Structures::Set", [&](Call& c) { p.direction[c.self] = c.Arg<int32_t>(0); });
+    p.game.On(kBuild + "StructureElement::get_Size", [](Call& c) { c.Return(Vec3{0.4f, 0.4f, 4}); });
+    p.wallHolds = 5;
+    std::vector<Obj*> placed;
+    std::vector<Vec3> at;
+    p.game.On(kBuild + "ConstructionSystem::PlaceAction", [&](Call& c) {
+        Obj* target = p.data.at(c.Arg<Obj*>(1)).first;
+        Obj* editing = p.game.Field<Obj*>(target, "<Editing>k__BackingField");
+        Obj*& structure = p.game.Field<Obj*>(editing, "<Structure>k__BackingField");
+        placed.push_back(c.Arg<Obj*>(0));
+        at.push_back(p.position[target]);
+        if (c.Arg<Obj*>(0) == modules[2]) {
+            CHECK_EQ(p.direction[editing], 0);
+            CHECK_EQ(p.direction[p.game.Field<Obj*>(target, "<Support1>k__BackingField")], 2);
+            CHECK_EQ(p.direction[p.game.Field<Obj*>(target, "<Support2>k__BackingField")], 2);
+        }
+        if (!structure)
+            structure = p.game.Component(p.game.NewGameObject("logs", {kBuild + "BeamStructure"}), kBuild + "BeamStructure");
+        p.logs[structure].push_back(
+            p.game.Component(p.game.NewGameObject("log", {kBuild + "StructureElement"}), kBuild + "StructureElement"));
+    });
+    CHECK(p.Play("build gate here 3"));
+    REQUIRE(placed.size() == 6);
+    CHECK(placed[0] == modules[0] && placed[1] == modules[1] && placed[4] == modules[1] && placed[5] == modules[2]);
+    for (int i = 1; i < 5; ++i) CHECK(std::abs(at[i].x - at[i - 1].x - 0.4f) < 1e-3f && at[i].y == at[0].y);
+    CHECK(p.Logged("a gate at"));
+    p.wallHolds = 9;  // another version of the game
+    CHECK(!p.PlayNext("build gate here 3"));
+    CHECK(p.Logged("not whole after five logs"));
+}
+
 TEST(AutopilotBuild_ARefusedLogIsAFailure) {
     {
         Carpenter p;
