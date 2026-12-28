@@ -10,6 +10,7 @@
 // water. Nobody can catch this fish.
 #include "life_flight.h"
 #include "life_places.h"
+#include "life_stage.h"
 #include "life_voice.h"
 #include "life_wings.h"
 #include "sky_fx.h"
@@ -26,9 +27,9 @@ SC_METHOD(SpawnSplash, Impacts,
           void(int32_t, Vec3, Quat, bool));
 SC_ENUM(kWaterImpact, "Sons.Weapon.ImpactEffectManager.ParticleType.WaterImpact", 3);
 
-constexpr float kNearest = 7, kFarthest = 27;  // metres; the game draws no splash beyond 30
+constexpr float kNearest = 5, kFarthest = 20;  // metres; the game draws no splash beyond 30
 constexpr float kGravity = 9.81f;
-constexpr life::Paint kPaint{.name = "sotf-complete fish", .most = 60, .thick = 1};
+constexpr life::Paint kPaint{.name = "sotf-complete fish", .most = 32, .thick = 1};
 
 class FishJump final : public Feature {
 public:
@@ -49,6 +50,7 @@ public:
         painter_.WarmUp(kPaint, frame);
         if (!frame.inOutsideWorld || frame.inCave) return Clear();
         if (frame.gameDt <= 0) return;
+        if (stage_.Asked() >= 0 && !staged_ && !frame.unseen) Appear(frame);
         const bool calm = frame.season != Season::kWinter && frame.rain == Rain::kNone && frame.wind < 0.5f &&
                           !frame.underwater && !frame.unseen;
         if (!fish_.on && calm) Wait(frame);
@@ -62,7 +64,7 @@ public:
         lake_ = 0;
         splash_.Forget();
         leap_.Forget();
-        told_ = false;
+        count_ = 0;
     }
 
 private:
@@ -74,11 +76,25 @@ private:
         int jumps = 0;   // still to come
     };
 
+    // For the autopilot: in front of the camera, whatever the wind, and three times in a row.
+    void Appear(const Frame& frame) {
+        if (!painter_.Make(kPaint, frame.now)) return;
+        life::Water water;
+        for (int i = 0; i < 24; ++i) {
+            const Vec3 spot = sky::Ahead(frame, dice_, 0.35f, kNearest, i < 12 ? 11.0f : kFarthest);
+            if (!life::LakeAt(spot, &water)) continue;
+            staged_ = true;
+            Begin({spot.x, water.height, spot.z}, 2, frame);
+            return;
+        }
+        stage_.Refuse("no lake in front of the camera, 5 to 20 m away");
+    }
+
     void Wait(const Frame& frame) {
         wait_ -= frame.gameDt * amount;
         if (wait_ > 0) return;
         // A look costs a few rays: every second near a lake, seldom elsewhere.
-        const Vec3 spot = sky::Ahead(frame, dice_, lake_ > 0 ? 0.55f : 1.6f, kNearest, kFarthest);
+        const Vec3 spot = sky::Ahead(frame, dice_, lake_ > 0 ? 0.6f : 1.6f, kNearest, kFarthest);
         life::Water water;
         if (!life::LakeAt(spot, &water) || std::fabs(water.height - frame.cameraPos.y) > 14) {
             lake_ = std::max(lake_ - 1, 0);
@@ -87,29 +103,37 @@ private:
         }
         if (lake_ == 0) {  // here is one: somebody who has just come does not see it at once
             lake_ = 12;
-            wait_ = dice_.In(4, 14);
+            wait_ = dice_.In(2, 8);
             return;
         }
         lake_ = 12;
         const float sun = sky::Look().sunHeight;
         const bool low = sun < 18 && sun > -8;
-        wait_ = dice_.In(0.5f, 1.6f) * (low ? 14.0f : frame.night ? 50.0f : 32.0f);
+        wait_ = dice_.In(0.5f, 1.6f) * (low ? 11.0f : frame.night ? 45.0f : 23.0f);
         if (!painter_.Make(kPaint, frame.now)) return;
+        Begin({spot.x, water.height, spot.z}, dice_.Next() < 0.4f ? 1 : dice_.Next() < 0.2f ? 2 : 0, frame);
+    }
+
+    void Begin(Vec3 from, int again, const Frame& frame) {
         fish_ = {};
         fish_.on = true;
-        fish_.water = water.height;
-        fish_.size = dice_.In(0.13f, 0.25f);
-        fish_.jumps = dice_.Next() < 0.35f ? 1 : dice_.Next() < 0.2f ? 2 : 0;
-        Leap({spot.x, water.height, spot.z}, dice_.Sideways(), frame);
-        if (!told_) LOGI("fish_jump: on a lake at %.1f m, %.0f m away", water.height, Distance(spot, frame.cameraPos));
-        told_ = true;
+        fish_.water = from.y;
+        fish_.size = dice_.In(0.24f, 0.38f);
+        fish_.jumps = again;
+        // Across the view: seen from the front a fish is a dot.
+        const Vec3 off = Normalized({from.x - frame.cameraPos.x, 0, from.z - frame.cameraPos.z});
+        const Vec3 across = Vec3{off.z, 0, -off.x} * (dice_.Next() < 0.5f ? 1.0f : -1.0f);
+        Leap(from, Normalized(across + off * dice_.Around(0.7f)), frame);
+        const float distance = Distance(from, frame.cameraPos);
+        if (++count_ > 5) return;  // the log knows by now
+        LOGI("fish_jump: number %d, %.0f m away: %.0f pixels", count_, distance, life::PixelsWide(2 * fish_.size, distance));
     }
 
     void Leap(Vec3 from, Vec3 way, const Frame& frame) {
         Fish& f = fish_;
-        const float high = dice_.In(0.35f, 0.8f) * (0.6f + 2 * f.size);  // metres
+        const float high = dice_.In(0.6f, 1.15f);  // metres
         f.fly.at = from + Vec3{0, -f.size, 0};
-        f.fly.velocity = way * dice_.In(0.9f, 1.9f) + Vec3{0, std::sqrt(2 * kGravity * (high + f.size)), 0};
+        f.fly.velocity = way * dice_.In(1.2f, 2.2f) + Vec3{0, std::sqrt(2 * kGravity * (high + f.size)), 0};
         f.fly.bank = 0;
         f.age = f.rest = 0;
         leap_.Once(frame, from, 4 * (0.3f + 0.7f * frame.openness));
@@ -130,6 +154,9 @@ private:
             return Leap(from, Normalized(way), frame);
         }
         f.fly.velocity.y -= kGravity * dt;
+        if (staged_ && stage_.Asked() >= 0 && f.fly.velocity.y < 1) {  // as high as it gets: now the picture
+            stage_.Shown(1, "fish", Distance(f.fly.at, frame.cameraPos), 2 * f.size);
+        }
         f.fly.at = f.fly.at + f.fly.velocity * dt;
         f.fly.bank += dt * 2.6f;  // it falls on its side
         if (f.fly.velocity.y < 0 && f.fly.at.y < f.water) {
@@ -152,9 +179,11 @@ private:
 
     void Clear() {
         fish_ = {};
+        staged_ = false;
         painter_.Hide();
     }
 
+    life::Stage stage_{"fish_jump", {"fish"}};
     life::Painter painter_;
     life::Canvas canvas_;
     life::Dice dice_;
@@ -163,7 +192,8 @@ private:
         leap_{"event:/SotF Events/Ambient/Animals/Fish/fish_jump_out"};
     float wait_ = 6;
     int lake_ = 0;  // looks that may still fail before this is no lake any more
-    bool told_ = false;
+    int count_ = 0;       // for the log
+    bool staged_ = false;  // it jumps for the autopilot
 };
 SC_FEATURE(FishJump);
 

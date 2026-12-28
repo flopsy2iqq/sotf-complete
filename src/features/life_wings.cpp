@@ -46,6 +46,9 @@ constexpr double kAskAgain = 5;
 constexpr int32_t kNeverTooFar = 13;    // the layer "CullingNone", as for the pictures of sky_fx.h
 constexpr int32_t kAfterTheSea = 3010;  // and its place in the queue: the sea writes its depth
 constexpr float kFar = 500;             // metres from the eye to which the engine takes it to reach
+// The bit in the stencil that keeps a pixel out of the smoothing over time. The
+// game's material lets its forward pass write it (_StencilWriteMask 6) and sets it to 0.
+SC_ENUM(kNoHistory, "UnityEngine.Rendering.HighDefinition.StencilUsage.ExcludeFromTAA", 2);
 
 template <class T>
 std::span<T> NewArray(const ClassRef& element, size_t count, ManagedRef* keep) {
@@ -68,8 +71,9 @@ bool Painter::Make(const Paint& paint, double now) {
         return false;
     }
     Destroy();  // what an object that went away with a scene leaves
+    paint_ = paint;
     const Il2CppApi& api = Il2CppApi::Get();
-    room_ = static_cast<size_t>(paint.most);
+    room_ = static_cast<size_t>(paint.usual && !wide_ ? paint.usual : paint.most);
     // One triangle more, without a surface: it reaches from one end of the world the
     // mesh may fill to the other, so whatever the engine makes of the bounds, the
     // animals are never left out for being outside the picture.
@@ -118,10 +122,14 @@ bool Painter::Make(const Paint& paint, double now) {
     // The numbers of life_fx.cpp without what is soft; seen from both sides.
     const Number numbers[] = {{"_MultiplyAlpha", 1},       {"_RisAlpha", 1},           {"_AlphaCutoff", 0.001f},
                               {"_EnableFlipbookBlending", 0}, {"_EnableNormalMap", 0}, {"_EnableRefraction", 0},
-                              {"_EnableSoftParticles", 0}, {"_EnableCameraFade", 0},   {"_Smoothness", 0.35f},
+                              {"_EnableSoftParticles", 0}, {"_EnableCameraFade", 0},
+                              {"_Smoothness", paint.shine > 0 ? 0.35f : 0},
                               {"_Thickness", paint.thick}, {"_CullMode", 0},           {"_CullModeForward", 0},
-                              {"_TransparentCullMode", 0}};
+                              {"_TransparentCullMode", 0}, {"_StencilRef", static_cast<float>(kNoHistory)},
+                              {"_EnableFogOnTransparent", paint.fog ? 1.0f : 0.0f}};
     for (const auto& [property, value] : numbers) unity::SetFloat(material, unity::PropertyId(property), value);
+    unity::SetColor(material, unity::PropertyId("_Specular"), {paint.shine, paint.shine, paint.shine, 0});
+    if (!paint.fog) unity::SetKeyword(material, "_ENABLE_FOG_ON_TRANSPARENT", false);
     unity::SetRenderQueue(material, kAfterTheSea);
 
     Obj* object = object_.Create(paint.name);
@@ -135,7 +143,7 @@ bool Painter::Make(const Paint& paint, double now) {
     SetLightProbes(renderer, kBlendProbes);
     SetMotion(renderer, kCameraMotion);
     used_ = 0;
-    LOGI("%s: ready, at most %d triangles", paint.name, paint.most);
+    LOGI("%s: ready, room for %zu triangles", paint.name, room_);
     return true;
 }
 
@@ -158,6 +166,13 @@ void Painter::WarmUp(const Paint& paint, const Frame& frame) {
 void Painter::Show(const Canvas& canvas) {
     if (canvas.Faces().empty()) return Hide();
     warming_ = false;
+    if (!object_) return;
+    if (canvas.Faces().size() > room_ && room_ < static_cast<size_t>(paint_.most)) {
+        wide_ = true;
+        const Paint paint = paint_;
+        Destroy();
+        if (!Make(paint, 0)) return;
+    }
     Obj* transform = object_.Transform();
     if (!transform) return;
     // Around the eye, where numbers are finest.
@@ -168,9 +183,10 @@ void Painter::Show(const Canvas& canvas) {
     size_t at = 3;
     for (size_t i = 0; i < count; ++i) {
         const Canvas::Face& face = canvas.Faces()[i];
+        const Vec3 normal = paint_.lean > 0 ? Normalized(face.normal + Vec3{0, 2 * paint_.lean, 0}) : face.normal;
         for (size_t c = 0; c < 3; ++c, ++at) {
             points[at] = face.at[c] - canvas.Eye();
-            normals[at] = face.normal;
+            normals[at] = normal;
             colors[at] = face.color[c];
         }
     }

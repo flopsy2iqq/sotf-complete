@@ -27,7 +27,7 @@ TEST(FishJump_LeapsAndFallsBackWithASplash) {
         if (shown.empty()) break;
         last = WingsWorld::Middle(shown);
         high = std::max(high, last.y);
-        CHECK(std::hypot(last.x, last.z) > 5 && std::hypot(last.x, last.z) < 31);
+        CHECK(std::hypot(last.x, last.z) > 3.5f && std::hypot(last.x, last.z) < 25);
         REQUIRE(++frames < 90);
         w.game.Ticks(1, 1.0f / 30);
     }
@@ -46,7 +46,7 @@ TEST(FishJump_SomeInAnEveningAndMoreOftenWhenTheSunIsLow) {
         w.Seconds(600);
         jumps[i] = w.splashes.size();
     }
-    CHECK(jumps[0] > 20 && jumps[0] < 90);
+    CHECK(jumps[0] > 30 && jumps[0] < 120);
     CHECK(jumps[1] > 5 && jumps[1] < jumps[0]);
 }
 

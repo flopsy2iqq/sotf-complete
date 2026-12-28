@@ -84,7 +84,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `gun_smoke` | Smoke hangs in front of a gun for a moment after a shot and drifts with the wind; after several shots it curls from the barrel. | you | under 0.01 ms | works |
 | `sky_birds` | Flocks cross the sky, most of them in the morning and evening; geese in a V in autumn, some in spring; around noon a bird of prey circles over a hill. | you | 0.03 ms | runs |
 | `startled_crows` | A shot, an explosion or a falling tree sends up the crows in the trees near by. They circle, caw and leave; those trees then stay empty for five minutes. | you | under 0.01 ms | runs |
-| `dusk_bats` | At nightfall and before sunrise bats hunt over clearings; once an evening a stream of them leaves a cave near you. None in rain or winter. | you | under 0.01 ms | runs |
+| `dusk_bats` | At sunset and at sunrise bats hunt over clearings; once an evening a stream of them leaves a cave near you. None in rain or winter. | you | under 0.01 ms | runs |
 | `fish_jump` | Now and then a fish leaps out of a calm lake, with a splash and rings on the water. | you | under 0.01 ms | runs |
 | `butterflies` | On dry, sunny days butterflies flutter over meadows, rest on stones and logs, and give way to you. | you | 0.03 ms | runs |
 | `dragonflies` | On warm, dry days dragonflies hover and dart over lakes and rivers. | you | 0.03 ms | runs |

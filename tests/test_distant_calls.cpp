@@ -1,5 +1,6 @@
 // distant_calls, on the game's own banks: which call at which hour, where it comes
 // from, that it ends, and that nobody calls while something is near.
+#include "../src/features/life_stage.h"
 #include "../tools/fmod_bench/bench.h"
 #include "fmod.h"
 #include "wings_world.h"
@@ -106,6 +107,24 @@ TEST(DistantCalls_SilentInACaveInRainAndWhenSomethingIsNear) {
     w.Run(2);
     CHECK_EQ(Woods::Playing(kWoodpecker), 0);
     bed.Stop(false);
+}
+
+TEST(DistantCalls_ForTheAutopilotAtAnyHour) {
+    for (const auto& [kind, path] : {std::pair{"loon", kLoon}, std::pair{"woodpecker", kWoodpecker}, std::pair{"crows", kCrow}}) {
+        Woods w;
+        if (!w.ready) return;
+        w.sky.Sun(30);
+        w.game.frame.rain = Rain::kHeavy;
+        w.Run(3);
+        life::Stage* stage = life::Stage::Find("distant_calls");
+        REQUIRE(stage && stage->Ask(kind));
+        w.Run(0.5f);
+        CHECK(stage->Asked() < 0 && !stage->Refused());
+        CHECK(Woods::Playing(path) > 0);
+        w.Run(30);
+        if (path != kCrow) CHECK_EQ(Woods::Playing(path), 0);
+        CHECK(!w.Until(kWoodpecker, 300));  // and the rain counts again
+    }
 }
 
 TEST(DistantCalls_LeaveNothingBehind) {

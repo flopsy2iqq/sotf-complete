@@ -10,6 +10,7 @@
 // Seldom, one at a time, and never while the forest holds its breath
 // (wildlife_hush): then something is near, and a call would say otherwise.
 #include "life_places.h"
+#include "life_stage.h"
 #include "life_voice.h"
 #include "sky_fx.h"
 
@@ -38,7 +39,13 @@ public:
     void Tick(const Frame& frame) override {
         const bool stays = frame.inOutsideWorld && !frame.inCave && !frame.underwater && frame.rain <= Rain::kLight &&
                            !Hushed(frame);
-        if (what_ != What::kNothing) return Go(frame, stays);
+        if (const int kind = stage_.Asked(); kind >= 0 && !frame.unseen) {
+            call_.Stop();
+            staged_ = Start(frame, static_cast<What>(kind + 1), life::InView(frame.cameraPos, frame.cameraForward, 45, 0.2f));
+            if (staged_) stage_.Shown(1, stage_.Kinds()[static_cast<size_t>(kind)], 45, 0);
+            else stage_.Refuse("the sound did not start");
+        }
+        if (what_ != What::kNothing) return Go(frame, stays || staged_);
         if (!stays || frame.gameDt <= 0 || frame.unseen) return;
         wait_ -= frame.gameDt * amount;
         if (wait_ > 0) return;
@@ -48,6 +55,7 @@ public:
     void Reset() override {
         call_.Stop();
         what_ = What::kNothing;
+        staged_ = false;
         wait_ = 40;
         for (life::Voice* voice : {&forest_, &loon_, &woodpecker_, &crow_}) voice->Forget();
     }
@@ -119,11 +127,13 @@ private:
         if (left_ > 0 && stays) return;
         call_.Stop();
         what_ = What::kNothing;
+        staged_ = false;
     }
 
     // The game lets the loon end after 60 m: it is played near the ear, from the side of its lake.
     Vec3 Near(const Frame& frame) const { return frame.cameraPos + Normalized(from_ - frame.cameraPos) * 11.0f; }
 
+    life::Stage stage_{"distant_calls", {"loon", "woodpecker", "crows"}};  // in the order of What
     life::Dice dice_;
     fmod::OwnEvent call_;
     life::Voice forest_{"event:/SotF Events/Ambient/Biomes/SotF_default_amb"},
@@ -134,6 +144,7 @@ private:
     Vec3 from_{};
     float wait_ = 40, left_ = 0, next_ = 0;
     int caws_ = 0;
+    bool staged_ = false;  // the autopilot wanted it, whatever is near
 };
 SC_FEATURE(DistantCalls);
 
