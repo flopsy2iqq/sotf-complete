@@ -1,9 +1,11 @@
 // The smoke of the player's fires, as a sign over the forest.
 //
 // The game's smoke ends 13 m over a fire and never notices the wind. This one
-// goes on from there: a column that grows wider, stands 45 m high in calm air and
+// goes on from there: a column that grows wider, stands 55 m high in calm air and
 // leans over, lower and longer, the stronger the wind blows. So the way home can
 // be found from a hill. With a roof over the fire it comes out above the roof.
+// Next to the fire it is thin, only a little more than the game's own smoke; it is
+// as thick as a landmark has to be for somebody 50 m away and further.
 //
 // Every fire that burns is in one list of the game (Rendering.FireParticle), on
 // every player's computer. Only campfires and bonfires a player has built get a
@@ -28,19 +30,19 @@ constexpr double kRemember = 600;    // and smokes on for so many seconds
 constexpr float kHighestRoof = 14;   // more above a fire is no roof but a cave
 
 const life::Recipe kColumn{.look = {.name = "sotf-complete fire smoke",
-                                    .maxParticles = 260,
+                                    .maxParticles = 470,
                                     .rate = 0,
                                     .turbulence = 0.28f,
                                     .turbulenceScale = 0.07f,
-                                    .fade = 0.12f,
-                                    .fadeOut = 0.72f},
+                                    .fade = 0.08f,
+                                    .fadeOut = 0.62f},
                            .shape = life::Shape::kPuff,
-                           .tint = {1, 1, 1, 0.24f},
+                           .tint = {1, 1, 1, 0.62f},
                            .soft = 1.2f,
                            .nearFrom = 2,
                            .nearTo = 9,
                            .growFrom = 0.8f,
-                           .growTo = 5.2f,
+                           .growTo = 5,
                            .largest = 0.6f};
 
 class FireSmoke final : public Feature {
@@ -67,20 +69,21 @@ public:
             return;
         const Vec3 wind = life::Wind(frame);
         const float calm = 1 - Clamp01(frame.wind * 1.6f);
-        const float rate = ByTier(frame.tier, 0.5f, 0.8f, 1.1f, 1.35f) * (frame.rain == Rain::kHeavy ? 0.7f : 1.0f);
+        const float rate = ByTier(frame.tier, 1.0f, 1.5f, 2.1f, 2.5f) * (frame.rain == Rain::kHeavy ? 0.7f : 1.0f);
         const size_t most = ByTier<size_t>(frame.tier, 1, 2, 4, 6);
         for (size_t i = 0; i < std::min(columns_.size(), most); ++i) {
             Column& c = columns_[i];
+            const float thick = Lerp(0.28f, 1, SmoothStep(InverseLerp(12, 50, c.distance))) * amount;
             c.owed = std::min(c.owed + rate * frame.gameDt, 2.0f);
             for (; c.owed >= 1; c.owed -= 1) {
                 const float shade = dice_.In(0.62f, 0.8f), big = c.big ? 1.5f : 1.0f;
                 smoke_.Put({.position = c.top + dice_.Sideways() * dice_.In(0, 0.3f),
                             .velocity = wind * dice_.In(0.75f, 1.0f) + dice_.Sideways() * 0.12f +
-                                        Vec3{0, dice_.In(1.35f, 1.85f), 0},
-                            .size = dice_.In(0.9f, 1.5f) * big,
-                            .lifetime = Lerp(15, 28, calm) * dice_.In(0.85f, 1.1f),
+                                        Vec3{0, dice_.In(1.45f, 1.95f), 0},
+                            .size = dice_.In(1.2f, 1.9f) * big,
+                            .lifetime = Lerp(16, 30, calm) * dice_.In(0.85f, 1.05f),
                             .rotation = dice_.In(0, 6.28f),
-                            .color = {shade, shade, shade * 1.03f, std::min(dice_.In(0.4f, 0.75f) * amount, 1.0f)}});
+                            .color = {shade, shade, shade * 1.03f, std::min(dice_.In(0.45f, 0.8f) * thick, 1.0f)}});
             }
         }
         if (!told_) LOGI("fire_smoke: over %zu fires, the next is %.0f m away", columns_.size(), columns_[0].distance);

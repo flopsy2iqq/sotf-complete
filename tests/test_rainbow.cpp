@@ -57,7 +57,9 @@ TEST(Rainbow_OppositeTheSunAfterTheRain) {
     CHECK(std::fabs(middle.y + std::sin(20 / 57.29578f)) < 1e-3f);  // as far below the horizon as the sun is above
     CHECK_EQ(sc::unity::Position(t).x, 10.0f);
     CHECK_EQ(sc::unity::Position(t).y, 60.0f);
-    CHECK(w.sky.Light(kBow).g > 0.03f);
+    // All rings together, against evening clouds of 0.4 to 1.4.
+    const auto all = [&] { return w.sky.Light(kBow).g * static_cast<float>(ByTier(w.game.frame.tier, 1, 2, 3, 4)); };
+    CHECK(all() > 0.4f && all() < 0.7f);
     w.Seconds(7 * 60);
     CHECK(!w.sky.Shown(kBow));
 }

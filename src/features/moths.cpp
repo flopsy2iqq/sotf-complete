@@ -173,7 +173,7 @@ private:
             m.outer = lamp.fire ? 1.5f : 0.85f;
             m.at = m.center + dice_.Sideways() * (m.outer + 0.8f) + Vec3{0, dice_.In(0, 0.7f), 0};
             m.target = m.center;
-            m.size = dice_.In(0.028f, 0.05f);
+            m.size = dice_.In(0.035f, 0.065f);
             m.shade = dice_.In(0.6f, 1.0f);
             moths_.push_back(m);
             if (!told_) LOGI("moths: around a %s %.0f m away", lamp.fire ? "fire" : "lamp", Distance(lamp.at, frame.cameraPos));

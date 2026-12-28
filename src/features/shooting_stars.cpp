@@ -88,9 +88,12 @@ private:
         // It burns out above the horizon.
         length_ = std::min(bright ? dice_.In(24, 38) : dice_.In(9, 20), (height - 5) / std::sin(slant)) / kDegrees;
         lasts_ = bright ? dice_.In(1.0f, 1.6f) : dice_.In(0.35f, 0.75f);
-        light_ = (bright ? dice_.In(2.6f, 3.6f) : dice_.In(0.7f, 1.6f)) * strength;
+        // Linear. Many faint ones and few that are clearly seen.
+        light_ = (bright ? dice_.In(8, 16) : 0.45f * std::pow(6.0f, dice_.Next())) * strength;
         wide_ = bright ? 0.42f : 0.26f;  // degrees, most of it the soft edge
-        color_ = bright ? Color{0.72f, 1, 0.86f, 1} : Lerp(Color{1, 0.9f, 0.74f, 1}, Color{0.8f, 0.9f, 1, 1}, dice_.Next());
+        // The night's grading takes red and green away from everything bright and
+        // would turn white into cyan; (1, 0.8, 0.55) comes out of it as white.
+        color_ = Lerp(Color{1, 0.8f, 0.55f, 1}, Color{0.92f, 0.86f, 0.76f, 1}, bright ? 0.5f : dice_.Next());
         age_ = 0;
         flying_ = true;
         if (!told_) LOGI("shooting_stars: the first one, on average one every %.1f minutes", static_cast<float>(minutes));
