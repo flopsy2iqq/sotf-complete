@@ -52,11 +52,11 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `color_grade` | Slight colour changes by time of day and weather, and shade you can see into, on top of whatever colour grade the player has. Nights are left as they are. | you | under 0.01 ms | works |
 | `clean_picture` | Film grain, dark corners and colour fringes are reduced; at night the corners stay dark. What the game's menu switches off stays off. A broken pixel can no longer spread until the screen is black. | you | under 0.01 ms | works |
 | `texture_detail` | Sharper textures at a flat angle and at a distance: 4-fold filtering with the `medium` preset, 8-fold with `high`, 16-fold with `ultra`. | you | 0.01 ms | runs |
-| `light_bounce` | Fires, lamps, the flashlight and the sun in a doorway light up the ceilings, walls and corners around the place they shine on. A night without a lamp stays as dark as it is. From the `high` preset up. | you | 0.01 ms | runs |
+| `light_bounce` | A fire lights the trunks and the ground around it, a room with a lamp is bright up to the ceiling, and flashlight and sun light up what is around the place they shine on. A night without a lamp stays as dark as it is. From the `high` preset up. | you | 0.01 ms | runs |
 | `lamp_shadows` | The nearest lamp you have built casts shadows in the dark, two with `ultra`, and grass, stones and tools get small shadows in the light of fires, lamps, lighter and torch. From the `high` preset up. | you | under 0.01 ms | runs |
-| `deep_corners` | By day it gets darker between roots, under bushes and in the corners of rooms. Needs ambient occlusion above LOW in the graphics menu. From the `high` preset up. | you | under 0.01 ms | runs |
+| `deep_corners` | By day it gets darker between roots, under bushes and in the corners of rooms, and every stone and blade of grass has its shadow. Needs ambient occlusion above LOW in the graphics menu. From the `high` preset up. | you | under 0.01 ms | runs |
 | `cloud_shadows` | On a bright day there are more clouds, and their shadows wander over forest and mountains. For the clouds setting LOW; on HIGH the game has that. | you | under 0.01 ms | runs |
-| `clear_water` | You can see the bottom of lakes and streams near the shore, with a net of sunlight moving on it. With `ultra` also when the water quality is LOW. | you | under 0.01 ms | works |
+| `clear_water` | You can see the bottom of lakes and streams down to 2 or 3 metres, with a net of sunlight moving on it. With `ultra` also when the water quality is LOW. | you | under 0.01 ms | works |
 
 ## Small life
 
