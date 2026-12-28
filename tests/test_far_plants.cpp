@@ -121,6 +121,30 @@ TEST(FarPlants_BelongsToTheHighPresetsAndNeverFightsFoliage) {
     CHECK(About(p.Reach(kBushType), 54));
 }
 
+// foliage makes the distances shorter with low. When the preset goes from there
+// to high in one step, that is not the game's own table.
+TEST(FarPlants_FromLowStraightToHighStartsFromTheGamesDistances) {
+    Plants p;
+    sc::Feature& foliage = *sc::Feature::Find("foliage");
+    sc::settings::UsePreset(sc::Tier::kLow);
+    for (sc::Feature* f : {p.feature, &foliage}) sc::settings::SetMode(*f, sc::Mode::kPreset);
+    const auto choose = [&](sc::Tier preset) {
+        sc::settings::UsePreset(preset);
+        sc::runner::SettingsChanged();
+        p.game.Ticks(3, 0.5f);
+    };
+    sc::runner::SettingsChanged();
+    p.game.Ticks(3, 0.5f);
+    CHECK(About(p.Reach(kBushType), 15));
+    choose(sc::Tier::kHigh);
+    CHECK(About(p.Reach(kBushType), 42));
+    choose(sc::Tier::kLow);
+    CHECK(About(p.Reach(kBushType), 15));
+    CHECK_EQ(p.Fade(kBushType), -5.0f);
+    choose(sc::Tier::kMedium);
+    p.CheckUntouched();
+}
+
 TEST(FarPlants_WithoutTheTableNothingHappens) {
     FakeGame older({"Sons.Lodding.LodSettings::_stippleNearOffset"});
     older.EnterWorld();
