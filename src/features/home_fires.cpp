@@ -6,9 +6,16 @@
 // burning, they are told if it is out or will not last long. Beside one that is
 // about to go out they are told too, once, when they do not look at it anyway.
 //
-// All of it is read from the game's own fires. A burning one is found by its
-// light: the game keeps no list of them. How fast the day of a world passes is a
-// setting of it, so what is said in minutes is measured in real ones.
+// All of it is read from the game's own fires. What burns is in one list of the
+// game, on every player's computer (Rendering.FireParticle). The flames hang in
+// one branch of the piece of building that is a campfire, and the script that
+// knows about its wood in another, so the way from one to the other leads over
+// the piece. A fire that burns down may be taken away by the game altogether:
+// one that is no longer there is out as well.
+//
+// How fast the day of a world passes is a setting of it, so what is said in
+// minutes is measured in real ones. Wood burns by the clock of the day, more than
+// three times as fast in rain (CookingFireNew.FuelController.UpdateDrain).
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -23,7 +30,9 @@ namespace {
 SC_BINDINGS("home_fires");
 SC_CLASS(DayTime, "Sons.Environment", "TimeOfDayHolder");
 SC_METHOD(DaySeconds, DayTime, "static System.Double GetTimeOfDayDelta()", double());  // that passed in this frame
-SC_CLASS(Light, "UnityEngine", "Light");
+SC_CLASS(Burning, "Rendering", "FireParticle");
+SC_FIELD(AllBurning, Burning, "static System.Collections.Generic.List<Rendering.FireParticle> FireParticles", Obj*);
+SC_CLASS(Piece, "Construction", "StructureElement");
 SC_CLASS(Fire, "Construction", "CookingFireNew");
 SC_FIELD(FireState, Fire, "Construction.CookingFireNew.FireSaveData _saveData", Obj*);
 SC_FIELD(FireFuel, Fire, "Construction.CookingFireNew.FuelController _fuel", Obj*);
@@ -32,16 +41,24 @@ SC_FIELD(Lit, State, "System.Boolean <IsLit>k__BackingField", bool);
 SC_FIELD(FuelLeft, State, "System.Single <Fuel>k__BackingField", float);
 SC_FIELD(FuelFactor, State, "System.Single <FuelDrainRate>k__BackingField", float);
 SC_CLASS(Fuel, "Construction", "CookingFireNew.FuelController");
-SC_METHOD(DrainRate, Fuel, "System.Single get_DrainRate()", float(Obj*));  // more in heavy rain
+// get_DrainRate is not what it says: only the factor of this fire, 0 to 1.
+SC_FIELD(DrainRate, Fuel, "System.Single _drainRate", float);
+SC_FIELD(DrainInRain, Fuel, "System.Single _drainRateRaining", float);
+SC_CLASS(Weather, "TheForest.World", "WeatherSystem");
+SC_FIELD(TheWeather, Weather, "static TheForest.World.WeatherSystem Instance", Obj*);
+SC_FIELD(Clouds, Weather, "Sons.Atmosphere.CloudState _cloudState", int32_t);
+SC_ENUM(kRaining, "Sons.Atmosphere.CloudState.Raining", 3);
 
 constexpr float kHome = 18;         // m: back at the fire
 constexpr float kAway = 45;         // m: gone from it
-constexpr float kSoon = 5 * 60;     // s: what a returning player is told
+constexpr float kSoon = 3 * 60;     // s: what a returning player is told
 constexpr float kNow = 45;          // s: what one beside it is told
 constexpr float kFedAgain = 120;    // s: somebody has put wood on
 constexpr float kListen = 1.5f;     // s to collect what there is to say
 constexpr float kStays = 5;         // s a line stays
-constexpr int kPerTick = 8;         // lights looked at in a tick
+constexpr float kLookEvery = 1;     // s between two looks at the list of what burns
+constexpr float kSamePlace = 1.5f;  // m: a fire that was rebuilt, with stones around it
+constexpr size_t kMostOthers = 200; // flames that are no campfire
 
 class HomeFires final : public Feature {
 public:
@@ -61,11 +78,21 @@ public:
 
     void Tick(const Frame& frame) override {
         if (frame.unseen) return;
+        if (frame.world != world_) {  // the fires of another world are no news
+            fires_.clear();
+            others_.clear();
+            world_ = frame.world;
+        }
         MeasureDay();
-        LookForMore(frame);
+        if (frame.now >= look_) {
+            look_ = frame.now + kLookEvery;
+            LookForMore();
+        }
         for (size_t i = fires_.size(); i-- > 0;)
-            if (!unity::Alive(fires_[i].fire.Get())) fires_.erase(fires_.begin() + static_cast<std::ptrdiff_t>(i));
-        for (Known& k : fires_) Follow(frame, k);
+            if (!unity::Alive(fires_[i].fire.Get()) && !Remember(frame, fires_[i]))
+                fires_.erase(fires_.begin() + static_cast<std::ptrdiff_t>(i));
+        for (Known& k : fires_)
+            if (unity::Alive(k.fire.Get())) Follow(frame, k);
         if (tell_ > 0 && frame.now >= tell_ && handy::PlayerActs(frame)) {
             Say(frame);
             tell_ = 0;
@@ -77,7 +104,8 @@ public:
 
     void Reset() override {
         fires_.clear();
-        lights_.Restart();
+        others_.clear();
+        look_ = 0;
         pace_ = 0;
         tell_ = 0;
         out_ = 0;
@@ -88,7 +116,9 @@ public:
 private:
     struct Known {
         ManagedRef fire;
+        int32_t flames = 0;      // the one in the game's list it was found by
         Vec3 at{};
+        bool lit = false;        // when last seen
         bool theirs = false;     // the player was beside it while it burned: no camp seen from a hill
         bool away = false;       // and has gone from it since
         bool leftLit = false;    // burning when they went
@@ -105,26 +135,64 @@ private:
         pace_ = pace_ > 0 ? Lerp(pace_, pace, 0.1f) : pace;
     }
 
-    void LookForMore(const Frame& frame) {
-        lights_.Step(frame.now, kPerTick, [&](Obj* light) {
-            Obj* fire = unity::GetComponentInParent(light, Fire);
-            if (!fire || std::any_of(fires_.begin(), fires_.end(), [&](const Known& k) { return k.fire.Get() == fire; }))
-                return;
+    void LookForMore() {
+        for (Obj* burning : unity::ListItems(AllBurning.Get())) {
+            if (!unity::Alive(burning)) continue;
+            const int32_t id = unity::InstanceId(burning);
+            if (std::find(others_.begin(), others_.end(), id) != others_.end()) continue;
+            if (std::any_of(fires_.begin(), fires_.end(), [&](const Known& k) { return k.flames == id; })) continue;
+            Obj* piece = unity::GetComponentInParent(burning, Piece);
+            Obj* fire = piece ? unity::GetComponentInChildren(piece, Fire, true) : nullptr;
+            // A standing torch has the same script, but nobody comes home to it.
+            if (!fire || unity::Name(unity::GameObjectOf(piece)).starts_with("Standing")) {
+                if (others_.size() >= kMostOthers) others_.clear();
+                others_.push_back(id);
+                continue;
+            }
+            const auto old = std::find_if(fires_.begin(), fires_.end(), [&](const Known& k) { return k.fire.Get() == fire; });
+            if (old != fires_.end()) {  // lit again, or another of its flames
+                old->flames = id;
+                continue;
+            }
             Known k;
             k.fire.Set(fire);
+            k.flames = id;
             k.at = unity::Position(unity::TransformOf(fire));
             fires_.push_back(std::move(k));
             if (!said_) {
                 said_ = true;
                 LOGI("home_fires: follows the first fire; a second is %.0f s of the game's day", pace_);
             }
+        }
+    }
+
+    // The game has taken a fire away. It is remembered until the player comes back
+    // to the place; false when there is nothing to remember.
+    bool Remember(const Frame& frame, Known& k) {
+        const float gone = Distance(k.at, frame.playerPos);
+        if (!k.away && gone > kAway) {
+            k.away = k.theirs;
+            k.leftLit = k.lit;
+        }
+        if (gone > kHome) return k.theirs && (k.away ? k.leftLit : k.lit);
+        if (!k.away) return false;  // they were there and saw it
+        const bool another = std::any_of(fires_.begin(), fires_.end(), [&](const Known& o) {
+            return &o != &k && unity::Alive(o.fire.Get()) && Distance(o.at, k.at) < kSamePlace;
         });
+        if (k.leftLit && !another) {
+            ++out_;
+            Soon(frame);
+        }
+        return false;
     }
 
     // Real seconds until it goes out; a very large number when that is not known.
     float Lasts(Obj* fire, Obj* state) const {
         Obj* fuel = FireFuel.Get(fire);
-        const float perSecond = fuel ? Clamp01(FuelFactor.Get(state)) * DrainRate(fuel) * pace_ : 0;
+        if (!fuel) return 1e9f;
+        Obj* weather = unity::OrNull(TheWeather.Get());
+        const bool rain = weather && Clouds.Get(weather) == kRaining;
+        const float perSecond = Clamp01(FuelFactor.Get(state)) * (rain ? DrainInRain : DrainRate).Get(fuel) * pace_;
         return perSecond > 0 ? FuelLeft.Get(state) / perSecond : 1e9f;
     }
 
@@ -134,7 +202,7 @@ private:
         Obj* fire = k.fire.Get();
         Obj* state = FireState.Get(fire);
         if (!state) return;
-        const bool lit = Lit.Get(state);
+        const bool lit = k.lit = Lit.Get(state);
         if (gone > kAway) {
             k.away = k.theirs;
             k.leftLit = lit;
@@ -191,8 +259,10 @@ private:
     }
 
     std::vector<Known> fires_;
-    unity::Scan lights_{Light, 5.0f};
+    std::vector<int32_t> others_;  // flames that belong to no campfire
+    uint32_t world_ = 0;
     float pace_ = 0;
+    double look_ = 0;
     double tell_ = 0;  // when to speak; 0: nothing to say
     int out_ = 0;
     float lowest_ = 0;
