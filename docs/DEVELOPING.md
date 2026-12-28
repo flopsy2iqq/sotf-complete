@@ -115,3 +115,15 @@ of what somebody has seen, heard or measured there.
 
 The build on GitHub has no dump and no game, so it skips the binding check and the sound tests. Run them locally before
 you propose a change.
+
+## The website
+
+<https://flopsy2iqq.github.io/sotf-complete/> is made by `site/build.py` and published by GitHub Pages from `docs/` on `main`. Do not edit the pages in `docs/` by hand: change the files in `site/`, or `docs/FEATURES*.md` and `docs/INSTALL*.md`, which become two of its pages. Then run
+
+```
+python site/build.py
+```
+
+It needs nothing but Python, writes both languages, and says when a link leads nowhere. The workflow `site.yml` runs the same with `--check`.
+
+After a release is out, run `python site/build.py --release` and push: only then do the download buttons of the site lead to the new version. The numbers of features come from `docs/FEATURES.md` by themselves.

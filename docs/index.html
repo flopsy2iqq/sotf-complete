@@ -3,245 +3,466 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>sotf-complete: with the mod and without</title>
-<meta name="description" content="Five scenes of Sons Of The Forest with and without sotf-complete. Drag the line and look at both.">
+<title>sotf-complete: graphics, sound and FPS mod for Sons Of The Forest</title>
+<meta name="description" content="Free overhaul mod for Sons Of The Forest: mist, storms, quiet indoors, easier building and a fast preset for slow PCs. No mod loader, friends don&#x27;t need it.">
+<link rel="canonical" href="https://flopsy2iqq.github.io/sotf-complete/">
+<link rel="alternate" hreflang="en" href="https://flopsy2iqq.github.io/sotf-complete/">
+<link rel="alternate" hreflang="ru" href="https://flopsy2iqq.github.io/sotf-complete/ru/">
+<link rel="alternate" hreflang="x-default" href="https://flopsy2iqq.github.io/sotf-complete/">
 <meta name="theme-color" content="#0a1119">
-<meta property="og:title" content="sotf-complete: with the mod and without">
-<meta property="og:description" content="Five scenes of Sons Of The Forest. Drag the line and look at both.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="sotf-complete">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://flopsy2iqq.github.io/sotf-complete/">
+<meta property="og:title" content="sotf-complete: graphics, sound and FPS mod for Sons Of The Forest">
+<meta property="og:description" content="Free overhaul mod for Sons Of The Forest: mist, storms, quiet indoors, easier building and a fast preset for slow PCs. No mod loader, friends don&#x27;t need it.">
 <meta property="og:image" content="https://flopsy2iqq.github.io/sotf-complete/logo/social-preview.png">
-<link rel="icon" href="logo/sotf-complete-mark-512.png">
-<style>
-/* Every picture has a line of its own: left of it the game with the mod, right of
-   it without. --x is where the line stands, in per cent of the width. */
-:root {
-  --night: #0a1119;
-  --pine: #14212b;
-  --mist: #c4d0d9;
-  --moon: #ebf1f5;
-  --lamp: #ffc233;
-  --edge: clamp(1.25rem, 4vw, 4rem);
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="logo/sotf-complete-mark.svg">
+<link rel="icon" type="image/png" href="logo/sotf-complete-mark-512.png">
+<link rel="stylesheet" href="site.css?v=3fa08779">
+<script src="site.js?v=21d81f89" defer></script>
+<link rel="preload" as="image" fetchpriority="high" imagesrcset="media/page/dawn-with-1200.webp 1200w, media/page/dawn-with-2400.webp 2400w" imagesizes="max(100vw, 140vh)">
+<link rel="preload" as="image" fetchpriority="high" imagesrcset="media/page/dawn-without-1200.webp 1200w, media/page/dawn-without-2400.webp 2400w" imagesizes="max(100vw, 140vh)">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://flopsy2iqq.github.io/sotf-complete/#mod",
+   "name": "sotf-complete",
+   "alternateName": [
+    "SOTF Complete",
+    "Sons Of The Forest Complete"
+   ],
+   "description": "Free overhaul mod for Sons Of The Forest: mist, storms, quiet indoors, easier building and a fast preset for slow PCs. No mod loader, friends don't need it.",
+   "url": "https://flopsy2iqq.github.io/sotf-complete/",
+   "applicationCategory": "GameApplication",
+   "applicationSubCategory": "Game mod",
+   "operatingSystem": "Windows 10, Windows 11, Linux",
+   "softwareVersion": "0.1.2",
+   "datePublished": "2026-12-27",
+   "dateModified": "2026-12-28",
+   "downloadUrl": "https://github.com/flopsy2iqq/sotf-complete/releases/download/v0.1.2/sotf-complete-0.1.2.zip",
+   "fileSize": "1.5 MB",
+   "softwareRequirements": "Sons Of The Forest (Steam)",
+   "releaseNotes": "https://github.com/flopsy2iqq/sotf-complete/releases/tag/v0.1.2",
+   "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+   "isAccessibleForFree": true,
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   },
+   "image": "https://flopsy2iqq.github.io/sotf-complete/logo/social-preview.png",
+   "screenshot": [
+    "https://flopsy2iqq.github.io/sotf-complete/media/page/dawn-with-2400.webp",
+    "https://flopsy2iqq.github.io/sotf-complete/media/page/forest-with-2400.webp",
+    "https://flopsy2iqq.github.io/sotf-complete/media/page/water-with-2400.webp",
+    "https://flopsy2iqq.github.io/sotf-complete/media/page/storm-with-2400.webp",
+    "https://flopsy2iqq.github.io/sotf-complete/media/page/stars-with-2400.webp",
+    "https://flopsy2iqq.github.io/sotf-complete/media/page/snow-with-2400.webp"
+   ],
+   "featureList": "107 features for light, weather, sound, building, interface and speed",
+   "author": {
+    "@type": "Person",
+    "name": "flopsy2iq",
+    "url": "https://flopsy2iq.love",
+    "sameAs": [
+     "https://github.com/flopsy2iqq"
+    ]
+   },
+   "sameAs": [
+    "https://github.com/flopsy2iqq/sotf-complete"
+   ],
+   "about": {
+    "@type": "VideoGame",
+    "name": "Sons Of The Forest",
+    "url": "https://store.steampowered.com/app/1326470/Sons_Of_The_Forest/"
+   }
+  },
+  {
+   "@type": "WebSite",
+   "name": "sotf-complete",
+   "alternateName": "SOTF Complete",
+   "url": "https://flopsy2iqq.github.io/sotf-complete/",
+   "inLanguage": "en"
+  },
+  {
+   "@type": "VideoObject",
+   "name": "sotf-complete: trailer of the Sons Of The Forest overhaul mod",
+   "description": "Scenes of Sons Of The Forest with the mod and without it: mist, storms, indoor sound, stars, building and snow.",
+   "thumbnailUrl": "https://flopsy2iqq.github.io/sotf-complete/media/page/trailer-1920.webp",
+   "uploadDate": "2026-12-27",
+   "duration": "PT1M41S",
+   "embedUrl": "https://www.youtube.com/embed/8uecoH932PU",
+   "url": "https://youtu.be/8uecoH932PU"
+  },
+  {
+   "@type": "FAQPage",
+   "inLanguage": "en",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Does everybody in co-op need the mod?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. Whoever wants the picture, sound, interface and speed installs it, and the others notice nothing. Features that change the shared world work when the host has it. That is how it is built; it has not been tried in a co-op game yet."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Do I need RedLoader or BepInEx?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No, sotf-complete works without a mod loader. If you have one for other mods, it can stay: they use different file names."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Will my game run slower?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "On our test PC the low preset was 8 to 17 % faster than the game without the mod, and medium and high were about as fast. ultra costs more. The preset is picked for your computer, and you can change it at any time."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Are my saves safe?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "The mod is built to write nothing into a save that the game itself could not have written, so a save should load after you remove it. It is a beta, so keep a copy of a world you care about."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does it work on Linux and on the Steam Deck?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "There is a setup program for Linux, and Steam's Proton loads the mod without launch options. Installing and loading are tested with every build. How it plays there, on a PC or on a Steam Deck, nobody has told us yet."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Are the nights brighter?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. Nights and caves stay as dark as the game makes them. If you want moonlit nights or eyes that adapt in caves, both are switches that are off at first."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is it a cheat?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. It adds no items, no god mode and no advantage over other players."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does it get along with other mods?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "When another mod does the same as one of the features, that feature leaves it to the other mod. ReShade uses other files. Together in the game we have tried only sotf-dlssg so far. More about compatibility"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How do I remove it?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Start sotf-complete-setup in the folder sotf-complete inside the game folder and press 3. It removes the mod's files and nothing else."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "What happens after a game update?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "A feature that no longer finds what it needs stays off, and the log says which one. The others go on."
+     }
+    }
+   ]
+  }
+ ]
 }
-* { box-sizing: border-box; margin: 0; }
-html { scroll-behavior: smooth; }
-body {
-  background: var(--night);
-  color: var(--moon);
-  font: 400 1.125rem/1.5 Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", sans-serif;
-}
-a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: 1px; }
-a:hover { color: var(--lamp); }
-:focus-visible { outline: 3px solid var(--lamp); outline-offset: 4px; }
-
-.scenes { position: relative; display: grid; gap: clamp(.75rem, 1.6vw, 1.75rem); }
-.scene { --x: 50%; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; position: relative; height: min(56.25vw, 100vh); min-height: 26rem; overflow: hidden; background: var(--pine); }
-.scene img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-.scene .with { clip-path: inset(0 calc(100% - var(--x)) 0 0); }
-.scene::after { content: ""; position: absolute; inset: 58% 0 0; background: linear-gradient(transparent, rgb(10 17 25 / .68)); pointer-events: none; }
-.words { position: absolute; z-index: 3; left: var(--edge); bottom: clamp(1.5rem, 4vw, 3.5rem); max-width: min(34rem, calc(100% - 2 * var(--edge))); }
-.words h2 { font-size: clamp(1.75rem, 3.4vw, 3.25rem); font-weight: 600; line-height: 1.1; margin-bottom: .35em; }
-.words p { color: var(--mist); }
-
-.top { position: absolute; z-index: 5; inset: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; padding: 1.25rem var(--edge) 5rem; background: linear-gradient(rgb(10 17 25 / .78), transparent); pointer-events: none; }
-.top h1 { display: flex; align-items: center; gap: .6rem; font-size: 1.5rem; font-weight: 600; line-height: 1; }
-.top h1 img { width: 2.25rem; height: 2.25rem; }
-.top p { flex: 1 1 20rem; color: var(--mist); }
-.top button { pointer-events: auto; font: inherit; color: var(--moon); background: none; border: 0; padding: .4rem 0; text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; cursor: pointer; }
-.top button:hover { color: var(--lamp); }
-
-.line { position: absolute; z-index: 2; top: 0; bottom: 0; left: var(--x); width: 3px; margin-left: -1.5px; background: var(--lamp); pointer-events: none; }
-.handle { position: absolute; z-index: 4; left: var(--x); top: 50%; width: 3.5rem; height: 3.5rem; margin: -1.75rem 0 0 -1.75rem; border-radius: 50%; border: 3px solid var(--lamp); background: var(--night); display: grid; place-items: center; pointer-events: auto; cursor: ew-resize; touch-action: none; }
-.handle svg { width: 1.75rem; height: 1.75rem; fill: var(--lamp); }
-.side { position: absolute; z-index: 3; top: 50%; pointer-events: none; transform: translateY(-50%); white-space: nowrap; font-weight: 600; text-shadow: 0 0 .6em var(--night), 0 0 .2em var(--night); }
-.side.left { right: calc(100% - var(--x) + 2.5rem); color: var(--lamp); }
-.side.right { left: calc(var(--x) + 2.5rem); }
-
-.foot { padding: clamp(2.5rem, 6vw, 5rem) var(--edge); display: grid; gap: 1.25rem; }
-.foot p { max-width: 42rem; color: var(--mist); }
-.foot ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .75rem 2rem; font-size: 1.375rem; }
-
-@media (max-width: 40rem) {
-  .scene { height: 78vh; }
-  .top p { flex-basis: 100%; order: 3; }
-  .top button { margin-left: auto; }
-  .side { font-size: 1rem; }
-}
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-</style>
+</script>
 </head>
 <body>
-<main class="scenes" id="scenes">
-  <header class="top">
-    <h1><img src="logo/sotf-complete-mark-512.png" alt="">sotf-complete</h1>
-    <p data-ru="У каждого кадра своя линия, тяните её. Слева игра с модом, справа без него.">Every picture has a line to drag. Left of it the game runs with the mod, right of it without.</p>
-    <button type="button" id="language" lang="ru">Русский</button>
-  </header>
+<a class="skip" href="#top">To the content</a>
+<header class="bar">
+  <a class="brand" href="./"><img src="logo/sotf-complete-mark.svg" width="32" height="32" alt="">sotf-complete</a>
+  <nav aria-label="Pages">
+    <a href="features/">Features</a>
+    <a href="install/">Install</a>
+    <a href="#questions">Questions</a>
+    <a href="https://github.com/flopsy2iqq/sotf-complete">GitHub</a>
+  </nav>
+  <a class="language" href="ru/" hreflang="ru" lang="ru">Русский</a>
+  <a class="get" href="#download">Download</a>
+</header>
+<main id="top">
 
-  <section class="scene" id="dawn">
-    <img class="without" src="media/page/dawn-without-2400.webp" srcset="media/page/dawn-without-1200.webp 1200w, media/page/dawn-without-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="Dawn at a lake without the mod: a clear, even light" data-ru-alt="Рассвет на озере без мода: ясный ровный свет">
-    <img class="with" src="media/page/dawn-with-2400.webp" srcset="media/page/dawn-with-1200.webp 1200w, media/page/dawn-with-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="The same lake with the mod: golden mist on the water and shafts of light" data-ru-alt="То же озеро с модом: золотой туман над водой и лучи света">
+<section class="scene hero" id="dawn">
+    <img class="without" fetchpriority="high" src="media/page/dawn-without-2400.webp" srcset="media/page/dawn-without-1200.webp 1200w, media/page/dawn-without-2400.webp 2400w" sizes="max(100vw, 140vh)" width="2400" height="1350" alt="Dawn at a lake in Sons Of The Forest without the mod: a clear, even light">
+    <img class="with" fetchpriority="high" src="media/page/dawn-with-2400.webp" srcset="media/page/dawn-with-1200.webp 1200w, media/page/dawn-with-2400.webp 2400w" sizes="max(100vw, 140vh)" width="2400" height="1350" alt="The same lake with sotf-complete: golden mist on the water and shafts of light">
     <div class="words">
-      <h2 data-ru="Рассвет на озере">Dawn at the lake</h2>
-      <p data-ru="Над водой лежит туман, низкое солнце светит лучами сквозь деревья.">Mist lies on the water, and the low sun draws shafts through the trees.</p>
+      <h1>The overhaul mod for Sons Of The Forest</h1>
+      <p>Mist and storms that change the island. Rain that stays outside when you step in. Building that tells you what is wrong. Free, without a mod loader, and your friends do not need it.</p>
+      <p class="buttons"><a class="button" href="https://github.com/flopsy2iqq/sotf-complete/releases/download/v0.1.2/sotf-complete-0.1.2.zip">Download for Windows</a> <a class="second" href="https://github.com/flopsy2iqq/sotf-complete/releases/download/v0.1.2/sotf-complete-0.1.2-linux.tar.gz">Download for Linux</a> <span class="version">Version 0.1.2, a beta, 1.5 MB</span></p>
     </div>
+    <div class="line"></div><span class="side left">With the mod</span><span class="side right">Without</span>
+    <div class="handle" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-label="Dawn at the lake: how much of the picture shows the mod"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 2 12l7 7zM15 5v14l7-7z"/></svg></div>
   </section>
 
-  <section class="scene" id="storm">
-    <img class="without" loading="lazy" src="media/page/storm-without-2400.webp" srcset="media/page/storm-without-1200.webp 1200w, media/page/storm-without-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="Heavy rain without the mod: the far shore is in plain sight" data-ru-alt="Ливень без мода: дальний берег хорошо виден">
-    <img class="with" loading="lazy" src="media/page/storm-with-2400.webp" srcset="media/page/storm-with-1200.webp 1200w, media/page/storm-with-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="The same rain with the mod: the far shore is gone" data-ru-alt="Тот же ливень с модом: дальнего берега не видно">
-    <div class="words">
-      <h2 data-ru="Гроза">A storm</h2>
-      <p data-ru="Тучи закрывают небо, дождь прячет дальний берег.">Clouds close the sky, and the rain hides the far shore.</p>
-    </div>
-  </section>
+<section class="wide intro">
+  <h2>What it does</h2>
+  <div class="lead">
+    <p>Sons Of The Forest has a great island and many loose ends. Rain sounds the same in the house as outside. A log comes off the wall, and it is not the one you looked at. A plan does not fit, and nothing tells you why.</p>
+    <p>sotf-complete goes through them one after another: 107 features for light, weather, sound, building, interface and speed. Nearly every one has its own switch, on a page in the game's options.</p>
+  </div>
+  <dl class="facts">
+    <div><dt>Free and open source</dt><dd>All of it, for good. GitHub builds every download from <a href="https://github.com/flopsy2iqq/sotf-complete">the public code</a>.</dd></div>
+    <div><dt>No mod loader</dt><dd>A setup program finds the game and adds one file and one folder. The game's own files stay as they are.</dd></div>
+    <div><dt>Friends need nothing</dt><dd>It is made for co-op in which only some of the players have it.</dd></div>
+    <div><dt>Kind to slow computers</dt><dd>The <code>low</code> preset ran 8 to 17 % faster than the game without the mod. <a href="#speed">The numbers</a></dd></div>
+  </dl>
+</section>
 
-  <section class="scene" id="water">
-    <img class="without" loading="lazy" src="media/page/water-without-2400.webp" srcset="media/page/water-without-1200.webp 1200w, media/page/water-without-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="A lake by the shore without the mod: the bottom is dim and grey" data-ru-alt="Озеро у берега без мода: дно тусклое и серое">
-    <img class="with" loading="lazy" src="media/page/water-with-2400.webp" srcset="media/page/water-with-1200.webp 1200w, media/page/water-with-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="The same lake with the mod: the bottom and the stems of the water lilies are clear" data-ru-alt="То же озеро с модом: ясно видны дно и стебли кувшинок">
-    <div class="words">
-      <h2 data-ru="Прозрачная вода">Clear water</h2>
-      <p data-ru="Видно дно, стебли кувшинок и тени их листьев.">You see the bottom, the stems of the lilies and the shadows of their leaves.</p>
-    </div>
-  </section>
+<section class="wide trailer" id="trailer">
+  <h2>The trailer</h2>
+  <a class="film" href="https://youtu.be/8uecoH932PU" data-film="8uecoH932PU" aria-label="Play the trailer, 1 minute 41 seconds">
+    <img src="media/page/trailer-1920.webp" srcset="media/page/trailer-960.webp 960w, media/page/trailer-1920.webp 1920w" sizes="(min-width: 80rem) 76rem, 92vw" width="1920" height="1080" loading="lazy" alt="Trailer of sotf-complete: the same lake in Sons Of The Forest without the mod and with it">
+    <svg class="play" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="46"/><path d="M38 28v40l32-20z"/></svg>
+  </a>
+  <p class="note">1:41, up to 4K. Everything in it is the running game. The video loads from YouTube when you press play.</p>
+</section>
 
-  <section class="scene" id="forest">
-    <img class="without" loading="lazy" src="media/page/forest-without-2400.webp" srcset="media/page/forest-without-1200.webp 1200w, media/page/forest-without-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="A forest in the morning without the mod: dark and even" data-ru-alt="Утренний лес без мода: тёмный и ровный">
-    <img class="with" loading="lazy" src="media/page/forest-with-2400.webp" srcset="media/page/forest-with-1200.webp 1200w, media/page/forest-with-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="The same forest with the mod: light falls between the trees" data-ru-alt="Тот же лес с модом: между деревьями падает свет">
+<div class="chapter" style="--ground:#10150f">
+<section class="scene" id="forest">
+    <img class="without" loading="lazy" src="media/page/forest-without-2400.webp" srcset="media/page/forest-without-1200.webp 1200w, media/page/forest-without-2400.webp 2400w" sizes="max(100vw, 140vh)" width="2400" height="1350" alt="A forest in the morning without the mod: dark and even">
+    <img class="with" loading="lazy" src="media/page/forest-with-2400.webp" srcset="media/page/forest-with-1200.webp 1200w, media/page/forest-with-2400.webp 2400w" sizes="max(100vw, 140vh)" width="2400" height="1350" alt="The same forest with the mod: light falls between the trees">
     <div class="words">
-      <h2 data-ru="Утро в лесу">Morning in the forest</h2>
-      <p data-ru="Свет падает между стволами, и туман делает его видимым.">Light falls between the trees, and the mist makes it visible.</p>
+      <h2>Morning light you can see</h2>
+      <p>Light falls between the trees, and the mist makes it visible. Drag the line: it is the same place at the same moment.</p>
     </div>
+    <div class="line"></div><span class="side left">With the mod</span><span class="side right">Without</span>
+    <div class="handle" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-label="Morning light you can see: how much of the picture shows the mod"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 2 12l7 7zM15 5v14l7-7z"/></svg></div>
   </section>
+<section class="wide band">
+  <ul class="points">
+    <li><h3>Mist in the valleys</h3><p>It lies on the valley floor at dawn and after rain and thins out in the sun. At noon the view is clear.</p></li>
+    <li><h3>Fire that lights the room</h3><p>A campfire lights the trunks and the ground around it, sways in the wind and throws embers. A lamp reaches up to the ceiling.</p></li>
+    <li><h3>Shadows further out</h3><p>With the higher presets the shadows of sun and moon reach up to twice as far, and the lamps you build cast shadows of their own.</p></li>
+  </ul>
+  <p class="more"><a href="features/#light-and-picture">All features for light and picture</a></p>
+</section>
+</div>
 
-  <section class="scene" id="snow">
-    <img class="without" loading="lazy" src="media/page/snow-without-2400.webp" srcset="media/page/snow-without-1200.webp 1200w, media/page/snow-without-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="Snowfall without the mod: hardly a flake, and a clear mountain" data-ru-alt="Снегопад без мода: хлопьев почти нет, гора ясно видна">
-    <img class="with" loading="lazy" src="media/page/snow-with-2400.webp" srcset="media/page/snow-with-1200.webp 1200w, media/page/snow-with-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="The same snowfall with the mod: thick flakes, and the mountain fades" data-ru-alt="Тот же снегопад с модом: густые хлопья, гора тает вдали">
+<div class="chapter" style="--ground:#0b1514">
+<section class="scene" id="water">
+    <img class="without" loading="lazy" src="media/page/water-without-2400.webp" srcset="media/page/water-without-1200.webp 1200w, media/page/water-without-2400.webp 2400w" sizes="max(100vw, 140vh)" width="2400" height="1350" alt="A lake by the shore without the mod: the bottom is dim and grey">
+    <img class="with" loading="lazy" src="media/page/water-with-2400.webp" srcset="media/page/water-with-1200.webp 1200w, media/page/water-with-2400.webp 2400w" sizes="max(100vw, 140vh)" width="2400" height="1350" alt="The same lake with the mod: the bottom and the stems of the water lilies are clear">
     <div class="words">
-      <h2 data-ru="Метель">A snowstorm</h2>
-      <p data-ru="Густые хлопья летят по ветру, гора тает вдали.">Thick flakes drive past, and the mountain fades.</p>
+      <h2>Water you can look into</h2>
+      <p>You see the bottom, the stems of the lilies and the shadows of their leaves.</p>
     </div>
+    <div class="line"></div><span class="side left">With the mod</span><span class="side right">Without</span>
+    <div class="handle" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-label="Water you can look into: how much of the picture shows the mod"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 2 12l7 7zM15 5v14l7-7z"/></svg></div>
   </section>
+<section class="wide band">
+  <ul class="points">
+    <li><h3>Something lives here</h3><p>Fish leap out of calm lakes, dragonflies hover over the water, butterflies rest on stones and give way to you.</p></li>
+    <li><h3>Birds that react</h3><p>Flocks cross the sky in the morning and evening. A shot sends up the crows, and those trees stay empty for a while.</p></li>
+    <li><h3>Seasons in the air</h3><p>Pollen in the spring sun, leaves driven by the gusts of autumn, snow blown along the ground in winter.</p></li>
+  </ul>
+  <p class="more"><a href="features/#small-life">All the small things</a></p>
+</section>
+</div>
 
-  <section class="scene" id="stars">
-    <img class="without" loading="lazy" src="media/page/stars-without-2400.webp" srcset="media/page/stars-without-1200.webp 1200w, media/page/stars-without-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="A clear night without the mod: a few stars" data-ru-alt="Ясная ночь без мода: редкие звёзды">
-    <img class="with" loading="lazy" src="media/page/stars-with-2400.webp" srcset="media/page/stars-with-1200.webp 1200w, media/page/stars-with-2400.webp 2400w" sizes="max(100vw, 140vh)" alt="The same night with the mod: the Milky Way over a dark forest" data-ru-alt="Та же ночь с модом: Млечный Путь над тёмным лесом">
+<div class="chapter" style="--ground:#10161c">
+<section class="scene" id="storm">
+    <img class="without" loading="lazy" src="media/page/storm-without-2400.webp" srcset="media/page/storm-without-1200.webp 1200w, media/page/storm-without-2400.webp 2400w" sizes="max(100vw, 140vh)" width="2400" height="1350" alt="Heavy rain without the mod: the far shore is in plain sight">
+    <img class="with" loading="lazy" src="media/page/storm-with-2400.webp" srcset="media/page/storm-with-1200.webp 1200w, media/page/storm-with-2400.webp 2400w" sizes="max(100vw, 140vh)" width="2400" height="1350" alt="The same rain with the mod: the far shore is gone">
     <div class="words">
-      <h2 data-ru="Ясная ночь">A clear night</h2>
-      <p data-ru="Млечный Путь над землёй, которая осталась такой же тёмной. Оба кадра осветлены, чтобы их было видно на экране.">The Milky Way over a ground that stays as dark as it is. Both pictures are brightened so that a screen can show them.</p>
+      <h2>Storms that close in</h2>
+      <p>Clouds close the sky, and the rain hides the far shore.</p>
     </div>
+    <div class="line"></div><span class="side left">With the mod</span><span class="side right">Without</span>
+    <div class="handle" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-label="Storms that close in: how much of the picture shows the mod"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 2 12l7 7zM15 5v14l7-7z"/></svg></div>
   </section>
+<section class="wide band">
+  <ul class="points with-pictures">
+    <li><img src="media/card-storm.jpg" width="960" height="540" loading="lazy" alt="A log cabin in heavy rain in Sons Of The Forest, the forest behind it fades"><h3>Weather with weight</h3><p>The clouds close and the colours turn cold. Thunder comes after its lightning, three seconds for every kilometre.</p></li>
+    <li><img src="media/card-rainbow.jpg" width="960" height="540" loading="lazy" alt="A double rainbow over the forest"><h3>After the rain</h3><p>Puddles mirror the sky, thin steam rises from the wet ground, and a rainbow stands across from the sun.</p></li>
+    <li><img src="media/card-mist.jpg" width="960" height="540" loading="lazy" alt="Mist and light shafts below a mountain"><h3>Drop by drop</h3><p>Drops splash on ground, logs and roofs, and water drips from the eaves for a while after the rain has stopped.</p></li>
+  </ul>
+</section>
+</div>
+
+<div class="chapter" style="--ground:#130e0a">
+<section class="inside" id="inside">
+  <img class="room" src="media/page/inside-2400.webp" srcset="media/page/inside-1200.webp 1200w, media/page/inside-2400.webp 2400w" sizes="max(100vw, 140vh)" width="2400" height="1350" loading="lazy" alt="Inside a log cabin in Sons Of The Forest, a fire burns in the stone fireplace">
+  <div class="listen">
+    <h2>Step inside, and the rain stays out</h2>
+    <p>Three recordings from one cabin in one rain. Press one to hear it.</p>
+    <div class="tapes" id="tapes" data-error="This browser cannot play the recordings.">
+      <button type="button" class="tape outside" data-src="media/page/rain-outside.m4a" data-start="0.25" data-length="5.6" aria-pressed="false"><svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M7 4v16l13-8z"/><path class="stop" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg><span>Outside</span><svg class="wave" viewBox="0 0 96 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 15.5h.6v9.0h-.6zM1 16.9h.6v6.3h-.6zM2 16.6h.6v6.8h-.6zM3 17.1h.6v5.9h-.6zM4 16.7h.6v6.6h-.6zM5 16.5h.6v7.0h-.6zM6 11.0h.6v17.9h-.6zM7 9.6h.6v20.8h-.6zM8 10.1h.6v19.8h-.6zM9 8.9h.6v22.3h-.6zM10 8.4h.6v23.1h-.6zM11 9.4h.6v21.2h-.6zM12 7.9h.6v24.2h-.6zM13 8.5h.6v23.1h-.6zM14 8.5h.6v23.1h-.6zM15 10.3h.6v19.5h-.6zM16 9.7h.6v20.6h-.6zM17 9.4h.6v21.3h-.6zM18 13.1h.6v13.8h-.6zM19 13.6h.6v12.8h-.6zM20 12.7h.6v14.5h-.6zM21 11.9h.6v16.1h-.6zM22 11.6h.6v16.9h-.6zM23 10.5h.6v19.1h-.6zM24 10.1h.6v19.8h-.6zM25 10.3h.6v19.5h-.6zM26 11.9h.6v16.2h-.6zM27 12.1h.6v15.7h-.6zM28 12.9h.6v14.3h-.6zM29 13.5h.6v12.9h-.6zM30 11.5h.6v17.1h-.6zM31 12.4h.6v15.2h-.6zM32 11.5h.6v17.0h-.6zM33 12.5h.6v15.0h-.6zM34 15.2h.6v9.5h-.6zM35 15.9h.6v8.3h-.6zM36 15.5h.6v9.0h-.6zM37 15.4h.6v9.1h-.6zM38 15.0h.6v10.1h-.6zM39 13.1h.6v13.8h-.6zM40 14.4h.6v11.1h-.6zM41 12.2h.6v15.7h-.6zM42 13.6h.6v12.9h-.6zM43 15.2h.6v9.6h-.6zM44 16.7h.6v6.6h-.6zM45 16.9h.6v6.2h-.6zM46 16.7h.6v6.5h-.6zM47 16.2h.6v7.6h-.6zM48 15.9h.6v8.3h-.6zM49 15.5h.6v9.0h-.6zM50 15.6h.6v8.8h-.6zM51 15.7h.6v8.5h-.6zM52 16.5h.6v6.9h-.6zM53 15.1h.6v9.7h-.6zM54 16.3h.6v7.4h-.6zM55 16.5h.6v7.1h-.6zM56 16.1h.6v7.8h-.6zM57 16.6h.6v6.8h-.6zM58 16.6h.6v6.8h-.6zM59 17.1h.6v5.9h-.6zM60 15.3h.6v9.5h-.6zM61 14.9h.6v10.2h-.6zM62 16.4h.6v7.1h-.6zM63 17.0h.6v6.1h-.6zM64 16.3h.6v7.4h-.6zM65 15.3h.6v9.4h-.6zM66 13.8h.6v12.3h-.6zM67 15.7h.6v8.6h-.6zM68 15.8h.6v8.4h-.6zM69 16.5h.6v7.0h-.6zM70 17.0h.6v5.9h-.6zM71 16.4h.6v7.2h-.6zM72 16.5h.6v7.1h-.6zM73 17.1h.6v5.9h-.6zM74 16.5h.6v6.9h-.6zM75 16.8h.6v6.5h-.6zM76 15.4h.6v9.3h-.6zM77 15.9h.6v8.2h-.6zM78 15.9h.6v8.2h-.6zM79 16.4h.6v7.2h-.6zM80 16.8h.6v6.4h-.6zM81 16.2h.6v7.6h-.6zM82 11.7h.6v16.6h-.6zM83 14.3h.6v11.5h-.6zM84 6.9h.6v26.2h-.6zM85 16.5h.6v7.1h-.6zM86 16.7h.6v6.7h-.6zM87 17.1h.6v5.8h-.6zM88 16.9h.6v6.3h-.6zM89 15.9h.6v8.2h-.6zM90 16.6h.6v6.9h-.6zM91 16.7h.6v6.6h-.6zM92 16.3h.6v7.3h-.6zM93 14.4h.6v11.2h-.6zM94 16.7h.6v6.7h-.6zM95 15.4h.6v9.1h-.6z"/><path class="done" d="M0 15.5h.6v9.0h-.6zM1 16.9h.6v6.3h-.6zM2 16.6h.6v6.8h-.6zM3 17.1h.6v5.9h-.6zM4 16.7h.6v6.6h-.6zM5 16.5h.6v7.0h-.6zM6 11.0h.6v17.9h-.6zM7 9.6h.6v20.8h-.6zM8 10.1h.6v19.8h-.6zM9 8.9h.6v22.3h-.6zM10 8.4h.6v23.1h-.6zM11 9.4h.6v21.2h-.6zM12 7.9h.6v24.2h-.6zM13 8.5h.6v23.1h-.6zM14 8.5h.6v23.1h-.6zM15 10.3h.6v19.5h-.6zM16 9.7h.6v20.6h-.6zM17 9.4h.6v21.3h-.6zM18 13.1h.6v13.8h-.6zM19 13.6h.6v12.8h-.6zM20 12.7h.6v14.5h-.6zM21 11.9h.6v16.1h-.6zM22 11.6h.6v16.9h-.6zM23 10.5h.6v19.1h-.6zM24 10.1h.6v19.8h-.6zM25 10.3h.6v19.5h-.6zM26 11.9h.6v16.2h-.6zM27 12.1h.6v15.7h-.6zM28 12.9h.6v14.3h-.6zM29 13.5h.6v12.9h-.6zM30 11.5h.6v17.1h-.6zM31 12.4h.6v15.2h-.6zM32 11.5h.6v17.0h-.6zM33 12.5h.6v15.0h-.6zM34 15.2h.6v9.5h-.6zM35 15.9h.6v8.3h-.6zM36 15.5h.6v9.0h-.6zM37 15.4h.6v9.1h-.6zM38 15.0h.6v10.1h-.6zM39 13.1h.6v13.8h-.6zM40 14.4h.6v11.1h-.6zM41 12.2h.6v15.7h-.6zM42 13.6h.6v12.9h-.6zM43 15.2h.6v9.6h-.6zM44 16.7h.6v6.6h-.6zM45 16.9h.6v6.2h-.6zM46 16.7h.6v6.5h-.6zM47 16.2h.6v7.6h-.6zM48 15.9h.6v8.3h-.6zM49 15.5h.6v9.0h-.6zM50 15.6h.6v8.8h-.6zM51 15.7h.6v8.5h-.6zM52 16.5h.6v6.9h-.6zM53 15.1h.6v9.7h-.6zM54 16.3h.6v7.4h-.6zM55 16.5h.6v7.1h-.6zM56 16.1h.6v7.8h-.6zM57 16.6h.6v6.8h-.6zM58 16.6h.6v6.8h-.6zM59 17.1h.6v5.9h-.6zM60 15.3h.6v9.5h-.6zM61 14.9h.6v10.2h-.6zM62 16.4h.6v7.1h-.6zM63 17.0h.6v6.1h-.6zM64 16.3h.6v7.4h-.6zM65 15.3h.6v9.4h-.6zM66 13.8h.6v12.3h-.6zM67 15.7h.6v8.6h-.6zM68 15.8h.6v8.4h-.6zM69 16.5h.6v7.0h-.6zM70 17.0h.6v5.9h-.6zM71 16.4h.6v7.2h-.6zM72 16.5h.6v7.1h-.6zM73 17.1h.6v5.9h-.6zM74 16.5h.6v6.9h-.6zM75 16.8h.6v6.5h-.6zM76 15.4h.6v9.3h-.6zM77 15.9h.6v8.2h-.6zM78 15.9h.6v8.2h-.6zM79 16.4h.6v7.2h-.6zM80 16.8h.6v6.4h-.6zM81 16.2h.6v7.6h-.6zM82 11.7h.6v16.6h-.6zM83 14.3h.6v11.5h-.6zM84 6.9h.6v26.2h-.6zM85 16.5h.6v7.1h-.6zM86 16.7h.6v6.7h-.6zM87 17.1h.6v5.8h-.6zM88 16.9h.6v6.3h-.6zM89 15.9h.6v8.2h-.6zM90 16.6h.6v6.9h-.6zM91 16.7h.6v6.6h-.6zM92 16.3h.6v7.3h-.6zM93 14.4h.6v11.2h-.6zM94 16.7h.6v6.7h-.6zM95 15.4h.6v9.1h-.6z"/></svg></button>
+      <button type="button" class="tape without" data-src="media/page/rain-without.m4a" data-start="0.25" data-length="5.3" aria-pressed="false"><svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M7 4v16l13-8z"/><path class="stop" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg><span>Indoors, without the mod</span><svg class="wave" viewBox="0 0 96 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 11.5h.6v17.1h-.6zM1 12.7h.6v14.5h-.6zM2 14.5h.6v11.0h-.6zM3 14.4h.6v11.1h-.6zM4 14.7h.6v10.5h-.6zM5 14.1h.6v11.7h-.6zM6 14.2h.6v11.6h-.6zM7 12.1h.6v15.8h-.6zM8 11.6h.6v16.7h-.6zM9 14.5h.6v11.0h-.6zM10 10.9h.6v18.1h-.6zM11 12.4h.6v15.2h-.6zM12 12.8h.6v14.4h-.6zM13 14.8h.6v10.3h-.6zM14 14.8h.6v10.5h-.6zM15 7.2h.6v25.6h-.6zM16 8.4h.6v23.1h-.6zM17 14.4h.6v11.2h-.6zM18 14.2h.6v11.6h-.6zM19 14.2h.6v11.7h-.6zM20 12.7h.6v14.6h-.6zM21 14.7h.6v10.6h-.6zM22 10.3h.6v19.4h-.6zM23 13.6h.6v12.8h-.6zM24 15.5h.6v8.9h-.6zM25 14.1h.6v11.7h-.6zM26 14.3h.6v11.5h-.6zM27 13.8h.6v12.3h-.6zM28 12.5h.6v14.9h-.6zM29 12.6h.6v14.8h-.6zM30 13.3h.6v13.5h-.6zM31 14.8h.6v10.4h-.6zM32 7.5h.6v24.9h-.6zM33 15.6h.6v8.9h-.6zM34 14.4h.6v11.3h-.6zM35 15.1h.6v9.9h-.6zM36 14.6h.6v10.7h-.6zM37 13.6h.6v12.7h-.6zM38 14.7h.6v10.7h-.6zM39 12.7h.6v14.6h-.6zM40 15.4h.6v9.2h-.6zM41 6.4h.6v27.2h-.6zM42 12.0h.6v15.9h-.6zM43 14.2h.6v11.6h-.6zM44 14.7h.6v10.6h-.6zM45 2.8h.6v34.4h-.6zM46 12.5h.6v15.0h-.6zM47 12.5h.6v15.0h-.6zM48 13.7h.6v12.6h-.6zM49 13.1h.6v13.8h-.6zM50 15.8h.6v8.4h-.6zM51 14.9h.6v10.3h-.6zM52 11.2h.6v17.6h-.6zM53 14.4h.6v11.2h-.6zM54 10.7h.6v18.6h-.6zM55 13.4h.6v13.1h-.6zM56 11.2h.6v17.7h-.6zM57 14.1h.6v11.8h-.6zM58 14.6h.6v10.8h-.6zM59 15.7h.6v8.6h-.6zM60 13.9h.6v12.1h-.6zM61 13.8h.6v12.3h-.6zM62 15.9h.6v8.2h-.6zM63 12.4h.6v15.3h-.6zM64 14.6h.6v10.8h-.6zM65 14.9h.6v10.2h-.6zM66 14.0h.6v11.9h-.6zM67 15.1h.6v9.8h-.6zM68 15.6h.6v8.8h-.6zM69 15.4h.6v9.1h-.6zM70 14.4h.6v11.3h-.6zM71 15.2h.6v9.6h-.6zM72 14.1h.6v11.8h-.6zM73 15.7h.6v8.6h-.6zM74 13.1h.6v13.9h-.6zM75 14.8h.6v10.4h-.6zM76 14.7h.6v10.6h-.6zM77 12.0h.6v15.9h-.6zM78 12.7h.6v14.7h-.6zM79 13.0h.6v14.0h-.6zM80 12.2h.6v15.6h-.6zM81 9.4h.6v21.1h-.6zM82 14.3h.6v11.4h-.6zM83 14.6h.6v10.8h-.6zM84 13.5h.6v13.0h-.6zM85 13.4h.6v13.2h-.6zM86 13.4h.6v13.2h-.6zM87 14.9h.6v10.2h-.6zM88 12.8h.6v14.3h-.6zM89 8.7h.6v22.7h-.6zM90 14.5h.6v11.1h-.6zM91 14.0h.6v12.0h-.6zM92 12.9h.6v14.2h-.6zM93 14.2h.6v11.6h-.6zM94 2.7h.6v34.6h-.6zM95 13.2h.6v13.6h-.6z"/><path class="done" d="M0 11.5h.6v17.1h-.6zM1 12.7h.6v14.5h-.6zM2 14.5h.6v11.0h-.6zM3 14.4h.6v11.1h-.6zM4 14.7h.6v10.5h-.6zM5 14.1h.6v11.7h-.6zM6 14.2h.6v11.6h-.6zM7 12.1h.6v15.8h-.6zM8 11.6h.6v16.7h-.6zM9 14.5h.6v11.0h-.6zM10 10.9h.6v18.1h-.6zM11 12.4h.6v15.2h-.6zM12 12.8h.6v14.4h-.6zM13 14.8h.6v10.3h-.6zM14 14.8h.6v10.5h-.6zM15 7.2h.6v25.6h-.6zM16 8.4h.6v23.1h-.6zM17 14.4h.6v11.2h-.6zM18 14.2h.6v11.6h-.6zM19 14.2h.6v11.7h-.6zM20 12.7h.6v14.6h-.6zM21 14.7h.6v10.6h-.6zM22 10.3h.6v19.4h-.6zM23 13.6h.6v12.8h-.6zM24 15.5h.6v8.9h-.6zM25 14.1h.6v11.7h-.6zM26 14.3h.6v11.5h-.6zM27 13.8h.6v12.3h-.6zM28 12.5h.6v14.9h-.6zM29 12.6h.6v14.8h-.6zM30 13.3h.6v13.5h-.6zM31 14.8h.6v10.4h-.6zM32 7.5h.6v24.9h-.6zM33 15.6h.6v8.9h-.6zM34 14.4h.6v11.3h-.6zM35 15.1h.6v9.9h-.6zM36 14.6h.6v10.7h-.6zM37 13.6h.6v12.7h-.6zM38 14.7h.6v10.7h-.6zM39 12.7h.6v14.6h-.6zM40 15.4h.6v9.2h-.6zM41 6.4h.6v27.2h-.6zM42 12.0h.6v15.9h-.6zM43 14.2h.6v11.6h-.6zM44 14.7h.6v10.6h-.6zM45 2.8h.6v34.4h-.6zM46 12.5h.6v15.0h-.6zM47 12.5h.6v15.0h-.6zM48 13.7h.6v12.6h-.6zM49 13.1h.6v13.8h-.6zM50 15.8h.6v8.4h-.6zM51 14.9h.6v10.3h-.6zM52 11.2h.6v17.6h-.6zM53 14.4h.6v11.2h-.6zM54 10.7h.6v18.6h-.6zM55 13.4h.6v13.1h-.6zM56 11.2h.6v17.7h-.6zM57 14.1h.6v11.8h-.6zM58 14.6h.6v10.8h-.6zM59 15.7h.6v8.6h-.6zM60 13.9h.6v12.1h-.6zM61 13.8h.6v12.3h-.6zM62 15.9h.6v8.2h-.6zM63 12.4h.6v15.3h-.6zM64 14.6h.6v10.8h-.6zM65 14.9h.6v10.2h-.6zM66 14.0h.6v11.9h-.6zM67 15.1h.6v9.8h-.6zM68 15.6h.6v8.8h-.6zM69 15.4h.6v9.1h-.6zM70 14.4h.6v11.3h-.6zM71 15.2h.6v9.6h-.6zM72 14.1h.6v11.8h-.6zM73 15.7h.6v8.6h-.6zM74 13.1h.6v13.9h-.6zM75 14.8h.6v10.4h-.6zM76 14.7h.6v10.6h-.6zM77 12.0h.6v15.9h-.6zM78 12.7h.6v14.7h-.6zM79 13.0h.6v14.0h-.6zM80 12.2h.6v15.6h-.6zM81 9.4h.6v21.1h-.6zM82 14.3h.6v11.4h-.6zM83 14.6h.6v10.8h-.6zM84 13.5h.6v13.0h-.6zM85 13.4h.6v13.2h-.6zM86 13.4h.6v13.2h-.6zM87 14.9h.6v10.2h-.6zM88 12.8h.6v14.3h-.6zM89 8.7h.6v22.7h-.6zM90 14.5h.6v11.1h-.6zM91 14.0h.6v12.0h-.6zM92 12.9h.6v14.2h-.6zM93 14.2h.6v11.6h-.6zM94 2.7h.6v34.6h-.6zM95 13.2h.6v13.6h-.6z"/></svg></button>
+      <button type="button" class="tape with" data-src="media/page/rain-with.m4a" data-start="0.25" data-length="5.6" aria-pressed="false"><svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M7 4v16l13-8z"/><path class="stop" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg><span>Indoors, with the mod</span><svg class="wave" viewBox="0 0 96 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 18.4h.6v3.1h-.6zM1 18.8h.6v2.3h-.6zM2 18.4h.6v3.3h-.6zM3 18.1h.6v3.8h-.6zM4 17.9h.6v4.2h-.6zM5 18.0h.6v4.0h-.6zM6 18.2h.6v3.5h-.6zM7 18.0h.6v4.0h-.6zM8 18.1h.6v3.9h-.6zM9 18.7h.6v2.5h-.6zM10 18.7h.6v2.6h-.6zM11 18.4h.6v3.3h-.6zM12 18.8h.6v2.4h-.6zM13 18.8h.6v2.4h-.6zM14 18.5h.6v3.1h-.6zM15 18.5h.6v2.9h-.6zM16 18.3h.6v3.5h-.6zM17 18.6h.6v2.7h-.6zM18 18.6h.6v2.9h-.6zM19 18.6h.6v2.8h-.6zM20 18.5h.6v2.9h-.6zM21 18.9h.6v2.2h-.6zM22 18.9h.6v2.2h-.6zM23 18.2h.6v3.7h-.6zM24 18.5h.6v2.9h-.6zM25 18.9h.6v2.3h-.6zM26 18.8h.6v2.4h-.6zM27 18.8h.6v2.4h-.6zM28 18.8h.6v2.4h-.6zM29 18.8h.6v2.3h-.6zM30 18.7h.6v2.6h-.6zM31 18.7h.6v2.6h-.6zM32 18.7h.6v2.7h-.6zM33 18.7h.6v2.6h-.6zM34 18.5h.6v3.1h-.6zM35 18.1h.6v3.7h-.6zM36 18.7h.6v2.6h-.6zM37 18.4h.6v3.2h-.6zM38 18.8h.6v2.4h-.6zM39 18.6h.6v2.8h-.6zM40 18.8h.6v2.4h-.6zM41 18.8h.6v2.3h-.6zM42 18.0h.6v4.1h-.6zM43 18.5h.6v2.9h-.6zM44 18.5h.6v2.9h-.6zM45 18.6h.6v2.9h-.6zM46 18.7h.6v2.6h-.6zM47 18.8h.6v2.4h-.6zM48 18.6h.6v2.7h-.6zM49 18.1h.6v3.9h-.6zM50 18.6h.6v2.9h-.6zM51 18.9h.6v2.2h-.6zM52 17.4h.6v5.1h-.6zM53 18.4h.6v3.2h-.6zM54 18.7h.6v2.5h-.6zM55 18.7h.6v2.7h-.6zM56 18.9h.6v2.2h-.6zM57 18.9h.6v2.2h-.6zM58 18.7h.6v2.7h-.6zM59 18.6h.6v2.7h-.6zM60 18.2h.6v3.6h-.6zM61 18.7h.6v2.5h-.6zM62 18.7h.6v2.6h-.6zM63 18.7h.6v2.6h-.6zM64 18.8h.6v2.3h-.6zM65 18.6h.6v2.8h-.6zM66 18.2h.6v3.7h-.6zM67 17.6h.6v4.9h-.6zM68 18.5h.6v3.1h-.6zM69 18.4h.6v3.2h-.6zM70 18.4h.6v3.1h-.6zM71 18.2h.6v3.5h-.6zM72 18.9h.6v2.2h-.6zM73 18.0h.6v4.0h-.6zM74 18.9h.6v2.2h-.6zM75 18.6h.6v2.9h-.6zM76 18.8h.6v2.3h-.6zM77 18.3h.6v3.5h-.6zM78 18.7h.6v2.6h-.6zM79 18.6h.6v2.8h-.6zM80 18.8h.6v2.4h-.6zM81 18.9h.6v2.1h-.6zM82 18.2h.6v3.7h-.6zM83 18.4h.6v3.1h-.6zM84 18.6h.6v2.8h-.6zM85 18.3h.6v3.4h-.6zM86 18.4h.6v3.3h-.6zM87 18.6h.6v2.7h-.6zM88 18.2h.6v3.6h-.6zM89 18.3h.6v3.4h-.6zM90 18.5h.6v3.0h-.6zM91 18.1h.6v3.8h-.6zM92 18.6h.6v2.8h-.6zM93 18.0h.6v4.0h-.6zM94 18.3h.6v3.5h-.6zM95 18.0h.6v4.0h-.6z"/><path class="done" d="M0 18.4h.6v3.1h-.6zM1 18.8h.6v2.3h-.6zM2 18.4h.6v3.3h-.6zM3 18.1h.6v3.8h-.6zM4 17.9h.6v4.2h-.6zM5 18.0h.6v4.0h-.6zM6 18.2h.6v3.5h-.6zM7 18.0h.6v4.0h-.6zM8 18.1h.6v3.9h-.6zM9 18.7h.6v2.5h-.6zM10 18.7h.6v2.6h-.6zM11 18.4h.6v3.3h-.6zM12 18.8h.6v2.4h-.6zM13 18.8h.6v2.4h-.6zM14 18.5h.6v3.1h-.6zM15 18.5h.6v2.9h-.6zM16 18.3h.6v3.5h-.6zM17 18.6h.6v2.7h-.6zM18 18.6h.6v2.9h-.6zM19 18.6h.6v2.8h-.6zM20 18.5h.6v2.9h-.6zM21 18.9h.6v2.2h-.6zM22 18.9h.6v2.2h-.6zM23 18.2h.6v3.7h-.6zM24 18.5h.6v2.9h-.6zM25 18.9h.6v2.3h-.6zM26 18.8h.6v2.4h-.6zM27 18.8h.6v2.4h-.6zM28 18.8h.6v2.4h-.6zM29 18.8h.6v2.3h-.6zM30 18.7h.6v2.6h-.6zM31 18.7h.6v2.6h-.6zM32 18.7h.6v2.7h-.6zM33 18.7h.6v2.6h-.6zM34 18.5h.6v3.1h-.6zM35 18.1h.6v3.7h-.6zM36 18.7h.6v2.6h-.6zM37 18.4h.6v3.2h-.6zM38 18.8h.6v2.4h-.6zM39 18.6h.6v2.8h-.6zM40 18.8h.6v2.4h-.6zM41 18.8h.6v2.3h-.6zM42 18.0h.6v4.1h-.6zM43 18.5h.6v2.9h-.6zM44 18.5h.6v2.9h-.6zM45 18.6h.6v2.9h-.6zM46 18.7h.6v2.6h-.6zM47 18.8h.6v2.4h-.6zM48 18.6h.6v2.7h-.6zM49 18.1h.6v3.9h-.6zM50 18.6h.6v2.9h-.6zM51 18.9h.6v2.2h-.6zM52 17.4h.6v5.1h-.6zM53 18.4h.6v3.2h-.6zM54 18.7h.6v2.5h-.6zM55 18.7h.6v2.7h-.6zM56 18.9h.6v2.2h-.6zM57 18.9h.6v2.2h-.6zM58 18.7h.6v2.7h-.6zM59 18.6h.6v2.7h-.6zM60 18.2h.6v3.6h-.6zM61 18.7h.6v2.5h-.6zM62 18.7h.6v2.6h-.6zM63 18.7h.6v2.6h-.6zM64 18.8h.6v2.3h-.6zM65 18.6h.6v2.8h-.6zM66 18.2h.6v3.7h-.6zM67 17.6h.6v4.9h-.6zM68 18.5h.6v3.1h-.6zM69 18.4h.6v3.2h-.6zM70 18.4h.6v3.1h-.6zM71 18.2h.6v3.5h-.6zM72 18.9h.6v2.2h-.6zM73 18.0h.6v4.0h-.6zM74 18.9h.6v2.2h-.6zM75 18.6h.6v2.9h-.6zM76 18.8h.6v2.3h-.6zM77 18.3h.6v3.5h-.6zM78 18.7h.6v2.6h-.6zM79 18.6h.6v2.8h-.6zM80 18.8h.6v2.4h-.6zM81 18.9h.6v2.1h-.6zM82 18.2h.6v3.7h-.6zM83 18.4h.6v3.1h-.6zM84 18.6h.6v2.8h-.6zM85 18.3h.6v3.4h-.6zM86 18.4h.6v3.3h-.6zM87 18.6h.6v2.7h-.6zM88 18.2h.6v3.6h-.6zM89 18.3h.6v3.4h-.6zM90 18.5h.6v3.0h-.6zM91 18.1h.6v3.8h-.6zM92 18.6h.6v2.8h-.6zM93 18.0h.6v4.0h-.6zM94 18.3h.6v3.5h-.6zM95 18.0h.6v4.0h-.6z"/></svg></button>
+    </div>
+    <p class="note">With the mod, the hiss of the rain indoors is 26 dB quieter. Without it, the room sounds like the yard. All three are raised by the same amount. They come from an early build: since then rain also drums on the roof.</p>
+  </div>
+</section>
+<section class="wide band">
+  <ul class="points">
+    <li><h3>Doors and windows count</h3><p>How quiet it gets depends on how closed the room is. An open door lets the storm in again, and a tent holds little back.</p></li>
+    <li><h3>The land answers</h3><p>Shots, falling trees and the axe come back as an echo from the hills and cliffs that are really around you.</p></li>
+    <li><h3>The forest holds its breath</h3><p>Birds, frogs and insects fall silent in the rain and when a cannibal or creature is near.</p></li>
+  </ul>
+  <p class="more"><a href="features/#sound">All features for sound</a></p>
+</section>
+</div>
+
+<div class="chapter" style="--ground:#070c14">
+<section class="scene" id="stars">
+    <img class="without" loading="lazy" src="media/page/stars-without-2400.webp" srcset="media/page/stars-without-1200.webp 1200w, media/page/stars-without-2400.webp 2400w" sizes="max(100vw, 140vh)" width="2400" height="1350" alt="A clear night without the mod: a few stars">
+    <img class="with" loading="lazy" src="media/page/stars-with-2400.webp" srcset="media/page/stars-with-1200.webp 1200w, media/page/stars-with-2400.webp 2400w" sizes="max(100vw, 140vh)" width="2400" height="1350" alt="The same night with the mod: the Milky Way over a dark forest">
+    <div class="words">
+      <h2>Stars over a dark forest</h2>
+      <p>The Milky Way over a ground that stays as dark as it is. Both pictures are brightened so that a screen can show them.</p>
+    </div>
+    <div class="line"></div><span class="side left">With the mod</span><span class="side right">Without</span>
+    <div class="handle" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-label="Stars over a dark forest: how much of the picture shows the mod"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 2 12l7 7zM15 5v14l7-7z"/></svg></div>
+  </section>
+<section class="wide band">
+  <ul class="points with-pictures">
+    <li><img src="media/card-night.jpg" width="960" height="540" loading="lazy" alt="The cabin at night under the Milky Way"><h3>Dark stays dark</h3><p>The mod does not brighten the nights. You still need your lighter, and it reaches a little further.</p></li>
+    <li><img src="media/card-north.jpg" width="960" height="540" loading="lazy" alt="Northern lights over a dark mountain in Sons Of The Forest"><h3>Worth looking up</h3><p>Shooting stars, a large orange moon on the horizon, and northern lights in some clear winter nights.</p></li>
+    <li><img src="media/card-fire.jpg" width="960" height="540" loading="lazy" alt="Words under a campfire say how long it burns"><h3>Fires, near and far</h3><p>Look at a fire and read how long it burns. By night the fires of villages show as points of light up to a kilometre away.</p></li>
+  </ul>
+</section>
+</div>
+
+<div class="chapter" style="--ground:#141d26">
+<section class="scene" id="snow">
+    <img class="without" loading="lazy" src="media/page/snow-without-2400.webp" srcset="media/page/snow-without-1200.webp 1200w, media/page/snow-without-2400.webp 2400w" sizes="max(100vw, 140vh)" width="2400" height="1350" alt="Snowfall without the mod: hardly a flake, and a clear mountain">
+    <img class="with" loading="lazy" src="media/page/snow-with-2400.webp" srcset="media/page/snow-with-1200.webp 1200w, media/page/snow-with-2400.webp 2400w" sizes="max(100vw, 140vh)" width="2400" height="1350" alt="The same snowfall with the mod: thick flakes, and the mountain fades">
+    <div class="words">
+      <h2>Winters that look cold</h2>
+      <p>Thick flakes drive past, and the mountain fades.</p>
+    </div>
+    <div class="line"></div><span class="side left">With the mod</span><span class="side right">Without</span>
+    <div class="handle" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-label="Winters that look cold: how much of the picture shows the mod"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 2 12l7 7zM15 5v14l7-7z"/></svg></div>
+  </section>
+<section class="wide band">
+  <ul class="points">
+    <li><h3>Snow that drives</h3><p>Many more flakes, more the harder it snows, and they end on roofs and on the ground.</p></li>
+    <li><h3>Your breath shows</h3><p>The colder the air, the thicker the cloud in front of your face.</p></li>
+    <li><h3>A warm home</h3><p>A burning fire warms the whole closed room and not only the spot beside it.</p></li>
+  </ul>
+</section>
+</div>
+
+<div class="chapter" style="--ground:#0a1119">
+<section class="wide building" id="building">
+  <h2>Building without guesswork</h2>
+  <ul class="clips">
+    <li><video muted loop playsinline preload="none" width="960" height="540" poster="media/page/clip-reason.webp" src="media/page/clip-reason.mp4" aria-label="A plan does not fit: red lines show what is in the way, words say why"></video><h3>It says why</h3><p>When something cannot be placed, a few words name the reason and a red line shows what is in the way. Bushes and small stones no longer block you.</p></li>
+    <li><video muted loop playsinline preload="none" width="960" height="540" poster="media/page/clip-outline.webp" src="media/page/clip-outline.mp4" aria-label="A thin line around the log that will come off, then the log is taken"></video><h3>The log you mean</h3><p>Only the piece in the crosshair comes off, never the one behind it. A thin line shows which one that is.</p></li>
+    <li><video muted loop playsinline preload="none" width="960" height="540" poster="media/page/clip-handful.webp" src="media/page/clip-handful.mp4" aria-label="One stick is picked up, and the sticks beside it follow"></video><h3>A handful at once</h3><p>Take one stick, stone or arrow, and the others of its kind beside it follow.</p></li>
+  </ul>
+  <ul class="points small">
+    <li><h3>Hold to fill</h3><p>Hold the key and a whole rack fills or empties.</p></li>
+    <li><h3>Still to get</h3><p>A started building tells you what is missing and how much of it lies nearby.</p></li>
+    <li><h3>The last plan</h3><p>The key K brings back the plan you took last, turned the way you had it.</p></li>
+    <li><h3>Fine turning</h3><p>A tap turns a plan by a degree or two.</p></li>
+  </ul>
+  <p class="more"><a href="features/#building">All features for building</a></p>
+</section>
+
+<section class="wide speed" id="speed">
+  <h2>Faster where it counts</h2>
+  <div class="lead">
+    <p>The mod pays for its picture with time it saves elsewhere: far shadows and the light of the sky are renewed less often, and small lights far away are left out. You need not choose a preset. On <code>auto</code> it looks at your graphics card, processor, memory and resolution, and steps down if the game still runs slowly.</p>
+  </div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Measured frame rates">
+  <table class="fps">
+    <caption>Frames per second, drawn by the game itself</caption>
+    <thead><tr><th scope="col">Place</th><th scope="col">Without the mod</th><th scope="col"><code>low</code></th><th scope="col"><code>medium</code></th><th scope="col"><code>high</code></th></tr></thead>
+    <tbody>
+      <tr><th scope="row">A lake at noon</th><td class="without" style="--v:87">113</td><td class="low" style="--v:96">125</td><td class="medium" style="--v:88">114</td><td class="high" style="--v:87">113</td></tr>
+      <tr><th scope="row">Forest</th><td class="without" style="--v:78">101</td><td class="low" style="--v:92">119</td><td class="medium" style="--v:81">105</td><td class="high" style="--v:80">104</td></tr>
+      <tr><th scope="row">The lake in a storm</th><td class="without" style="--v:82">107</td><td class="low" style="--v:88">115</td><td class="medium" style="--v:80">104</td><td class="high" style="--v:81">105</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note">Measured on one PC with an RTX 3080 at 1920×1080, with DLSS and frame generation on, the camera standing still. Generated frames are not counted. Runs differ by up to 5 %, and how much you gain depends on your PC.</p>
+  <ul class="points small">
+    <li><h3>Worlds load sooner</h3><p>44 seconds instead of 66 from a hard disk, measured on the same PC with nothing of the game in memory yet.</p></li>
+    <li><h3>Fewer dips</h3><p>The game's memory clean-up takes smaller steps.</p></li>
+    <li><h3>More frames still</h3><p><a href="https://github.com/flopsy2iqq/sotf-dlssg">sotf-dlssg</a>, by the same author, adds DLSS Frame Generation and runs beside it.</p></li>
+  </ul>
+</section>
+
+<section class="wide coop" id="co-op">
+  <h2>In co-op, your friends install nothing</h2>
+  <div class="lead">
+    <p>Picture, sound, interface and speed change only on the computer that has the mod. The few features that touch the shared world run on the host and use only what the game sends to everybody anyway. The mod sends no messages of its own.</p>
+    <p>New in 0.1.2: a line tells you when a friend is down and where, the distance stands below the names of friends far away, and who waits in bed learns who is still up.</p>
+  </div>
+</section>
+</div>
+
+<section class="get-it" id="download">
+  <img src="media/wide-night.jpg" width="2400" height="800" loading="lazy" alt="">
+  <div class="wide">
+    <h2>Download sotf-complete 0.1.2</h2>
+    <p class="buttons"><a class="button" href="https://github.com/flopsy2iqq/sotf-complete/releases/download/v0.1.2/sotf-complete-0.1.2.zip">Download for Windows</a> <a class="second" href="https://github.com/flopsy2iqq/sotf-complete/releases/download/v0.1.2/sotf-complete-0.1.2-linux.tar.gz">Download for Linux</a> <span class="version">Version 0.1.2, a beta, 1.5 MB</span></p>
+    <ol class="steps">
+      <li>Close the game and unpack the archive.</li>
+      <li>Double-click <code>sotf-complete-setup</code>. It finds the game through Steam.</li>
+      <li>Press Enter, wait for “Installed” and start the game as usual.</li>
+    </ol>
+    <p>Windows may warn you, because the program is not signed. <a href="install/">The full guide</a> explains the warning, shows how to check the download, and covers Linux, updating and removing.</p>
+    <p class="beta"><strong>This is a beta.</strong> <a href="install/#copy-your-saves">Copy your saves</a> before you play with it. Of the 107 features, 71 have been seen, heard or measured at work in the game, 29 run there without errors but still need a close look, and 7 have not been tried yet. Neither have co-op, slow computers and Linux.</p>
+  </div>
+</section>
+
+<section class="wide questions" id="questions">
+  <h2>Questions</h2>
+  <details><summary>Does everybody in co-op need the mod?</summary><p>No. Whoever wants the picture, sound, interface and speed installs it, and the others notice nothing. Features that change the shared world work when the host has it. That is how it is built; it has not been tried in a co-op game yet.</p></details>
+  <details><summary>Do I need RedLoader or BepInEx?</summary><p>No, sotf-complete works without a mod loader. If you have one for other mods, it can stay: they use different file names.</p></details>
+  <details><summary>Will my game run slower?</summary><p>On our test PC the <code>low</code> preset was 8 to 17 % faster than the game without the mod, and <code>medium</code> and <code>high</code> were about as fast. <code>ultra</code> costs more. The preset is picked for your computer, and you can change it at any time.</p></details>
+  <details><summary>Are my saves safe?</summary><p>The mod is built to write nothing into a save that the game itself could not have written, so a save should load after you remove it. It is a beta, so keep a copy of a world you care about.</p></details>
+  <details><summary>Does it work on Linux and on the Steam Deck?</summary><p>There is a setup program for Linux, and Steam's Proton loads the mod without launch options. Installing and loading are tested with every build. How it plays there, on a PC or on a Steam Deck, nobody has told us yet.</p></details>
+  <details><summary>Are the nights brighter?</summary><p>No. Nights and caves stay as dark as the game makes them. If you want moonlit nights or eyes that adapt in caves, both are switches that are off at first.</p></details>
+  <details><summary>Is it a cheat?</summary><p>No. It adds no items, no god mode and no advantage over other players.</p></details>
+  <details><summary>Does it get along with other mods?</summary><p>When another mod does the same as one of the features, that feature leaves it to the other mod. ReShade uses other files. Together in the game we have tried only sotf-dlssg so far. <a href="https://github.com/flopsy2iqq/sotf-complete/blob/main/docs/COMPATIBILITY.md">More about compatibility</a></p></details>
+  <details><summary>How do I remove it?</summary><p>Start <code>sotf-complete-setup</code> in the folder <code>sotf-complete</code> inside the game folder and press 3. It removes the mod's files and nothing else.</p></details>
+  <details><summary>What happens after a game update?</summary><p>A feature that no longer finds what it needs stays off, and the log says which one. The others go on.</p></details>
+  <p>Something else, or something broke? <a href="https://github.com/flopsy2iqq/sotf-complete/issues/new/choose">Open an issue on GitHub</a>. The setup program packs the logs for you.</p>
+</section>
+
 </main>
 
-<template id="line">
-  <div class="line"></div>
-  <span class="side left" data-ru="С модом">With the mod</span>
-  <span class="side right" data-ru="Без мода">Without</span>
-  <div class="handle" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 2 12l7 7zM15 5v14l7-7z"/></svg>
-  </div>
-</template>
-
 <footer class="foot">
-  <ul>
-    <li><a href="https://youtu.be/8uecoH932PU" data-ru="Смотреть трейлер">Watch the trailer</a></li>
-    <li><a href="https://github.com/flopsy2iqq/sotf-complete/releases" data-ru="Скачать">Download</a></li>
-    <li><a href="https://github.com/flopsy2iqq/sotf-complete" data-ru="Репозиторий на GitHub">Repository on GitHub</a></li>
-    <li><a href="https://github.com/flopsy2iqq/sotf-complete/blob/main/docs/FEATURES.md" data-ru="Все функции" data-ru-href="https://github.com/flopsy2iqq/sotf-complete/blob/main/docs/FEATURES.ru.md">All features</a></li>
-    <li><a href="https://ko-fi.com/flopsy2iq">Ko-fi</a></li>
-    <li><a href="https://www.patreon.com/c/flopsy2iq">Patreon</a></li>
-  </ul>
-  <p data-ru="С обеих сторон работающая игра в одном и том же месте и в одно и то же мгновение, снятая камерой самого мода. Мод бесплатный, с открытым кодом. Версия 0.1.2 это бета.">Both sides are the running game at the same place and the same moment, filmed by the mod's own camera. The mod is free and open source. Version 0.1.2 is a beta.</p>
-  <p data-ru="Неофициальный проект фанатов, не связан с Endnight Games.">An unofficial fan project, not affiliated with Endnight Games.</p>
+  <div class="wide">
+    <ul>
+      <li><a href="./">sotf-complete</a></li>
+      <li><a href="features/">All features</a></li>
+      <li><a href="install/">How to install</a></li>
+      <li><a href="https://github.com/flopsy2iqq/sotf-complete/releases">All versions</a></li>
+      <li><a href="https://github.com/flopsy2iqq/sotf-complete">Source code</a></li>
+      <li><a href="https://youtu.be/8uecoH932PU">Trailer</a></li>
+      <li><a href="https://github.com/flopsy2iqq/sotf-dlssg">sotf-dlssg</a></li>
+    </ul>
+    <p>sotf-complete is free, and every feature stays free. If you want to say thank you: <a href="https://ko-fi.com/flopsy2iq">Ko-fi</a> or <a href="https://www.patreon.com/c/flopsy2iq">Patreon</a>. It is optional.</p>
+    <p>An unofficial fan project, not affiliated with, endorsed or supported by Endnight Games. Sons Of The Forest is a trademark of its owner. In the comparisons both sides are the running game, filmed by the mod's own camera.</p>
+  </div>
 </footer>
-
-<script>
-(function () {
-  const root = document.documentElement;
-  const button = document.getElementById("language");
-  const steps = { ArrowLeft: -2, ArrowDown: -2, ArrowRight: 2, ArrowUp: 2, PageDown: -10, PageUp: 10, Home: -100, End: 100 };
-
-  // ---- A line for every picture
-  function giveLine(scene) {
-    scene.append(document.getElementById("line").content.cloneNode(true));
-    const handle = scene.querySelector(".handle");
-    let x = 50, pressed = false, gliding = 0;
-
-    function place(value) {
-      x = Math.min(100, Math.max(0, value));
-      scene.style.setProperty("--x", x + "%");
-      handle.setAttribute("aria-valuenow", Math.round(x));
-    }
-    function follow(event) {
-      cancelAnimationFrame(gliding);
-      const box = scene.getBoundingClientRect();
-      place((event.clientX - box.left) / box.width * 100);
-    }
-
-    scene.addEventListener("pointerdown", (event) => {
-      if (event.button) return;
-      pressed = true;
-      // A finger may be about to scroll: it moves the line only once it goes sideways.
-      if (event.pointerType === "mouse" || event.target.closest(".handle")) {
-        scene.setPointerCapture(event.pointerId);
-        follow(event);
-      }
-    });
-    scene.addEventListener("pointermove", (event) => { if (pressed) follow(event); });
-    for (const end of ["pointerup", "pointercancel"]) scene.addEventListener(end, () => { pressed = false; });
-    scene.addEventListener("click", follow);
-    scene.addEventListener("dragstart", (event) => event.preventDefault());
-    handle.addEventListener("keydown", (event) => {
-      if (!(event.key in steps)) return;
-      event.preventDefault();
-      cancelAnimationFrame(gliding);
-      place(x + steps[event.key]);
-    });
-
-    place(50);
-    return function glide(from, to, time) {
-      let start = 0;
-      const step = (now) => {
-        start = start || now;
-        const k = Math.min(1, (now - start) / time);
-        const eased = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2;
-        place(from + (to - from) * eased);
-        if (k < 1) gliding = requestAnimationFrame(step);
-      };
-      place(from);
-      gliding = requestAnimationFrame(step);
-    };
-  }
-  const scenes = [...document.querySelectorAll(".scene")];
-  const glides = scenes.map(giveLine);
-  // Once, in the first picture, so that it is plain what a line does.
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) glides[0](88, 50, 1500);
-
-  // ---- English and Russian
-  const texts = [];
-  for (const [mark, name] of [["data-ru", null], ["data-ru-alt", "alt"], ["data-ru-href", "href"]])
-    for (const node of document.querySelectorAll("[" + mark + "]"))
-      texts.push({ node, name, ru: node.getAttribute(mark), en: name ? node.getAttribute(name) : node.textContent });
-
-  for (const scene of scenes) {
-    const title = scene.querySelector("h2");
-    texts.push({ node: scene.querySelector(".handle"), name: "aria-label",
-      en: title.textContent + ": how much of the picture shows the mod",
-      ru: title.getAttribute("data-ru") + ": какая часть кадра показывает мод" });
-  }
-
-  function speak(language) {
-    root.lang = language;
-    for (const text of texts) {
-      if (text.name) text.node.setAttribute(text.name, text[language]);
-      else text.node.textContent = text[language];
-    }
-    document.title = language === "ru" ? "sotf-complete: с модом и без него" : "sotf-complete: with the mod and without";
-    button.textContent = language === "ru" ? "English" : "Русский";
-    button.lang = language === "ru" ? "en" : "ru";
-  }
-  const asked = new URLSearchParams(location.search).get("lang");
-  speak((asked || navigator.language || "en").startsWith("ru") ? "ru" : "en");
-  button.addEventListener("click", () => speak(root.lang === "ru" ? "en" : "ru"));
-})();
-</script>
 </body>
 </html>

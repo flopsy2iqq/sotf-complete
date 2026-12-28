@@ -2,7 +2,7 @@
 
 <img src="docs/media/hero.jpg" alt="sotf-complete: большой мод для Sons Of The Forest. Солнце над соснами в золотом утреннем тумане" width="100%">
 
-[![English](https://img.shields.io/badge/English-1F1F24?style=for-the-badge)](README.md) [![Русский](https://img.shields.io/badge/Русский-1F1F24?style=for-the-badge)](README.ru.md) [![Скачать](https://img.shields.io/badge/Скачать-FFC233?style=for-the-badge&logo=github&logoColor=black)](https://github.com/flopsy2iqq/sotf-complete/releases) [![Установка](https://img.shields.io/badge/Установка-3B607A?style=for-the-badge&logo=windows&logoColor=white)](docs/INSTALL.ru.md) [![Поддержать на Ko-fi](https://img.shields.io/badge/Поддержать-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/flopsy2iq) [![Поддержать на Patreon](https://img.shields.io/badge/Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/c/flopsy2iq)
+[![English](https://img.shields.io/badge/English-1F1F24?style=for-the-badge)](README.md) [![Русский](https://img.shields.io/badge/Русский-1F1F24?style=for-the-badge)](README.ru.md) [![Сайт](https://img.shields.io/badge/Сайт-14212B?style=for-the-badge)](https://flopsy2iqq.github.io/sotf-complete/ru/) [![Скачать](https://img.shields.io/badge/Скачать-FFC233?style=for-the-badge&logo=github&logoColor=black)](https://github.com/flopsy2iqq/sotf-complete/releases) [![Установка](https://img.shields.io/badge/Установка-3B607A?style=for-the-badge&logo=windows&logoColor=white)](docs/INSTALL.ru.md) [![Поддержать на Ko-fi](https://img.shields.io/badge/Поддержать-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/flopsy2iq) [![Поддержать на Patreon](https://img.shields.io/badge/Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/c/flopsy2iq)
 
 ![Статус: бета](https://img.shields.io/badge/статус-бета-FFC233) [![Build](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml/badge.svg)](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml) ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-3B607A) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
@@ -19,22 +19,22 @@
 
 ## Разница на глаз
 
-**[Подвигайте линию сами](https://flopsy2iqq.github.io/sotf-complete/?lang=ru)**: на этой странице её можно тянуть мышью или пальцем. Любая картинка ниже ведёт туда же.
+**[Подвигайте линию сами на сайте мода](https://flopsy2iqq.github.io/sotf-complete/ru/)**, мышью или пальцем, и [послушайте дождь](https://flopsy2iqq.github.io/sotf-complete/ru/#inside) на улице, в доме и в доме с модом. Любая картинка ниже ведёт туда же.
 
-<a href="https://flopsy2iqq.github.io/sotf-complete/?lang=ru#dawn"><img src="docs/media/compare-dawn.webp" alt="Рассвет на озере: с модом над водой лежит туман, а солнце светит лучами сквозь деревья" width="100%"></a>
+<a href="https://flopsy2iqq.github.io/sotf-complete/ru/#dawn"><img src="docs/media/compare-dawn.webp" alt="Рассвет на озере: с модом над водой лежит туман, а солнце светит лучами сквозь деревья" width="100%"></a>
 
 <table>
 <tr>
-<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/?lang=ru#storm"><img src="docs/media/compare-storm.webp" alt="Гроза: с модом дождь скрывает дальний берег" width="100%"></a></td>
-<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/?lang=ru#snow"><img src="docs/media/compare-snow.webp" alt="Метель: с модом снег валит густо, и гора исчезает" width="100%"></a></td>
+<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/ru/#storm"><img src="docs/media/compare-storm.webp" alt="Гроза: с модом дождь скрывает дальний берег" width="100%"></a></td>
+<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/ru/#snow"><img src="docs/media/compare-snow.webp" alt="Метель: с модом снег валит густо, и гора исчезает" width="100%"></a></td>
 </tr>
 <tr>
-<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/?lang=ru#forest"><img src="docs/media/compare-forest.webp" alt="Утренний лес: с модом между деревьями падает свет" width="100%"></a></td>
-<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/?lang=ru#stars"><img src="docs/media/compare-stars.webp" alt="Ясная ночь: с модом над землёй, такой же тёмной, как раньше, стоит Млечный Путь" width="100%"></a></td>
+<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/ru/#forest"><img src="docs/media/compare-forest.webp" alt="Утренний лес: с модом между деревьями падает свет" width="100%"></a></td>
+<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/ru/#stars"><img src="docs/media/compare-stars.webp" alt="Ясная ночь: с модом над землёй, такой же тёмной, как раньше, стоит Млечный Путь" width="100%"></a></td>
 </tr>
 </table>
 
-<a href="https://flopsy2iqq.github.io/sotf-complete/?lang=ru#water"><img src="docs/media/compare-water.webp" alt="Озеро у берега: с модом ясно видны дно и стебли кувшинок" width="100%"></a>
+<a href="https://flopsy2iqq.github.io/sotf-complete/ru/#water"><img src="docs/media/compare-water.webp" alt="Озеро у берега: с модом ясно видны дно и стебли кувшинок" width="100%"></a>
 
 <sub>Линия идёт по одному и тому же месту в одно и то же мгновение. С обеих сторон работающая игра, снятая камерой самого мода; ночной кадр осветлён с обеих сторон, чтобы его было видно на экране днём.</sub>
 
@@ -63,7 +63,7 @@
 </tr>
 </table>
 
-**[Полный список функций и состояние каждой](docs/FEATURES.ru.md)**
+**[Все функции, с поиском](https://flopsy2iqq.github.io/sotf-complete/ru/features/)**, или [таблицей, с состоянием и ценой каждой](docs/FEATURES.ru.md)
 
 - **Почти у каждой функции свой переключатель.** Что не нравится, выключите, остальное останется.
 - **Собственные файлы игры не меняются.** При удалении исчезают только файлы мода.
