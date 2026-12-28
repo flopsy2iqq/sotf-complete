@@ -2,6 +2,7 @@
 // that looks like the game: its window class, its GameAssembly.dll.
 #include "host.h"
 
+#include "../src/features/speed_read_ahead.h"
 #include "child_process.h"
 #include "clock.h"
 #include "fake_game.h"
@@ -173,6 +174,51 @@ TEST(Child_HostWritesTheSettingsWhenTheGameQuits) {
     quit(&p);
     CHECK_EQ(g_quits, 1);
     CHECK(ReadAll(p.dir / L"sotf-complete.ini").find("test_probe.amount=0.3") != std::string::npos);
+}
+
+namespace {
+// Whether read_ahead has begun before the game has called the mod for the first
+// time, and whether its first tick goes on with that.
+void ReadsEarly(const std::string& settings, bool wanted) {
+    TempDir temp(L"host_early");
+    const auto data = temp.Write(L"a.assets", std::string(1 << 20, 'a'));
+    WIN32_FILE_ATTRIBUTE_DATA d;
+    REQUIRE(GetFileAttributesExW(data.c_str(), GetFileExInfoStandard, &d));
+    speed::FileRead file;
+    file.path = data.wstring();
+    file.size = 1 << 20;
+    file.written = static_cast<uint64_t>(d.ftLastWriteTime.dwHighDateTime) << 32 | d.ftLastWriteTime.dwLowDateTime;
+    speed::ReadPlan plan;
+    plan.files.push_back(file);
+    plan.parts.push_back({0, 0, 1 << 20});
+    speed::Surroundings around;
+    around.plan = temp.Write(L"plan.txt", speed::PlanText(plan)).wstring();
+    around.game = temp.Str();
+    around.movingHead = true;
+    around.leave = 0;
+    speed::SetSurroundingsForTest(&around);
+    Process p(settings);
+    const auto lines = [&] {
+        const std::string log = ReadAll(p.dir / L"sotf-complete.log");
+        int n = 0;
+        for (size_t at = 0; (at = log.find("read_ahead: a world reads", at)) != log.npos; ++at) ++n;
+        return n;
+    };
+    CHECK_EQ(lines(), wanted ? 1 : 0);
+    p.game.LeaveWorld();
+    for (int i = 0; i < 40; ++i) {
+        p.Update();
+        Sleep(50);  // the menu rests for a second, and then it would begin anew
+    }
+    CHECK_EQ(lines(), wanted ? 1 : 0);
+    speed::SetSurroundingsForTest(nullptr);
+}
+}  // namespace
+TEST(Child_HostReadsAheadBeforeTheFirstTick) { ReadsEarly("", true); }
+TEST(Child_HostReadsNothingAheadWhenThatIsOff) { ReadsEarly("[speed]\nread_ahead=off\n", false); }
+TEST(Host_ReadsAheadBeforeTheFirstTick) {
+    RunChild("Child_HostReadsAheadBeforeTheFirstTick");
+    RunChild("Child_HostReadsNothingAheadWhenThatIsOff");
 }
 
 TEST(Host_AttachesAndTicksInAProcessLikeTheGame) {RunChild("Child_HostAttachesAndTicks"); }
