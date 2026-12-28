@@ -631,7 +631,7 @@ private:
     bool More(const Args& a, const Frame& f) {
         const std::string& name = commands_[next_].words[0];
         if (name == "look" && camera_.Held()) Fail("the film camera has the view; \"cam off\" comes first");
-        for (const auto& list : {InputCommands(), BuildCommands(), LabCommands(), FilmCommands()})
+        for (const auto& list : {InputCommands(), BuildCommands(), LabCommands(), LifeCommands(), FilmCommands()})
             for (const MoreCommand& m : list)
                 if (name == m.name) return m.run(a, f, Now());
         Fail("nobody knows the command " + name);
@@ -1249,7 +1249,7 @@ const std::vector<Autopilot::Entry>& Autopilot::Table() {
         {"quit", 0, 0, 10, false, &A::Quit, "quit"},
     };
     static const bool more = [] {
-        for (const auto& list : {InputCommands(), BuildCommands(), LabCommands(), FilmCommands()})
+        for (const auto& list : {InputCommands(), BuildCommands(), LabCommands(), LifeCommands(), FilmCommands()})
             for (const MoreCommand& m : list) table->push_back({m.name, m.least, m.most, m.limit, m.world, &A::More, m.usage});
         return true;
     }();
