@@ -167,6 +167,77 @@ TEST(Fmod_VolumesAndGlobalParametersKeepWhatTheyAreGiven) {
     CHECK(fmod::FindBus("bus:/"));
 }
 
+TEST(Fmod_SamplesOfTheModsOwnGoThroughABus) {
+    sc_test::SoundWorld w;
+    if (!w.Open()) return;
+    std::vector<float> tone(9600);  // 0.2 s
+    for (size_t i = 0; i < tone.size(); ++i) tone[i] = 0.5f * std::sin(6.2831853f * 500 * static_cast<float>(i) / 48000);
+    const fmod::Bus bus = fmod::FindBus("bus:/SFX");
+    REQUIRE(bus);
+    fmod::OwnSound sound;
+    CHECK(!sound.Play(bus));  // there is none yet
+    CHECK(!sound.Make({}));
+    REQUIRE(sound.Make(tone));
+    sound.Play(bus, 0);  // opens the way into the mix
+    w.Run(0.1f);
+    CHECK(sound.Play(bus));
+    const sc_test::Levels whole = w.Peak(0.4f);
+    CHECK(sound.Play(bus, 0.1f));
+    const sc_test::Levels soft = w.Peak(0.4f);
+    CHECK(bus.SetVolume(0.1f));
+    w.Run(0.1f);
+    CHECK(sound.Play(bus));
+    const sc_test::Levels turnedDown = w.Peak(0.4f);
+    bus.SetVolume(1);
+    whole.Print("a tone of 0.5");
+    CHECK(std::fabs(whole.all + 9) < 4);
+    CHECK(std::fabs(whole.all - soft.all - 20) < 1);
+    CHECK(std::fabs(whole.all - turnedDown.all - 20) < 1);
+    w.Run(0.1f);
+    CHECK(sound.Play(bus));
+    sound.Release();  // while it plays
+    CHECK(!sound);
+    CHECK(w.Peak(0.3f).all < -90);
+}
+
+// Two features on one bus: FMOD itself refuses the second lock.
+TEST(Fmod_TwoFiltersAndASoundShareABus) {
+    sc_test::SoundWorld w;
+    if (!w.Open()) return;
+    std::vector<float> tone(48000 * 4);
+    for (size_t i = 0; i < tone.size(); ++i) tone[i] = 0.5f * std::sin(6.2831853f * 6000 * static_cast<float>(i) / 48000);
+    const fmod::Bus bus = fmod::FindBus("bus:/SFX");
+    fmod::OwnSound sound;
+    REQUIRE(sound.Make(tone));
+    sound.Play(bus, 0);
+    w.Run(0.1f);
+    REQUIRE(sound.Play(bus));
+    fmod::Filter first, second;
+    for (fmod::Filter* f : {&first, &second}) {
+        f->SetBand(0, fmod::Band::kLowPass24, 3000);
+        f->On(bus);
+    }
+    const auto level = [&] {
+        for (int i = 0; i < 4; ++i) {
+            first.Update();
+            second.Update();
+            w.Run(0.05f);
+        }
+        return w.Peak(0.2f).all;
+    };
+    const float both = level();
+    CHECK(first.Attached() && second.Attached());
+    first.Remove();
+    const float one = level();
+    second.Remove();
+    const float none = level();
+    std::printf("  %.1f dB through two, %.1f through one, %.1f through none\n", both, one, none);
+    CHECK(both < one - 20);
+    CHECK(one < none - 20);
+    CHECK(none > -14);
+    sound.Release();
+}
+
 TEST(Bench_RendersOnlyBelowDotWork) {
     if (!bench::Bench::Available()) return;
     bench::Bench b;

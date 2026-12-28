@@ -7,6 +7,7 @@
 #include "clock.h"
 #include "guard.h"
 #include "settings.h"
+#include "stopwatch.h"
 
 namespace sc::runner {
 namespace {
@@ -14,11 +15,14 @@ namespace {
 // Ticks that took long enough to be a hitch.
 struct Slow {
     int count = 0;
-    double worst = 0;  // ms
-    void Note(double ms) {
+    double worst = 0;   // ms
+    double waited = 0;  // of the worst: ms in which it did not run (stopwatch.h)
+    void Note(double ms, double waiting = 0) {
         if (ms <= kSlowTickMs) return;
         ++count;
-        worst = std::max(worst, ms);
+        if (ms <= worst) return;
+        worst = ms;
+        waited = std::min(waiting, ms);
     }
 };
 
@@ -27,6 +31,7 @@ struct Slot {
     std::string reason;
     std::string missing;       // why it could not be resolved
     bool resolved = false, resolveTried = false;
+    bool allowed = false;      // by the settings, the other mods and the role
     bool active = false;       // has ticked since the last Reset
     int strikes = 0;
     double restUntil = 0;
@@ -202,7 +207,10 @@ std::string SlowTicks(Slow Slot::* which, const Slow& core) {
     std::string out;
     for (const auto& [name, slow] : list) {
         char text[128];
-        std::snprintf(text, sizeof(text), "%s%s %d (worst %.1f)", out.empty() ? "" : ", ", name, slow.count, slow.worst);
+        std::snprintf(text, sizeof(text), "%s%s %d (worst %.1f", out.empty() ? "" : ", ", name, slow.count, slow.worst);
+        out += text;
+        if (slow.waited >= 1) std::snprintf(text, sizeof(text), ", %.1f of it waiting)", slow.waited);
+        else std::snprintf(text, sizeof(text), ")");
         out += text;
     }
     return out.empty() ? "none" : out;
@@ -263,23 +271,29 @@ void Tick(const Frame& frame) {
     if (!frame.unseen) r.coreSpent += core;
     unity::SearchMoment(frame.world, frame.place == Place::kMenu || frame.unseen || frame.paused);
     double starting = 0;  // ms that features took for their first ticks in this frame
+    const Stopwatch frameWatch;
+    double waitedBefore = 0;
     if (frame.role != r.role) {
         r.role = frame.role;
         r.decide = true;
     }
+    const auto waits = [&](const Feature& f) {
+        return (r.suspended && !f.Info().always) || (!frame.InWorld() && !f.Info().inMenu);
+    };
+    // First whatever ends, then whatever begins: two features may change the same
+    // values of the game, one with the low preset and one with the high ones,
+    // and the second has to find the game's own.
+    for (Feature* f : Feature::All()) {
+        Slot& s = r.slots[f];
+        if (r.decide) s.allowed = Allowed(*f, s, frame);
+        if (!s.allowed || waits(*f)) Reset(*f, s);
+    }
+    r.decide = false;
     Frame own;
     for (Feature* f : Feature::All()) {
         Slot& s = r.slots[f];
-        if (r.decide && !Allowed(*f, s, frame)) {
-            Reset(*f, s);
-            continue;
-        }
+        if (!s.allowed) continue;
         switch (s.state) {
-            case State::kOff:
-            case State::kYields:
-            case State::kNotHost:
-                if (!r.decide) continue;
-                break;
             case State::kUnavailable:
             case State::kFailed:
                 continue;
@@ -289,8 +303,7 @@ void Tick(const Frame& frame) {
             default:
                 break;
         }
-        if ((r.suspended && !f->Info().always) || (!frame.InWorld() && !f->Info().inMenu)) {
-            Reset(*f, s);
+        if (waits(*f)) {
             SetState(*f, s, State::kWaiting);
             s.next = 0;
             continue;
@@ -321,7 +334,11 @@ void Tick(const Frame& frame) {
         const GuardResult result = Guarded([&] { f->Tick(own); });
         const double took = Clock() - before;
         if (first && !f->Info().always) starting += took * 1000;
-        (frame.unseen ? s.hidden : s.slow).Note(took * 1000);
+        if (took * 1000 > kSlowTickMs) {
+            // All fast ticks before it waited for nothing, so it is this one's.
+            const double waited = r.clock ? 0 : frameWatch.WaitedMs();
+            (frame.unseen ? s.hidden : s.slow).Note(took * 1000, waited - std::exchange(waitedBefore, waited));
+        }
         if (!frame.unseen) s.worst = std::max(s.worst, took);
         // What nobody sees and what happens once is no reason to run it less often.
         if (!frame.unseen && !first) {
@@ -330,7 +347,6 @@ void Tick(const Frame& frame) {
         }
         if (!result) Failed(*f, s, "tick", result, frame.now);
     }
-    r.decide = false;
     const double now = Clock();
     if (!frame.unseen) ++r.frames;
     else if (r.frames == 0) r.windowStart = now;  // averages are of frames that are seen

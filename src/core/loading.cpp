@@ -9,6 +9,7 @@
 
 #include "bind.h"
 #include "log.h"
+#include "stopwatch.h"
 
 namespace sc {
 
@@ -29,6 +30,7 @@ SC_METHOD(SceneByName, SceneManager, "static UnityEngine.SceneManagement.Scene G
 
 // The scene with the loading screen of a world. The title has none.
 constexpr const char* kLoadingScreen = "SonsMainLoading";
+constexpr const char* kTitle = "SonsTitleScene";
 // The title's loader ends before the one of the loading screen begins.
 constexpr double kHandOver = 1;
 // Seconds after the loader is done in which the world has to be seen.
@@ -39,6 +41,7 @@ struct Counters {
     uint64_t process = 0;             // bytes, whether from memory or from the disk
     bool known = false;               // the disk tells what follows
     int64_t disk = 0;                 // bytes, by anybody
+    unsigned long reads = 0;          // and in how many pieces
     int64_t idle = 0, time = 0;       // units of 100 ns
 };
 
@@ -62,6 +65,7 @@ Counters Count() {
         DeviceIoControl(disk, IOCTL_DISK_PERFORMANCE, nullptr, 0, &p, sizeof(p), &n, nullptr)) {
         c.known = true;
         c.disk = p.BytesRead.QuadPart;
+        c.reads = p.ReadCount;
         c.idle = p.IdleTime.QuadPart;
         c.time = p.QueryTime.QuadPart;
     }
@@ -75,19 +79,22 @@ struct State {
     bool busy = false;
     uint64_t firstFrame = 0;
     Counters before;
+    Stopwatch main;  // the main thread: what does not wait there is work on the world
     std::string notes;
-    ManagedRef name;
+    ManagedRef loadingScreen, title;  // their names
 };
 State& S() {
     static auto* s = new State();
     return *s;
 }
 
-bool LoadingScreen() {
-    State& s = S();
-    if (!s.name.Get()) s.name.Set(Il2CppApi::Get().NewString(kLoadingScreen));
-    return SceneByName(s.name.Get()).handle != 0;
+// The scene is there, or is just being loaded.
+bool There(const char* scene, ManagedRef* name) {
+    if (!name->Get()) name->Set(Il2CppApi::Get().NewString(scene));
+    return SceneByName(name->Get()).handle != 0;
 }
+bool LoadingScreen() { return There(kLoadingScreen, &S().loadingScreen); }
+bool Title() { return There(kTitle, &S().title); }
 
 void Tell(const Frame& f) {
     const State& s = S();
@@ -96,15 +103,16 @@ void Tell(const Frame& f) {
     char disk[128] = "";
     const int64_t time = c.time - s.before.time;
     if (c.known && s.before.known && time > 0)
-        std::snprintf(disk, sizeof(disk), ", %llu MB from the disk, which was busy for %.0f %% of the time",
-                      mb(static_cast<uint64_t>(std::max<int64_t>(c.disk - s.before.disk, 0))),
+        std::snprintf(disk, sizeof(disk), ", %llu MB in %lu reads from the disk, which was busy for %.0f %% of the time",
+                      mb(static_cast<uint64_t>(std::max<int64_t>(c.disk - s.before.disk, 0))), c.reads - s.before.reads,
                       std::clamp(100 - 100 * static_cast<double>(c.idle - s.before.idle) / static_cast<double>(time), 0.0,
                                  100.0));
     const double loader = s.done - s.since;
     if (s.now == What::kWorld)
-        LOGI("loading: the world took %.1f s and was seen %.1f s later; %llu frames, %llu MB read%s; %s", loader,
-             f.now - s.done, static_cast<unsigned long long>(f.number - s.firstFrame), mb(c.process - s.before.process),
-             disk, s.notes.empty() ? "as the game does it" : s.notes.c_str());
+        LOGI("loading: the world took %.1f s and was seen %.1f s later; %llu frames, the main thread worked for %.1f s, "
+             "%llu MB read%s; %s", loader, f.now - s.done, static_cast<unsigned long long>(f.number - s.firstFrame),
+             (s.main.Ms() - s.main.WaitedMs()) / 1000, mb(c.process - s.before.process), disk,
+             s.notes.empty() ? "as the game does it" : s.notes.c_str());
     else
         LOGI("loading: the menu took %.1f s; %llu MB read%s%s%s", loader, mb(c.process - s.before.process), disk,
              s.notes.empty() ? "" : "; ", s.notes.c_str());
@@ -129,6 +137,7 @@ void Update(const Frame& f) {
         s.done = -1;
         s.firstFrame = f.number;
         s.before = Count();
+        s.main.Restart();
         s.notes.clear();
     }
     if (busy) s.done = -1;
@@ -137,6 +146,9 @@ void Update(const Frame& f) {
     if (busy) return;
     if (s.now == What::kWorld) {
         if (f.InWorld() && !f.unseen) Tell(f);
+        // The host was full, the connection broke, the player went back.
+        else if (f.place == Place::kMenu && Title() && !LoadingScreen())
+            LOGI("loading: no world after %.1f s, the title is back", f.now - s.since);
         else if (f.now - s.done < kPatience) return;
         else LOGW("loading: %.0f s after the loader was done there is no world", kPatience);
     } else {

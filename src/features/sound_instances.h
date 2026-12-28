@@ -10,6 +10,18 @@
 
 namespace sc::sound {
 
+// Every event of the banks with an object panner: they leave the mix before the
+// buses, so an effect on a bus misses them and has to sit on the instance.
+inline constexpr const char* kPastTheBus[] = {
+    "event:/SotF Events/Ambient/Thunder/thunder_close",
+    "event:/SotF Events/Ambient/Thunder/thunder_close_around",
+    "event:/ambient/wind/wind_trees",
+    "event:/ambient/wind/wind_trees_optimised",
+    "event:/ambient/wind/wind_trees_small",
+    "event:/ambient/wind/wind_trees_fir",
+    "event:/ambient/wind/wind_trees_fir_optimised",
+};
+
 template <class State>
 class Followers {
 public:

@@ -11,6 +11,9 @@ bool TextReady(std::string* error);  // for FeatureInfo::needs
 
 class CrosshairText {
 public:
+    // row 0 is right below the crosshair, row 1 under it. When somebody else's
+    // words stand there already, these go to the next free one below.
+    explicit CrosshairText(int row = 0) : row_(row) {}
     // alpha 0 hides it. The text is only laid out again when it changes. Makes
     // the object when the game's interface is there, and tries again later
     // when it is not; false then.
@@ -24,6 +27,10 @@ private:
         ManagedRef label;
     };
     bool Create();
+    void TakeRow(double now);
+    void LeaveRow();
+    int row_;
+    int at_ = -1;  // the row it stands in now
     Copy copies_[3];
     std::string shown_;
     float alpha_ = -1;

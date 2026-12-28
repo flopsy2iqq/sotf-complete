@@ -23,6 +23,10 @@ namespace sc::life {
 
 bool Ready(std::string* error);  // for FeatureInfo::needs
 
+// The game's own material of the two, never to be changed: make a copy. nullptr
+// while it is not loaded.
+Obj* GameMaterial(bool glows);
+
 // Random numbers that need no quality, only no pattern.
 class Dice {
 public:
@@ -84,8 +88,8 @@ public:
     // logged, and asked again every few seconds).
     bool Make(const Recipe& recipe, double now);
     // Call it on every tick, also when there is nothing to show. Behind the
-    // black screen it makes the system and draws one invisible particle,
-    // because the first use of an effect takes up to 0.2 s: the game's
+    // black screen or the pause menu it makes the system and draws one invisible
+    // particle, because the first use of an effect takes up to 0.2 s: the game's
     // materials, the texture, the shader. True when that has just been done.
     bool WarmUp(const Recipe& recipe, const Frame& frame);
     explicit operator bool() const { return static_cast<bool>(system_); }

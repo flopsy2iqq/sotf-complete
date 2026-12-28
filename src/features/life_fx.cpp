@@ -165,14 +165,6 @@ void FindBases(Obj* impacts) {
     if (!g_bases.glowing) g_bases.glowing = unity::InstanceId(unity::FindAsset(Material, kGlowing));
 }
 
-Obj* BaseMaterial(Obj* impacts, bool glows) {
-    const int32_t& id = glows ? g_bases.glowing : g_bases.lit;
-    const bool here = g_bases.generation == Il2CppApi::Get().Generation() &&
-                      g_bases.impacts == unity::InstanceId(impacts);
-    if (!here || (id && !unity::OrNull(unity::FromInstanceId(id)))) FindBases(impacts);
-    return unity::OrNull(unity::FromInstanceId(id));
-}
-
 Obj* NewTexture(Shape shape, ManagedRef* keep) {
     const Il2CppApi& api = Il2CppApi::Get();
     ManagedRef pixels;
@@ -240,6 +232,16 @@ float Spike(float x, float y, Vec2 a, Vec2 b, float wide) {
 }  // namespace
 
 bool Ready(std::string* error) { return particles::Ready(error) && sc_bindings.Resolve(error); }
+
+Obj* GameMaterial(bool glows) {
+    Obj* impacts = unity::OrNull(ImpactsInstance.Get());
+    if (!impacts) return nullptr;
+    const int32_t& id = glows ? g_bases.glowing : g_bases.lit;
+    const bool here = g_bases.generation == Il2CppApi::Get().Generation() &&
+                      g_bases.impacts == unity::InstanceId(impacts);
+    if (!here || (id && !unity::OrNull(unity::FromInstanceId(id)))) FindBases(impacts);
+    return unity::OrNull(unity::FromInstanceId(id));
+}
 
 float Draw(Shape shape, float x, float y) {
     const float r = std::sqrt(x * x + y * y);
@@ -317,8 +319,7 @@ bool Emitter::Make(const Recipe& recipe, double now) {
     if (system_) return true;
     if (now < nextTry_) return false;
     nextTry_ = now + kAskAgain;
-    Obj* impacts = unity::OrNull(ImpactsInstance.Get());
-    Obj* base = impacts ? BaseMaterial(impacts, recipe.glows) : nullptr;
+    Obj* base = GameMaterial(recipe.glows);
     if (!base) {
         if (!told_) LOGW("%s: the game has no material %s loaded; asking again every %.0f s", recipe.look.name,
                          recipe.glows ? kGlowing : kLit, kAskAgain);
@@ -369,7 +370,13 @@ bool Emitter::Make(const Recipe& recipe, double now) {
 
 bool Emitter::WarmUp(const Recipe& recipe, const Frame& frame) {
     // Without the manager the world is not complete yet: no reason for a warning.
-    if (!frame.unseen || system_ || !unity::OrNull(ImpactsInstance.Get()) || !Make(recipe, frame.now)) return false;
+    if (system_ || !(frame.unseen || frame.paused) || !unity::OrNull(ImpactsInstance.Get())) return false;
+    // Whoever switches the mod on in the middle of a game is in the menu. There
+    // a long frame is no harm, but all systems in one would look like a crash.
+    static double last = -1e9;
+    if (!frame.unseen && std::fabs(frame.now - last) < 0.1) return false;
+    if (!Make(recipe, frame.now)) return false;
+    last = frame.now;
     // In the picture, or it would not be drawn; clear, should the screen be bright already.
     Put({.position = frame.cameraPos + frame.cameraForward * 1.5f,
          .velocity = {0, 0, 0},
