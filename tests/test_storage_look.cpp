@@ -35,6 +35,39 @@ TEST(StorageLook_SaysHowMuchAndHowMuchFits) {
     CHECK_EQ(s.LookAt(s.rack), "Stick 0 of 40");
 }
 
+// The eye goes between the posts of an empty rack to the grass behind it, or to
+// a chair. Only the box around the rack is there, a trigger.
+TEST(StorageLook_AnEmptyOpenRack) {
+    Shed s;
+    s.In(s.sticks) = 0;
+    Obj* behind = nullptr;
+    float rackAt = 5;
+    s.game.On("UnityEngine.Physics::Raycast", [&](Call& c) {
+        const auto mask = c.Arg<int32_t>(4);
+        const bool box = c.Arg<int32_t>(5) == 2 && (mask & (1 << 28));
+        Obj* hit = box ? s.rack : (mask & 1) ? behind : nullptr;
+        const float at = box ? rackAt : 6;
+        if (!hit || at > c.Arg<float>(3)) return c.Return(false);
+        *c.Arg<sc::RaycastHit*>(2) = {};
+        c.Arg<sc::RaycastHit*>(2)->distance = at;
+        c.Arg<sc::RaycastHit*>(2)->collider = sc::unity::InstanceId(s.game.Component(hit, "UnityEngine.Collider"));
+        c.Return(true);
+    });
+    s.game.Ticks(60);
+    CHECK_EQ(s.Says(), "Stick 0 of 40");
+    behind = s.Furniture("Chair", {0, 0, 6});
+    s.game.Ticks(60);
+    CHECK_EQ(s.Says(), "Stick 0 of 40");
+    for (int i = 0; i < 100; ++i) {  // and it does not flicker
+        s.game.Ticks(1);
+        CHECK_EQ(s.Says(), "Stick 0 of 40");
+    }
+    behind = s.game.NewGameObject("wall", {"UnityEngine.Collider"});
+    rackAt = 6.5f;  // the rack is behind the wall
+    s.game.Ticks(60);
+    CHECK_EQ(s.Says(), "");
+}
+
 TEST(StorageLook_AShelfNamesWhatIsThere) {
     Shed s;
     Obj* shelf = s.Furniture("Shelf", {0, 0, 4});
