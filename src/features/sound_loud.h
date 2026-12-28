@@ -7,6 +7,8 @@
 // No hook: features run just before the game hands its sound commands to FMOD, so
 // an instance that is new in the list of its event has not been heard yet. That
 // also finds the sounds of other players and of cannibals, whoever started them.
+// A new sound is in New() for one frame, so whoever reads it says everyFrame = true:
+// a feature that the runner calls less often, to save time, would miss shots.
 // Nothing here reaches other players or the ears of an enemy: the game tells its
 // cannibals about noise by a way of its own (VailAudioManager), not through FMOD.
 #include <algorithm>

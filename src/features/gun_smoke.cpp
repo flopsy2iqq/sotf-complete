@@ -52,6 +52,7 @@ public:
                             "shots it curls from the barrel.",
                             "После выстрела дым ненадолго повисает в воздухе, и его сносит ветром. После нескольких "
                             "выстрелов он вьётся из ствола."},
+                   .everyFrame = true,
                    .bindings = &sc_bindings,
                    .needs = {life::Ready, fmod::Ready}}) {}
 

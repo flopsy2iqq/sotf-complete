@@ -35,6 +35,7 @@ public:
                             "the later. Explosions carry much farther than before.",
                             "Далёкий выстрел, взрыв или падение дерева слышно позже, чем видно, и глухо: чем "
                             "дальше, тем позже. Взрывы слышны гораздо дальше, чем раньше."},
+                   .everyFrame = true,
                    .bindings = &sc_bindings,
                    .needs = {fmod::Ready}}) {}
 

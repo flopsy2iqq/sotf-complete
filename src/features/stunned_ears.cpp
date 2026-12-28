@@ -31,6 +31,7 @@ public:
                             "closed room or a cave for about one. Your hearing comes back by itself.",
                             "После близкого взрыва всё несколько секунд слышно глухо, после выстрела в закрытом "
                             "помещении или пещере около секунды. Слух возвращается сам."},
+                   .everyFrame = true,
                    .bindings = &sc_bindings,
                    .needs = {fmod::Ready}}) {}
 

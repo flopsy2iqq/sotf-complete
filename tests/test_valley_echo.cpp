@@ -144,6 +144,32 @@ TEST(ValleyEcho_LeavesNothing) {
     CHECK_EQ(v.Instances(kPistol), 0);
 }
 
+// What only happens in one frame must not be missed when the runner thinks that a
+// feature is dear and runs it less often.
+TEST(ValleyEcho_AnswersAlsoWhenTimeIsShort) {
+    Valley v;
+    if (!v.Start("valley_echo", {kPistol})) return;
+    v.cliffs = {{{0, 0, 1}, 170}};
+    v.Switch("valley_echo", false);
+    v.Switch("valley_echo", true);
+    // A clock on which every tick of a feature takes 5 ms.
+    static double seconds;
+    seconds = 1000;
+    runner::SetClockForTest([] { return seconds += 0.005; });
+    v.Run(30);
+    int answered = 0;
+    for (int i = 0; i < 6; ++i) {
+        v.Play(kPistol, kHand);
+        v.Run(0.1f);
+        answered += v.Instances(kPistol) == 2;
+        v.Run(8);
+    }
+    std::printf("  %d of 6 shots answered\n", answered);
+    CHECK_EQ(answered, 6);
+    for (const char* id : {"valley_echo", "far_sounds", "stunned_ears", "gun_smoke", "startled_crows"})
+        CHECK(Feature::Find(id)->Info().everyFrame);
+}
+
 TEST(ValleyEcho_AndItsNeighboursCostLittle) {
     Valley v;
     if (!v.Start("valley_echo", {kPistol})) return;

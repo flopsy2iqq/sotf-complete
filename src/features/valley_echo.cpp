@@ -41,6 +41,7 @@ public:
                             "cliffs around you: strong in open country, not at all in a dense forest or indoors.",
                             "Выстрелы, взрывы, падающие деревья и удары топора возвращаются эхом от холмов и скал "
                             "вокруг: на просторе сильно, в густом лесу и в помещении эха нет."},
+                   .everyFrame = true,
                    .bindings = &sc_bindings,
                    .needs = {fmod::Ready},
                    .yields = {compat::kSoundPhysics}}) {}
