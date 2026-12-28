@@ -38,7 +38,8 @@ public:
     // Puts the base back, unless somebody else has written since.
     template <class Write>
     void Restore(T current, Write&& write) {
-        if (held_ && SameValue(current, written_) && !SameValue(base_, current)) write(base_);
+        // Exactly: a base that differs by less than SameValue sees is still not what was there.
+        if (held_ && SameValue(current, written_) && !(base_ == current)) write(base_);
         held_ = false;
     }
     void Forget() { held_ = false; }  // the object is gone
