@@ -13,7 +13,13 @@ namespace {
 struct Seen {  // a triangle in the world
     Vec3 at[3];
     float alpha;
+    sc::Color color;  // of the first corner
     Vec3 Middle() const { return (at[0] + at[1] + at[2]) * (1.0f / 3); }
+};
+struct Animal {  // some of them that lie together
+    Vec3 at;
+    float wide;    // metres
+    float pixels;  // on a screen of 1080 lines with a field of view of 85 degrees
 };
 
 struct WingsWorld : LifeWorld {
@@ -108,11 +114,71 @@ struct WingsWorld : LifeWorld {
         for (size_t i = 3; i + 2 < points.size(); i += 3) {
             const float alpha = std::max({colors[i].a, colors[i + 1].a, colors[i + 2].a});
             if (alpha <= 0) continue;
-            CHECK(Length(normals[i]) > 0.99f || Length(Cross(points[i + 1] - points[i], points[i + 2] - points[i])) < 1e-6f);
-            CHECK(Dot(normals[i], points[i]) < 1e-3f);  // the eye is in the middle, and sees the front
-            out.push_back({{origin + points[i], origin + points[i + 1], origin + points[i + 2]}, alpha});
+            const Vec3 front = Cross(points[i + 1] - points[i], points[i + 2] - points[i]);
+            CHECK(Length(normals[i]) > 0.99f || Length(front) < 1e-6f);
+            CHECK(Dot(front, points[i]) < 1e-3f);  // the eye is in the middle, and sees the front
+            out.push_back({{origin + points[i], origin + points[i + 1], origin + points[i + 2]}, alpha, colors[i]});
         }
         return out;
+    }
+    // One after the other, or sorted by distance: what lies within `gap` metres of
+    // the first triangle of an animal belongs to it.
+    std::vector<Animal> Animals(const char* name, float gap) {
+        std::vector<std::vector<Vec3>> groups;
+        std::vector<Vec3> firsts;
+        for (const Seen& s : Show(name)) {
+            size_t g = groups.size();
+            for (size_t i = 0; i < groups.size() && g == groups.size(); ++i)
+                if (Distance(firsts[groups.size() - 1 - i], s.Middle()) < gap) g = groups.size() - 1 - i;
+            if (g == groups.size()) {
+                groups.emplace_back();
+                firsts.push_back(s.Middle());
+            }
+            groups[g].insert(groups[g].end(), s.at, s.at + 3);
+        }
+        std::vector<Animal> out;
+        for (const std::vector<Vec3>& points : groups) {
+            Animal a{{0, 0, 0}, 0, 0};
+            for (const Vec3& p : points) a.at = a.at + p * (1.0f / static_cast<float>(points.size()));
+            for (const Vec3& p : points)
+                for (const Vec3& q : points) {
+                    a.wide = std::max(a.wide, Distance(p, q));
+                    a.pixels = std::max(a.pixels, 589 * Distance(Normalized(p - game.frame.cameraPos),
+                                                                  Normalized(q - game.frame.cameraPos)));
+                }
+            out.push_back(a);
+        }
+        return out;
+    }
+    // Where on the screen: 0, 0 is the middle, 1 the distance to the picture; z < 0 lies behind.
+    Vec3 OnScreen(Vec3 at) const {
+        const Vec3 f = game.frame.cameraForward, right = Normalized(Cross({0, 1, 0}, f)), up = Cross(f, right);
+        const Vec3 d = at - game.frame.cameraPos;
+        const float z = Dot(d, f);
+        return {Dot(d, right) / std::fabs(z), Dot(d, up) / std::fabs(z), z};
+    }
+    bool InPicture(Vec3 at) const {
+        const Vec3 p = OnScreen(at);
+        return p.z > 0 && std::fabs(p.x) < 1.629f && std::fabs(p.y) < 0.916f;
+    }
+    // How broad a group is on the screen, as a share of its length: 0 is a line.
+    float Flatness(const std::vector<Animal>& all) const {
+        float x = 0, y = 0, xx = 0, yy = 0, xy = 0;
+        const float n = static_cast<float>(all.size());
+        for (const Animal& a : all) {
+            const Vec3 p = Normalized(a.at - game.frame.cameraPos);
+            const Vec3 q{std::atan2(p.x, p.z), std::asin(p.y), 0};
+            x += q.x / n;
+            y += q.y / n;
+            xx += q.x * q.x / n;
+            yy += q.y * q.y / n;
+            xy += q.x * q.y / n;
+        }
+        xx -= x * x;
+        yy -= y * y;
+        xy -= x * y;
+        const float middle = (xx + yy) / 2, off = std::sqrt((xx - yy) * (xx - yy) / 4 + xy * xy);
+        return std::sqrt(std::max(middle - off, 0.0f) / std::max(middle + off, 1e-9f));
     }
     static Vec3 Middle(const std::vector<Seen>& all) {
         Vec3 sum{0, 0, 0};
