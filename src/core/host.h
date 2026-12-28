@@ -14,10 +14,20 @@
 #include <windows.h>
 
 #include <string>
+#include <vector>
 
 namespace sc::host {
 
 void Start(HMODULE self);  // from DllMain
+
+// Work that need not wait for the game: half a minute passes before the first
+// tick. A static object of this type has it done on the mod's own thread, when
+// GameDir is known and the log is open. No settings are read yet, and there is
+// no runtime to call. Tests take the functions from All.
+struct Early {
+    explicit Early(void (*work)());
+    static std::vector<void (*)()>& All();
+};
 
 enum class Attach { kNotYet, kDone, kFailed };
 // One attempt on the calling (main) thread.
