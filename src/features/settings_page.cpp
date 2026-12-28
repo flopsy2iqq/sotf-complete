@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <utility>
 
 #include "diag_util.h"
 #include "events.h"
@@ -206,7 +207,7 @@ public:
     void Tick(const Frame& frame) override {
         // In a world there is nothing to do until the pause menu opens.
         if (frame.InWorld() && !frame.paused) {
-            wasPaused_ = false;
+            if (std::exchange(wasPaused_, false)) settings::Save();
             return;
         }
         if (attached_ && !unity::Alive(manager_.Get())) Forget();  // its scene is gone
@@ -219,6 +220,7 @@ public:
         const bool open = unity::IsActive(page_.Get());
         if (open != open_) {
             open_ = open;
+            if (!open) settings::Save();  // who closes the options may close the game next
             unity::SetActive(help_.Get(), open);
             if (!reset_.Placed()) ui::SetInteractable(ResetButton.Get(manager_.Get()), !open);
             nextLook_ = 0;

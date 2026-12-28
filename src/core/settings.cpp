@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <cstring>
@@ -17,10 +18,14 @@ namespace sc::settings {
 namespace {
 
 // How a write went, and the time stamp it left on the file.
+constexpr double kMoment = 0.5;  // seconds after a change: a slider sends many values
+constexpr double kTryAgain = 10;  // after a write that failed
+
 struct Written {
     bool ok = false, folderRefuses = false;
     std::string error;
     FILETIME stamp{};
+    IniSections sections;  // what it was asked to write
 };
 
 struct State {
@@ -110,14 +115,24 @@ void Apply(const IniFile& ini) {
 // values are valid all the while; only the file is late.
 void StartWriting() {
     State& s = S();
-    s.saving = Saving::kFine;
     s.writeAt = -1;
-    s.writing = std::async(std::launch::async, [path = s.path, sections = std::exchange(s.waiting, {})] {
+    s.writing = std::async(std::launch::async, [path = s.path, sections = std::exchange(s.waiting, {})]() mutable {
         Written w;
         w.ok = path.empty() || WriteIniSections(path, sections, &w.error, &w.folderRefuses);
         Stamp(path, &w.stamp);
+        w.sections = std::move(sections);
         return w;
     });
+}
+
+// A value that waits already is newer.
+void WaitAgain(IniSections sections) {
+    for (auto& [section, keys] : sections) {
+        auto& list = S().waiting[section];
+        for (auto& [key, value] : keys)
+            if (std::none_of(list.begin(), list.end(), [&](const auto& w) { return w.first == key; }))
+                list.emplace_back(key, std::move(value));
+    }
 }
 
 // True when no write is under way. wait: until then.
@@ -125,10 +140,11 @@ bool WritingIsOver(bool wait) {
     State& s = S();
     if (!s.writing.valid()) return true;
     if (!wait && s.writing.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return false;
-    const Written w = s.writing.get();
+    Written w = s.writing.get();
+    s.saving = w.ok ? Saving::kFine : w.folderRefuses ? Saving::kProtected : Saving::kFailed;
     if (!w.ok) {
-        s.saving = w.folderRefuses ? Saving::kProtected : Saving::kFailed;
         WarnOnce("the file could not be written: " + w.error);
+        WaitAgain(std::move(w.sections));
     }
     s.stamp = w.stamp;  // our own change is not news
     return true;
@@ -347,20 +363,19 @@ bool Open(const std::wstring& path) {
 
 bool Poll(double now) {
     State& s = S();
-    if (!WritingIsOver(false)) {
-        // What has changed since waits for the next write.
-    } else if (!s.waiting.empty()) {
-        if (s.writeAt < 0) {
-            s.writeAt = now + 0.5;
-        } else if (now >= s.writeAt) {
+    if (WritingIsOver(false)) {  // or what has changed since waits for the next write
+        const bool refused = s.saving != Saving::kFine;
+        if (!s.waiting.empty() && s.writeAt < 0) s.writeAt = now + (refused ? kTryAgain : kMoment);
+        if (!s.waiting.empty() && now >= s.writeAt) {
             StartWriting();
-        }
-    } else if (now >= s.nextLook) {
-        s.nextLook = now + 1;
-        FILETIME t{};
-        if (!s.path.empty() && Stamp(s.path, &t) && CompareFileTime(&t, &s.stamp) != 0) {
-            LOGI("settings: the file changed, reading it again");
-            Read();
+        } else if ((s.waiting.empty() || refused) && now >= s.nextLook) {
+            s.nextLook = now + 1;
+            FILETIME t{};
+            if (!s.path.empty() && Stamp(s.path, &t) && CompareFileTime(&t, &s.stamp) != 0) {
+                LOGI("settings: the file changed, reading it again");
+                s.waiting.clear();  // the player has it their way by hand
+                Read();
+            }
         }
     }
     const bool changed = s.changed;
@@ -435,6 +450,12 @@ bool OwnValues() {
     for (const Feature* f : Feature::All())
         if (OwnValue(*f)) return true;
     return false;
+}
+
+void Save() {
+    if (S().waiting.empty()) return;
+    if (WritingIsOver(false)) StartWriting();
+    else S().writeAt = 0;  // the next Poll after it
 }
 
 void Flush() {

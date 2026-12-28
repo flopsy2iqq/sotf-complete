@@ -305,6 +305,32 @@ TEST(SettingsPage_ChangesApplyAtOnceAndReachTheFile) {
     CHECK(text.find("test_probe.amount=0.25") != text.npos);
 }
 
+// Who closes the options may close the game next.
+namespace {
+void CloseAndLookAtTheFile(bool world) {
+    TempDir dir(L"page_closed");
+    const auto path = dir.Write(L"a.ini", "[general]\r\nenabled=on\r\n");
+    Options o(world);
+    settings::Open(path.wstring());
+    o.game.Only("settings_page");  // the file had all the others on again
+    settings::Get().language.Set("en");
+    settings::SetMode(g_probe, Mode::kOn);
+    settings::Flush();
+    o.game.frame.paused = world;
+    o.ui.SetActive(o.panel, true);  // the player has opened the options
+    o.OpenPage();
+    o.Section(SectionOf(g_probe).c_str());
+    o.Pick("test_probe.style", 2);
+    if (world) o.game.frame.paused = false;  // Esc: the whole menu is gone
+    else o.Show(o.pages[0]);
+    o.game.Ticks(1);
+    for (int i = 0; i < 200 && ReadAll(path).find("style=strong") == std::string::npos; ++i) Sleep(10);
+    CHECK(ReadAll(path).find("test_probe.style=strong") != std::string::npos);
+}
+}  // namespace
+TEST(SettingsPage_ClosedItWritesAtOnce) { CloseAndLookAtTheFile(false); }
+TEST(SettingsPage_ClosedWithThePauseMenuItWritesAtOnce) { CloseAndLookAtTheFile(true); }
+
 TEST(SettingsPage_AShortClickOnASliderIsAWholeStep) {
     Options o;
     settings::SetMode(g_probe, Mode::kOn);

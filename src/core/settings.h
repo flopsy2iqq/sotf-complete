@@ -26,8 +26,9 @@ General& Get();
 // Reads the file; writes the default one first when there is none.
 bool Open(const std::wstring& path);
 // Looks at the file's time stamp about once a second and has changes made in
-// the game written, on another thread. True when values changed since the last
-// call, from either side.
+// the game written, on another thread. What could not be written is tried again
+// every ten seconds. True when values changed since the last call, from either
+// side.
 bool Poll(double now);
 
 // Off, on or always: what the player says, or else the default or the preset.
@@ -42,7 +43,8 @@ void TryMode(Feature& feature, Mode mode);
 bool SetOption(OptionBase& option, std::string_view value);
 void SetOption(OptionBase& option, double value);
 void ResetToDefaults(Feature& feature);
-void Flush();  // write what is waiting now, and wait for it
+void Save();   // write what is waiting without the moment for more changes
+void Flush();  // the same, and wait for it: the game quits
 
 // ---- The quality presets
 //
