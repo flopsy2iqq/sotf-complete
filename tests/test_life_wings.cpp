@@ -136,6 +136,62 @@ TEST(LifeWings_AMeshIsMadeOnceShownAndGoesAwayWhole) {
     CHECK_EQ(Fake()->handles(), handles);
 }
 
+// What the upscalers and the haze would leave of a dark bird against the sky.
+TEST(LifeWings_KeepsOutOfTheHistoryAndOutOfTheFog) {
+    WingsWorld w("sky_birds");
+    w.Switch(false);
+    std::string why;
+    REQUIRE(life::WingsReady(&why));
+    for (const bool dark : {true, false}) {
+        life::Paint paint = kPaint;
+        paint.fog = !dark;
+        paint.shine = dark ? 0.0f : 0.2f;
+        paint.lean = dark ? 0.0f : 1.0f;
+        life::Painter painter;
+        REQUIRE(painter.Make(paint, 10));
+        Obj* renderer = w.sky.Picture("test animals");
+        Obj* material = unity::SharedMaterial(renderer);
+        CHECK_EQ(unity::GetFloat(material, unity::PropertyId("_StencilRef")), 2.0f);
+        CHECK_EQ(unity::GetFloat(material, unity::PropertyId("_EnableFogOnTransparent")), dark ? 0.0f : 1.0f);
+        CHECK_EQ(unity::GetColor(material, unity::PropertyId("_Specular")).r, paint.shine);
+        life::Canvas canvas;
+        canvas.Begin({0, 20, 0});
+        canvas.Triangle({0, 20, 5}, {0, 21, 5}, {1, 20, 5}, {1, 1, 1, 1});
+        painter.Show(canvas);
+        Obj* mesh = w.game.Get<Obj*>(w.game.Component(unity::GameObjectOf(renderer), "UnityEngine.MeshFilter"), "sharedMesh");
+        const Vec3 normal = unity::ArrayItems<Vec3>(w.game.Get<Obj*>(mesh, "normals"))[3];
+        if (dark) CHECK(normal.z < -0.99f);
+        else CHECK(normal.y > 0.85f);  // lit as the meadow is
+        painter.Destroy();
+    }
+}
+
+TEST(LifeWings_MoreRoomWhenItIsNeeded) {
+    WingsWorld w("sky_birds");
+    w.Switch(false);
+    std::string why;
+    REQUIRE(life::WingsReady(&why));
+    const int handles = Fake()->handles();
+    life::Paint paint = kPaint;
+    paint.usual = 5;
+    life::Painter painter;
+    REQUIRE(painter.Make(paint, 10));
+    CHECK_EQ(painter.Room(), size_t{5});
+    life::Canvas canvas;
+    canvas.Begin({0, 20, 0});
+    for (int i = 0; i < 4; ++i) canvas.Triangle({0, 20, 5}, {0, 21, 5}, {1, 20, 5}, {1, 1, 1, 1});
+    painter.Show(canvas);
+    CHECK_EQ(painter.Room(), size_t{5});
+    for (int i = 0; i < 8; ++i) canvas.Triangle({0, 20, 5}, {0, 21, 5}, {1, 20, 5}, {1, 1, 1, 1});
+    painter.Show(canvas);
+    CHECK_EQ(painter.Room(), size_t{40});
+    CHECK_EQ(w.Show("test animals").size(), size_t{12});
+    CHECK_EQ(w.sky.Made(), 2);
+    painter.Destroy();
+    CHECK_EQ(w.sky.Made(), 0);
+    CHECK_EQ(Fake()->handles(), handles);
+}
+
 TEST(LifeWings_WaitsForTheMaterialAndForAnObjectThatWentAway) {
     WingsWorld w("sky_birds");
     w.Switch(false);
