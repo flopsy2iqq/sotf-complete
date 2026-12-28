@@ -72,7 +72,7 @@ public:
             PutBack);
         if (filter_.Update() && !told_) {
             told_ = true;
-            LOGI("stunned_ears: the first blow, %.0f%% deaf", 100 * target_);
+            LOGI("stunned_ears: the first blow, %.0f%% deaf", 100 * blow_);
         }
         if (ring_.Get()) ring_.Get().SetVolume(ringing * dull_);
     }
@@ -108,7 +108,7 @@ private:
         }
         blow = std::min(blow * strength, 1.0f);
         if (blow < 0.08f || blow <= std::max(target_, dull_)) return;
-        target_ = blow;
+        target_ = blow_ = blow;
         slow_ = s.what->noise == sound::Noise::kBlast;
         if (slow_ && ringing > 0 && !ring_.IsPlaying())
             ring_.Start(fmod::Find("event:/combat/bombs/concussed"), {}, 0);
@@ -129,7 +129,7 @@ private:
     sound::Followers<fmod::Filter> past_;  // what the bus does not reach
     fmod::Bus bus_;
     fmod::OwnEvent ring_;
-    float dull_ = 0, target_ = 0;
+    float dull_ = 0, target_ = 0, blow_ = 0;
     bool slow_ = false, told_ = false;
 };
 
