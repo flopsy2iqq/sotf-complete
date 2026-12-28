@@ -5,6 +5,9 @@ using namespace sc_test;
 
 namespace {
 
+SC_BINDINGS("test: plan_needs");
+SC_CLASS(RectTransform, "UnityEngine", "RectTransform");
+
 const std::string kCrafting = "Sons.Crafting.Structures.";
 
 struct Yard : BaseLife {
@@ -70,11 +73,67 @@ TEST(PlanNeeds_SeveralThingsAndNothingAtAll) {
     CHECK_EQ(y.StandAt(y.node), "Still to get: Log 5, Rope 2");
     y.game.Field<int32_t>(y.game.Field<Obj*>(rope, "<Ingredient>k__BackingField"), "<DisabledCount>k__BackingField") = 2;
     y.bag[Yard::kLog] = 5;
+    y.game.Ticks(60);
+    CHECK_EQ(y.Says(), "You have all it needs");  // the last of it has just been found
+    y.game.Ticks(120);
+    CHECK_EQ(y.Says(), "");  // and is no news for long
+    y.bag[Yard::kLog] = 4;
     y.game.Ticks(80);
-    CHECK_EQ(y.Says(), "You have all it needs");
+    CHECK_EQ(y.Says(), "Still to get: Log 1");
+    y.bag[Yard::kLog] = 5;
     for (Obj* link : y.links) y.game.Field<int32_t>(link, "<AppliedCount>k__BackingField") = 3;
     y.game.Ticks(80);
     CHECK_EQ(y.Says(), "");
+}
+
+// Whoever comes with everything in the bag needs no words.
+TEST(PlanNeeds_NothingMissingIsNoNews) {
+    Yard y;
+    y.Needs(Yard::kLog, 2);
+    y.bag[Yard::kLog] = 2;
+    for (int i = 0; i < 4; ++i) {
+        CHECK_EQ(y.StandAt(y.node), "");
+        CHECK_EQ(y.StandAt(nullptr), "");
+    }
+    y.bag[Yard::kLog] = 0;
+    CHECK_EQ(y.StandAt(y.node), "Still to get: Log 2");
+    y.bag[Yard::kLog] = 2;  // found, but one has turned away from the plan
+    CHECK_EQ(y.StandAt(nullptr), "");
+    CHECK_EQ(y.StandAt(y.node), "");
+}
+
+// Under the crosshair stand the arrow, the thing, its key, the bin and its key.
+// The last ends 157 units below the middle of the screen.
+TEST(PlanNeeds_StandsClearOfTheGamesIcons) {
+    Yard y;
+    y.Needs(Yard::kLog, 2);
+    CHECK(!y.StandAt(y.node).empty());
+    Obj* rect = y.game.Component(y.Label(), "UnityEngine.RectTransform");
+    CHECK(y.game.Get<sc::Vec2>(rect, "anchoredPosition").y < -165);
+}
+
+// A base has hundreds of finished things, and most of them hold nothing.
+TEST(PlanNeeds_ALargeBaseIsLookedThroughSlowly) {
+    Yard y;
+    y.Needs(Yard::kLog, 9);
+    for (int i = 0; i < 400; ++i) (void)y.Furniture("Chair", {static_cast<float>(i % 9), 0, 0});
+    y.Holder(y.Furniture("Log rack", {4, 0, 0}), Yard::kLog, 4, 10);
+    y.game.Field<Obj*>(y.system, "<ActiveStructureNode>k__BackingField") = y.node;
+    const auto looks = [&] {
+        return y.game.Calls("UnityEngine.GameObject::GetComponentInChildren") +
+               y.game.Calls("UnityEngine.GameObject::GetComponentsInChildren");
+    };
+    int most = 0;
+    for (int i = 0; i < 400; ++i) {
+        const int before = looks();
+        y.game.Ticks(1);
+        most = std::max(most, looks() - before);
+    }
+    CHECK(most <= 8);
+    CHECK_EQ(y.Says(), "Still to get: Log 9 (4 nearby)");
+    const int before = looks();
+    y.game.Ticks(400);  // more than two rounds
+    CHECK(looks() - before < 20);
 }
 
 TEST(PlanNeeds_QuietWhereItDoesNotMatter) {
