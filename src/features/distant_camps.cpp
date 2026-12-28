@@ -64,6 +64,7 @@ const life::Recipe kGlow{.look = {.name = "sotf-complete village glow",
                                   .fadeOut = 0.5f},
                          .glows = true,
                          .tint = {62, 22, 3, 1},
+                         .soft = 1.5f,
                          .largest = 0.15f,
                          .landmark = true};
 
@@ -195,7 +196,7 @@ private:
                        .size = halo ? size * 6 : size,
                        .lifetime = 2 * kInterval,
                        .rotation = 0,
-                       .color = {1, 1, 1, strength * (halo ? 0.05f : 0.9f)}});
+                       .color = {1, 1, 1, strength * (halo ? 0.012f : 0.9f)}});
     }
 
     // Goes a little further away than it came, so that nothing flickers at the edge.

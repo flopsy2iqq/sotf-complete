@@ -324,7 +324,8 @@ void CloseAndLookAtTheFile(bool world) {
     if (world) o.game.frame.paused = false;  // Esc: the whole menu is gone
     else o.Show(o.pages[0]);
     o.game.Ticks(1);
-    for (int i = 0; i < 200 && ReadAll(path).find("style=strong") == std::string::npos; ++i) Sleep(10);
+    // Another program may hold the new file for a moment; then it is written again.
+    for (int i = 0; i < 800 && ReadAll(path).find("style=strong") == std::string::npos; ++i) Sleep(10);
     CHECK(ReadAll(path).find("test_probe.style=strong") != std::string::npos);
 }
 }  // namespace

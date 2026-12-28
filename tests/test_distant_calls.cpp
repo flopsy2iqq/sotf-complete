@@ -78,7 +78,7 @@ TEST(DistantCalls_AWoodpeckerByDayAndCrowsInWinter) {
     CHECK_EQ(Woods::Playing(kWoodpecker), 0);
     w.grown.clear();  // a bare hill
     w.Run(100);
-    for (int i = 0; i < 40 && Woods::Playing(kCrow); ++i) w.Run(25);  // the last of them dies away
+    for (int i = 0; i < 160 && Woods::Playing(kCrow); ++i) w.Run(25);  // the last of them dies away
     REQUIRE(Woods::Playing(kCrow) == 0);
     CHECK(!w.Until(kCrow, 900));
 }

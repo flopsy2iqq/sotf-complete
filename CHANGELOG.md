@@ -33,6 +33,7 @@ All notable changes to sotf-complete. The release notes on GitHub are taken from
 - Fires grew darker over hours of play.
 - The free camera did not give the view back to the game when the player was knocked down.
 - With a gun or the lighter in the hand the free camera fell under the ground.
+- The flames of village fires (`distant_camps`) were left out by the game's camera beyond 150 m, and from a hill they were too small to be seen: by night a glow stands over them now.
 - `better_lighter` did nothing for the lighter in a single-player world. It reaches 22.5 m now instead of 15, and with `lighter_flame` its violet arc burns like fire.
 - Changing an option made the game stutter for a moment: the settings file is written beside the game now.
 - No cloud of breath in front of the free camera.
