@@ -165,14 +165,6 @@ void FindBases(Obj* impacts) {
     if (!g_bases.glowing) g_bases.glowing = unity::InstanceId(unity::FindAsset(Material, kGlowing));
 }
 
-Obj* BaseMaterial(Obj* impacts, bool glows) {
-    const int32_t& id = glows ? g_bases.glowing : g_bases.lit;
-    const bool here = g_bases.generation == Il2CppApi::Get().Generation() &&
-                      g_bases.impacts == unity::InstanceId(impacts);
-    if (!here || (id && !unity::OrNull(unity::FromInstanceId(id)))) FindBases(impacts);
-    return unity::OrNull(unity::FromInstanceId(id));
-}
-
 Obj* NewTexture(Shape shape, ManagedRef* keep) {
     const Il2CppApi& api = Il2CppApi::Get();
     ManagedRef pixels;
@@ -240,6 +232,16 @@ float Spike(float x, float y, Vec2 a, Vec2 b, float wide) {
 }  // namespace
 
 bool Ready(std::string* error) { return particles::Ready(error) && sc_bindings.Resolve(error); }
+
+Obj* GameMaterial(bool glows) {
+    Obj* impacts = unity::OrNull(ImpactsInstance.Get());
+    if (!impacts) return nullptr;
+    const int32_t& id = glows ? g_bases.glowing : g_bases.lit;
+    const bool here = g_bases.generation == Il2CppApi::Get().Generation() &&
+                      g_bases.impacts == unity::InstanceId(impacts);
+    if (!here || (id && !unity::OrNull(unity::FromInstanceId(id)))) FindBases(impacts);
+    return unity::OrNull(unity::FromInstanceId(id));
+}
 
 float Draw(Shape shape, float x, float y) {
     const float r = std::sqrt(x * x + y * y);
@@ -317,8 +319,7 @@ bool Emitter::Make(const Recipe& recipe, double now) {
     if (system_) return true;
     if (now < nextTry_) return false;
     nextTry_ = now + kAskAgain;
-    Obj* impacts = unity::OrNull(ImpactsInstance.Get());
-    Obj* base = impacts ? BaseMaterial(impacts, recipe.glows) : nullptr;
+    Obj* base = GameMaterial(recipe.glows);
     if (!base) {
         if (!told_) LOGW("%s: the game has no material %s loaded; asking again every %.0f s", recipe.look.name,
                          recipe.glows ? kGlowing : kLit, kAskAgain);

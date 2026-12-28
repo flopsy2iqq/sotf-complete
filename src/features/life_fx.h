@@ -23,6 +23,10 @@ namespace sc::life {
 
 bool Ready(std::string* error);  // for FeatureInfo::needs
 
+// The game's own material of the two, never to be changed: make a copy. nullptr
+// while it is not loaded.
+Obj* GameMaterial(bool glows);
+
 // Random numbers that need no quality, only no pattern.
 class Dice {
 public:
