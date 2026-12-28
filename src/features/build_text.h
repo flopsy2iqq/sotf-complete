@@ -1,5 +1,6 @@
 #pragma once
-// One short line below the crosshair, in the game's own lettering.
+// One short line below the crosshair, in the game's own lettering, on a dark
+// ground as wide as the words: it can be read on snow and against the sun.
 #include <string>
 
 #include "types.h"
@@ -21,17 +22,20 @@ public:
     void Destroy();  // for Reset
 
 private:
-    // One copy of the words: the lettering, and its shadows behind it.
+    // One copy of the words: the shadow, and the lettering in front of it.
     struct Copy {
         unity::OwnObject object;
         ManagedRef label;
     };
     bool Create();
+    bool Whole();
+    void LayGround();  // as wide as the words are now
     void TakeRow(double now);
     void LeaveRow();
     int row_;
     int at_ = -1;  // the row it stands in now
-    Copy copies_[3];
+    Copy copies_[2];
+    ManagedRef ground_;
     std::string shown_;
     float alpha_ = -1;
     double next_ = 0;
