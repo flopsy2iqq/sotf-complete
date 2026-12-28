@@ -200,6 +200,44 @@ TEST(Fmod_SamplesOfTheModsOwnGoThroughABus) {
     CHECK(w.Peak(0.3f).all < -90);
 }
 
+// Two features on one bus: FMOD itself refuses the second lock.
+TEST(Fmod_TwoFiltersAndASoundShareABus) {
+    sc_test::SoundWorld w;
+    if (!w.Open()) return;
+    std::vector<float> tone(48000 * 4);
+    for (size_t i = 0; i < tone.size(); ++i) tone[i] = 0.5f * std::sin(6.2831853f * 6000 * static_cast<float>(i) / 48000);
+    const fmod::Bus bus = fmod::FindBus("bus:/SFX");
+    fmod::OwnSound sound;
+    REQUIRE(sound.Make(tone));
+    sound.Play(bus, 0);
+    w.Run(0.1f);
+    REQUIRE(sound.Play(bus));
+    fmod::Filter first, second;
+    for (fmod::Filter* f : {&first, &second}) {
+        f->SetBand(0, fmod::Band::kLowPass24, 3000);
+        f->On(bus);
+    }
+    const auto level = [&] {
+        for (int i = 0; i < 4; ++i) {
+            first.Update();
+            second.Update();
+            w.Run(0.05f);
+        }
+        return w.Peak(0.2f).all;
+    };
+    const float both = level();
+    CHECK(first.Attached() && second.Attached());
+    first.Remove();
+    const float one = level();
+    second.Remove();
+    const float none = level();
+    std::printf("  %.1f dB through two, %.1f through one, %.1f through none\n", both, one, none);
+    CHECK(both < one - 20);
+    CHECK(one < none - 20);
+    CHECK(none > -14);
+    sound.Release();
+}
+
 TEST(Bench_RendersOnlyBelowDotWork) {
     if (!bench::Bench::Available()) return;
     bench::Bench b;

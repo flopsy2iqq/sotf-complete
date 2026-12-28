@@ -359,6 +359,47 @@ void OwnEvent::Stop(bool fade) {
     instance_ = {};
 }
 
+// ---- Locks. FMOD has one for each bus and refuses a second, so everything the
+// mod puts on a bus or plays through it shares one.
+
+namespace {
+
+struct BusLock {
+    H bus;
+    int users;
+};
+std::vector<BusLock> g_locks;
+void* g_locksIn = nullptr;  // the Studio system they belong to
+
+bool LockBus(H bus) {
+    if (g_locksIn != System()) {
+        g_locks.clear();
+        g_locksIn = System();
+    }
+    for (BusLock& lock : g_locks)
+        if (lock.bus == bus) {
+            ++lock.users;
+            return true;
+        }
+    if (!Ok(g_f.FMOD_Studio_Bus_LockChannelGroup(bus))) return false;
+    g_locks.push_back({bus, 1});
+    return true;
+}
+
+void UnlockBus(H bus) {
+    if (g_locksIn != System()) return;
+    for (size_t i = 0; i < g_locks.size(); ++i) {
+        if (g_locks[i].bus != bus) continue;
+        if (--g_locks[i].users == 0) {
+            Ok(g_f.FMOD_Studio_Bus_UnlockChannelGroup(bus));
+            g_locks.erase(g_locks.begin() + static_cast<std::ptrdiff_t>(i));
+        }
+        return;
+    }
+}
+
+}  // namespace
+
 // ---- Sounds that are no events
 
 bool OwnSound::Make(std::span<const float> samples) {
@@ -383,9 +424,9 @@ OwnSound::operator bool() const { return sound_ && system_ == System(); }
 bool OwnSound::Play(const Bus& bus, float gain, float pitch) {
     if (!*this) return false;
     if (bus.handle != bus_) {
-        if (bus_) Ok(g_f.FMOD_Studio_Bus_UnlockChannelGroup(bus_));
+        if (bus_) UnlockBus(bus_);
         // Without the lock a bus has a mixer channel only while something plays.
-        bus_ = bus.handle && Ok(g_f.FMOD_Studio_Bus_LockChannelGroup(bus.handle)) ? bus.handle : nullptr;
+        bus_ = bus.handle && LockBus(bus.handle) ? bus.handle : nullptr;
     }
     // A moment after it was asked for: until then nothing plays.
     H group = nullptr, channel = nullptr;
@@ -399,7 +440,7 @@ bool OwnSound::Play(const Bus& bus, float gain, float pitch) {
 void OwnSound::Release() {
     if (sound_ && System() == system_ && system_) {
         Ok(g_f.FMOD_Sound_Release(sound_));
-        if (bus_) Ok(g_f.FMOD_Studio_Bus_UnlockChannelGroup(bus_));
+        if (bus_) UnlockBus(bus_);
     }
     sound_ = bus_ = system_ = nullptr;
 }
@@ -456,7 +497,7 @@ void Filter::Target(void* bus, void* instance) {
     if (bus == bus_ && instance == instance_) return;
     Remove();
     // Without the lock a bus has a mixer channel only while something plays.
-    if (bus && !Ok(g_f.FMOD_Studio_Bus_LockChannelGroup(bus))) return;
+    if (bus && !LockBus(bus)) return;
     bus_ = bus;
     instance_ = instance;
     system_ = System();
@@ -501,7 +542,7 @@ void Filter::Remove() {
         // Only from the channel it sits in now: an old one may be freed.
         if (group_ && dsp_ && CurrentGroup() == group_) Ok(g_f.FMOD_ChannelGroup_RemoveDSP(group_, dsp_));
         if (dsp_) Ok(g_f.FMOD_DSP_Release(dsp_));
-        if (bus_) Ok(g_f.FMOD_Studio_Bus_UnlockChannelGroup(bus_));
+        if (bus_) UnlockBus(bus_);
     }
     bus_ = instance_ = group_ = dsp_ = nullptr;
 }
