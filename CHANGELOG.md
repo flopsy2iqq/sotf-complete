@@ -7,6 +7,7 @@ All notable changes to sotf-complete. The release notes on GitHub are taken from
 ### Added
 
 - **Playing together:** a line in the corner says when a friend is down, how far away and in which direction (`friend_down`). The distance stands below the names of friends who are far away (`friend_distance`). Who waits in bed learns who is still up, and the others learn that somebody waits (`sleep_news`). Only the one who wants to see it needs the mod.
+- **Caves:** drops fall from the ceiling around you, splash and echo (`cave_drips`), thin mist on the floor shows in the light of your lamp (`cave_mist`), and the rock is damp and shines (`wet_rock`). Without a lamp caves are as dark as before.
 
 ## [0.1.1] - 2026-12-28
 

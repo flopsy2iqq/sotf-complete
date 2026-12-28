@@ -57,6 +57,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `deep_corners` | By day it gets darker between roots, under bushes and in the corners of rooms, and every stone and blade of grass has its shadow. Needs ambient occlusion above LOW in the graphics menu. From the `high` preset up. | you | under 0.01 ms | works |
 | `cloud_shadows` | On a bright day there are more clouds, and their shadows wander over forest and mountains. For the clouds setting LOW; on HIGH the game has that. | you | under 0.01 ms | works |
 | `clear_water` | You can see the bottom of lakes and streams down to 2 or 3 metres, with a net of sunlight moving on it. With `ultra` also when the water quality is LOW. | you | under 0.01 ms | works |
+| `wet_rock` | The rock of the caves is damp and shines in the light of your lamp, not only while it rains above. | you | not measured | written |
 
 ## Small life
 
@@ -88,6 +89,8 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `fish_jump` | Now and then a fish leaps out of a calm lake, with a splash and rings on the water. | you | under 0.01 ms | works |
 | `butterflies` | On dry, sunny days butterflies flutter over meadows, rest on stones and logs, and give way to you. | you | 0.03 ms | works |
 | `dragonflies` | On warm, dry days dragonflies hover and dart over lakes and rivers. | you | 0.03 ms | works |
+| `cave_drips` | Drops fall from the ceiling of the caves around you and splash; now and then you hear one land, with an echo. | you | not measured | written |
+| `cave_mist` | Thin mist lies on the floor of the caves and shows in the light of a lamp; in the dark there is nothing to see of it. | you | not measured | written |
 
 ## World
 
