@@ -67,6 +67,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `rain_splash` | Drops splash where rain hits the ground, logs and roofs. | you | 0.03 ms | runs |
 | `fire_embers` | Embers rise from a fire and drift with the wind. | you | under 0.01 ms | works |
 | `breath_cold` | Breath is visible in cold air, thicker the colder it is. | you | under 0.01 ms | works |
+| `long_tracks` | Footprints in snow and soft ground last several times as long. | you | not measured | written |
 | `dust_motes` | Dust floats in the light inside your buildings. | you | under 0.01 ms | runs |
 | `leaf_fall` | Leaves fall from the trees. The game does it already: nearly every tree near the player drops leaves, in the colours of the season. | you | none | dropped |
 | `fireflies` | Fireflies on warm nights. The game has them already, with light of their own, in 186 places. | you | none | dropped |
@@ -121,6 +122,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `plan_needs` | At a building you have started, a line says what you still have to get beyond what you carry, and how much of it is nearby: "Still to get: Log 12 (7 nearby)". Silent when nothing is missing. | you | under 0.01 ms | works |
 | `repair_info` | With the repair tool in hand you see how strong a piece is and how many blows it needs, or how many pieces nearby are damaged. A guest is told only how many are visibly bent. | you | under 0.01 ms | works |
 | `home_fires` | When you come home, a line in the corner says whether a fire you left burning is out, burned down completely or will not last long. A guest is told only that it is out. | you | under 0.01 ms | works |
+| `home_news` | When you come home, one line in the corner says what happened while you were away: traps that have gone off or caught an animal, ripe plants, damaged pieces of buildings. A guest is not told about damage. | you | not measured | written |
 | `open_gate` | Walk away from a palisade gate you left open, and a line in the corner says so, once. | you | under 0.01 ms | works |
 
 ## Interface
@@ -138,6 +140,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `zoom` | Hold F and the view comes twice as close, smoothly, with the mouse slower to match. It gives way to aiming, the binoculars and cutscenes. | you | under 0.01 ms | works |
 | `auto_run` | H lets you run on by yourself while you steer with the mouse. The key again, forward or back, a menu, a seat, a wall, deep water or a deep drop ends it. Out of breath you walk until you have recovered. | you | under 0.01 ms | works |
 | `pickup_count` | The game's line after a pick-up also says how many you carry and how many fit: 14/20. | you | under 0.01 ms | runs |
+| `spent_arrows` | With a bow or a crossbow in your hands, its arrows that lie around or stick in something nearby have a thin outline. | you | not measured | written |
 | `look_info` | Look at a fire, food on it, a drying rack or a growing plant, and a few words under the crosshair say how far it is. As a guest you see fires and plants only. | you | under 0.01 ms | works |
 | `way_mark` | N marks the place where you stand on the map of the GPS, and takes the mark away again. Up to 12 in each world, kept in the mod's folder and not in the save. | you | under 0.01 ms | works |
 | `inventory_clock` | The day and the time stand above the open inventory. | you | under 0.01 ms | works |

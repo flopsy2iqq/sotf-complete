@@ -1,6 +1,6 @@
 # Compatibility
 
-sotf-complete is a beta. This page says how it is built to get along with co-op and with other mods. So far only sotf-dlssg has been tried together with it in the game; co-op and the other mods have not. When one has, this page will say so.
+This page says how it is built to get along with co-op and with other mods. So far only sotf-dlssg has been tried together with it in the game; co-op and the other mods have not. When one has, this page will say so.
 
 ## Co-op
 

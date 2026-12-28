@@ -2,6 +2,29 @@
 
 All notable changes to sotf-complete. The release notes on GitHub are taken from this file.
 
+## [1.0.0] - 2026-12-29
+
+The first full release: 110 features, a setup program for Windows and one for Linux, and settings inside the game's options.
+
+### Added
+
+- **News from home:** when you come back to your base, one line says which traps have gone off or caught an animal, which plants are ripe and which pieces of buildings are damaged (`home_news`).
+- **Lost arrows:** with a bow or a crossbow in your hands, its arrows that lie around or stick in something nearby have a thin outline (`spent_arrows`).
+- **Tracks:** footprints in snow and soft ground last several times as long (`long_tracks`).
+
+All three are on from the start, and each has its own switch on the mod's page in the game's options.
+
+### Install or update
+
+Close the game, unpack the zip and start `sotf-complete-setup.exe`. It puts 1.0.0 over an older version and keeps your settings. On Linux, unpack the `-linux.tar.gz` and start `sotf-complete-setup`. [How to install](https://github.com/flopsy2iqq/sotf-complete/blob/main/docs/INSTALL.md)
+
+### Before you play this version
+
+- **Copy your saves first:** `%USERPROFILE%\AppData\LocalLow\Endnight\SonsOfTheForest\Saves`
+- So far the mod has been played in single player on one computer with an RTX 3080. Reports from co-op, slower computers and Linux are especially welcome.
+
+Found something? [Open an issue](https://github.com/flopsy2iqq/sotf-complete/issues/new/choose) and attach the log archive that the setup program makes for you.
+
 ## [0.1.2] - 2026-12-28
 
 Still a beta. Six new features for playing together and for the caves, 107 in all.

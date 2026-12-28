@@ -37,7 +37,7 @@ If the double click opens nothing, right-click an empty place in the unpacked fo
 
 ## Copy your saves
 
-The mod writes nothing into a save that the game could not have written itself. But it is a beta, so copy your saves before you play with it for the first time:
+The mod writes nothing into a save that the game could not have written itself. Copy your saves all the same before you play with it for the first time:
 
 1. Close the game.
 2. Press **Win + R**, paste `%USERPROFILE%\AppData\LocalLow\Endnight\SonsOfTheForest\Saves` and press Enter.

@@ -165,7 +165,7 @@ def buttons(release, lang):
     size = lambda k: f"{f[k]['size'] / 1e6:.1f}".replace(".", "," if lang == "ru" else ".")
     return say(f'<a class="button" href="{base}{f["windows"]["name"]}">[[Download for Windows||Скачать для Windows]]</a> '
                f'<a class="second" href="{base}{f["linux"]["name"]}">[[Download for Linux||Скачать для Linux]]</a> '
-               f'<span class="version">[[Version {release["version"]}, a beta, {size("windows")} MB||Версия {release["version"]}, бета, {size("windows")} МБ]]</span>', lang)
+               f'<span class="version">[[Version {release["version"]}, {size("windows")} MB||Версия {release["version"]}, {size("windows")} МБ]]</span>', lang)
 
 
 def scene(name, lang, release):

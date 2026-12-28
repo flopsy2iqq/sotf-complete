@@ -4,7 +4,7 @@
 
 [![English](https://img.shields.io/badge/English-1F1F24?style=for-the-badge)](README.md) [![Русский](https://img.shields.io/badge/Русский-1F1F24?style=for-the-badge)](README.ru.md) [![Website](https://img.shields.io/badge/Website-14212B?style=for-the-badge)](https://flopsy2iqq.github.io/sotf-complete/) [![Download](https://img.shields.io/badge/Download-FFC233?style=for-the-badge&logo=github&logoColor=black)](https://github.com/flopsy2iqq/sotf-complete/releases) [![Install](https://img.shields.io/badge/Install-3B607A?style=for-the-badge&logo=windows&logoColor=white)](docs/INSTALL.md) [![Support on Ko-fi](https://img.shields.io/badge/Support-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/flopsy2iq) [![Support on Patreon](https://img.shields.io/badge/Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/c/flopsy2iq)
 
-![Status: beta](https://img.shields.io/badge/status-beta-FFC233) [![Build](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml/badge.svg)](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml) ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-3B607A) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+[![Build](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml/badge.svg)](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml) ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-3B607A) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 **SOTF Complete: one mod that finishes what Sons Of The Forest leaves rough: light, weather, sound, building, interface and speed.**<br>
 One file and one folder, no mod loader. Made so that the other players do not need it.
@@ -15,7 +15,7 @@ One file and one folder, no mod loader. Made so that the other players do not ne
 </div>
 
 > [!IMPORTANT]
-> **This is a beta: [download 0.1.2](https://github.com/flopsy2iqq/sotf-complete/releases).** Copy your saves before you play with it: [here is how](docs/INSTALL.md#copy-your-saves). Of its 107 features, 71 have been seen, heard or measured at work in the real game, 29 run there without errors but still need a close look, and 7 have not been tried. Co-op has not been tried yet either. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
+> **[Download the newest version](https://github.com/flopsy2iqq/sotf-complete/releases).** Copy your saves before you play with it: [here is how](docs/INSTALL.md#copy-your-saves). So far it has been played in single player on one computer with an RTX 3080, so reports from co-op, slower computers and Linux are especially welcome. [docs/FEATURES.md](docs/FEATURES.md) shows how far each feature has been tested.
 
 ## See the difference
 
