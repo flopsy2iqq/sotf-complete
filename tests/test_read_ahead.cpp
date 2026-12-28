@@ -218,7 +218,9 @@ TEST(ReadAhead_TheFirstWorldIsNotedAndTheNextOneReadBefore) {
     d.World();
     CHECK(!Listening());
     CHECK(Until([&] { return std::filesystem::exists(d.plan); }));
-    const auto plan = ReadPlanText(ReadAll(d.plan));
+    // Whoever looks at every new file, like a virus scanner, may hold it for a moment.
+    auto plan = ReadPlanText(ReadAll(d.plan));
+    Until([&] { return plan.has_value() || (plan = ReadPlanText(ReadAll(d.plan))).has_value(); });
     REQUIRE(plan.has_value());
     CHECK(plan->parts == (std::vector<Part>{{0, kMb, kCell}}));
     const auto written = std::filesystem::last_write_time(d.plan);
