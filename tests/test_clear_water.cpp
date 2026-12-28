@@ -23,7 +23,7 @@ struct WaterWorld : LightWorld {
         game.On("UnityEngine.Material::SetFloat",
                 [this](Call& c) { floats[{c.self, c.Arg<int32_t>(0)}] = c.Arg<float>(1); });
         Menu(1);
-        sc::settings::UsePreset(game.frame.tier = sc::Tier::kHigh);
+        Preset(sc::Tier::kHigh);
         game.New("UnityEngine.Material");  // one that is no water
         for (int i = 0; i < count; ++i) NewLake();
     }
@@ -44,14 +44,38 @@ struct WaterWorld : LightWorld {
 
 }  // namespace
 
+// The shader's own rule: this much of the bottom is left after so many metres.
+TEST(ClearWater_TheBottomShowsDownToThreeMetres) {
+    WaterWorld w;
+    Obj* murky = w.NewLake();
+    w.floats[{murky, w.density}] = 1;
+    Obj* swamp = w.NewLake();
+    w.floats[{swamp, w.density}] = 3;
+    Obj* clear = w.NewLake();
+    w.floats[{clear, w.density}] = 0.2f;
+    w.game.Ticks(10, 0.2f);
+    const auto left = [&](Obj* lake, float metres) {
+        return std::exp(-std::max(metres, w.Of(lake, w.least)) * w.Of(lake, w.density));
+    };
+    // Looking down at 45 degrees the way is 1.41 times the depth.
+    for (Obj* lake : {w.lakes[0], murky}) {
+        CHECK(left(lake, 0.3f) > 0.88f);
+        CHECK(left(lake, 2 * 1.41f) > 0.4f);
+        CHECK(left(lake, 3 * 1.41f) > 0.25f);
+        CHECK(left(lake, 10 * 1.41f) < 0.06f);  // the middle of a lake stays dark
+    }
+    CHECK(left(swamp, 2 * 1.41f) < 0.15f);
+    CHECK(About(w.Of(clear, w.density), 0.2f));
+}
+
 TEST(ClearWater_TheBottomShowsAtTheShore) {
     WaterWorld w;
     w.game.Ticks(10, 0.2f);
     CHECK(w.Runs());
     for (Obj* lake : w.lakes) {
-        CHECK(About(w.Of(lake, w.density), 0.42f));
+        CHECK(About(w.Of(lake, w.density), 0.22f));
         CHECK(About(w.Of(lake, w.least), 0.25f));
-        CHECK(About(w.Of(lake, w.net), 1.3f * 1.6f));
+        CHECK(About(w.Of(lake, w.net), 1.3f * 2));
     }
     w.Option("clarity", "0");
     w.Option("sun_net", "1");
@@ -68,6 +92,17 @@ TEST(ClearWater_AtNightTheNetIsTheGames) {
     CHECK(About(w.Of(w.lakes[3], w.net), 1.3f));
 }
 
+// The pools of a cave get no sun, whatever the hour is above.
+TEST(ClearWater_InACaveTheNetIsTheGames) {
+    WaterWorld w;
+    w.game.Ticks(10, 0.2f);
+    CHECK(About(w.Of(w.lakes[3], w.net), 1.3f * 2));
+    w.game.frame.inCave = true;
+    w.game.frame.inOutsideWorld = false;
+    w.game.Ticks(3, 0.2f);
+    CHECK(About(w.Of(w.lakes[3], w.net), 1.3f));
+}
+
 // With LOW there is no net at all, so by night there must be none of the mod's.
 TEST(ClearWater_LowInTheMenuStaysLowBelowUltra) {
     WaterWorld w;
@@ -79,7 +114,7 @@ TEST(ClearWater_LowInTheMenuStaysLowBelowUltra) {
     w.game.Ticks(3, 0.2f);
     CHECK(w.globals[w.refraction] > 0);
     CHECK(w.globals[w.netSwitch] > 0);
-    CHECK(About(w.Of(w.lakes[0], w.net), 1.3f * 1.6f));
+    CHECK(About(w.Of(w.lakes[0], w.net), 1.3f * 2));
     w.game.frame.night = true;
     w.Sun(-20);
     w.game.Ticks(3, 0.2f);
@@ -123,7 +158,7 @@ TEST(ClearWater_ALakeThatIsUnloaded) {
     w.Option("clarity", "0.5");
     w.game.Ticks(3, 0.2f);
     CHECK(w.Runs());
-    CHECK(About(w.Of(w.lakes[1], w.density), 0.6f * 0.85f));
+    CHECK(About(w.Of(w.lakes[1], w.density), 0.41f));
 }
 
 TEST(ClearWater_LeavesNothing) {

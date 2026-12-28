@@ -1,133 +1,107 @@
 // Light that comes back from the ground and the walls.
 //
-// In the game a surface is lit by a lamp or it is not: under a lamp hang a black
-// ceiling and black corners, and a beam of sun through a window leaves the room
-// around it as grey as before. The pipeline has a method for the light between
-// the surfaces, but the game was built without its shaders.
+// In the game a surface is lit by a lamp or it is not: a fire makes a bright spot
+// on the ground with black trunks behind it, a lamp under a ceiling leaves the
+// ceiling black, and a beam of sun through a window leaves the room around it as
+// grey as before. The pipeline has a method for the light between the surfaces, but
+// the game was built without its shaders.
 //
-// What the game does have is UPGEN Lighting: a pass over the finished picture
-// that adds soft lights without shadows, up to 96 of them for a fraction of a
-// millisecond. It is switched on in every look of the game and used only for the
-// flashlight and in some bunkers. This feature puts lights of its own into it:
-//  - under each fire, torch and lamp near the player, where its light meets the
-//    ground, so that the ceiling, the walls and the undersides of things get some;
+// So the mod puts lights where such light would come from (look_glow.h):
+//  - around a fire in the open three balls of light at 2.2 m. The light of the game
+//    stands low in the flames and only grazes the ground; from above, the ground and
+//    the trunks 3 to 6 m away get two to three times as much light. It ends 12 m
+//    from the fire.
+//    Three, because one of them over the flames would stand in the smoke, and the
+//    smoke of the game takes light: a bright ball would hang over every fire;
+//  - in a room the surface that gets most of the light: the floor under a lamp, the
+//    ceiling over a fire. It shines from one side only, into the room, so nothing
+//    goes through its walls;
 //  - where the beam of the flashlight ends, and in front of a lighter or torch;
 //  - in a house by day, where the sun falls in.
 //
-// Those lights are added after the exposure: their strength is a brightness on
-// the screen. The game makes up for that by hand, with a factor of 1 by day and 5
-// at night, so that factor is divided out here, and what a lamp gives back
-// depends on how bright the lamp itself is in the picture at that hour.
-//
 // Without a lamp there is nothing to give back, so a night without one is exactly
-// as dark as before.
+// as dark as before. By day in the open no lamp counts.
+//
+// The first version used UPGEN Lighting, a pass of the game over the finished
+// picture. It was hardly seen: that pass multiplies with the colour of the ground
+// and knows nothing of the exposure, and the game turns it down in caves.
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
 #include "feature.h"
 #include "hdrp.h"
+#include "life_places.h"
 #include "light_look.h"
+#include "look_glow.h"
 #include "look_lamps.h"
+#include "look_space.h"
+#include "sky_fx.h"
 
 namespace sc {
 namespace {
 
-SC_BINDINGS("light_bounce");
-SC_CLASS(FastLight, "", "UL_FastLight");
-SC_FIELD(FastTemperature, FastLight, "System.Single colorTemperature", float);
-SC_FIELD(FastColor, FastLight, "UnityEngine.Color color", Color);
-SC_FIELD(FastIntensity, FastLight, "System.Single intensity", float);
-SC_FIELD(FastRange, FastLight, "System.Single range", float);
-SC_FIELD(FastSoftEnd, FastLight, "System.Single softCullingDistance", float);
-SC_FIELD(FastHardEnd, FastLight, "System.Single hardCullingDistance", float);
-SC_CLASS(Upgen, "", "UPGEN_Lighting");
-SC_FIELD(UpgenIntensity, Upgen, "UnityEngine.Rendering.ClampedFloatParameter intensity", Obj*);
+using look::Glow;
 
-constexpr float kNeutral = 6570;        // the colour temperature that changes nothing
-constexpr float kUnit = 0.025f;         // UL_FastLight: brightness = sqrt(intensity) * this
-constexpr float kGivesBack = 0.32f;     // of a lamp as bright as it gets, on the screen
-constexpr float kSunGivesBack = 0.24f;  // of a patch of sun in a house
-constexpr float kReach = 24;            // lamps farther than this from the camera do not count
-constexpr float kOff = 0.3f;            // metres between a light and the surface it stands for
-constexpr float kAsOne = 1.4f;          // lamps closer together than this count as one
+constexpr float kReach = 24;         // lamps farther than this from the camera do not count
+constexpr float kAsOne = 1.4f;       // lamps closer together than this count as one
+constexpr float kOff = 0.06f;        // metres between a sheet of light and the surface it stands for
 
-int32_t Solid() {
-    static const int32_t mask = unity::LayerMaskOf({"Default", "BasicCollider", "Prop", "Terrain"});
-    return mask;
-}
+constexpr float kOverFire = 1.2f;    // candela of the balls for each candela of the fire
+constexpr float kBallHeight = 2.2f;
+constexpr float kBallsApart = 1.5f;  // metres from the fire
+constexpr float kBallsEnd = 11;      // metres from each of them
+constexpr float kRoom = 6;           // lumen of a floor or ceiling per candela of its lamp, but per square metre
+constexpr float kBrightest = 2.4f;   // not more than this part of the lux there: it stands for the walls, too
+constexpr float kBeam = 0.4f;        // the same for the end of a beam
+constexpr float kInHand = 0.9f;      // and in front of a lighter or torch
+constexpr float kSun = 0.35f;        // what a floor gives back of the sun
 
-// Wood and earth: more red than blue comes back.
+constexpr float kPatch = 1.2f;       // metres: the side of a patch of sun
+constexpr float kMostSun = 120000;   // lux; more is a mistake
+
+// Wood and earth: more red than blue comes back. And a fire is so orange that all
+// it lights would be of one colour, so a little white goes in.
 Color OffTheGround(Color c) {
-    return {c.r, c.g * 0.91f, c.b * 0.8f, 1};
+    c = Lerp(c, {1, 0.75f, 0.5f, 1}, 0.2f);
+    return {c.r, c.g * 0.94f, c.b * 0.85f, 1};
 }
 
-// One light of the game's own kind.
-class Glow {
-public:
-    explicit operator bool() const { return static_cast<bool>(object_); }
-    bool Create() {
-        Obj* object = object_.Create("sotf-complete bounce");
-        Obj* light = object ? unity::AddComponent(object, FastLight) : nullptr;
-        if (!light) {
-            object_.Destroy();
-            return false;
-        }
-        light_.Set(light);
-        FastTemperature.Set(light, kNeutral);
-        FastIntensity.Set(light, 0);
-        FastSoftEnd.Set(light, 200);
-        FastHardEnd.Set(light, 201);
-        shown_ = 0;
-        return true;
+// How much of the sun is left behind the trees between it and a place, 0..1.
+// Leaves cast shadows but stop no ray.
+float ThroughTrees(Vec3 at, Vec3 toSun, const std::vector<life::Treetop>& trees) {
+    const float level = std::sqrt(toSun.x * toSun.x + toSun.z * toSun.z);
+    if (level < 0.05f) return 1;
+    const Vec3 way{toSun.x / level, 0, toSun.z / level};
+    float left = 1;
+    for (const life::Treetop& t : trees) {
+        const Vec3 to = t.at - at;
+        const float along = Dot(to, way), beside = std::fabs(to.x * way.z - to.z * way.x);
+        const float crown = std::max(0.16f * t.height, 2.0f);
+        if (along < -crown || beside > crown) continue;
+        if (std::max(along, 0.0f) * toSun.y / level < to.y) left *= 0.5f;
     }
-    // brightness: on the screen, for a white surface close to it. factor: what
-    // the game's volume multiplies it with.
-    void Set(Vec3 at, float range, Color linear, float brightness, float factor) {
-        Obj* light = light_.Get();
-        Obj* transform = object_.Transform();
-        if (!unity::Alive(light) || !transform) return;
-        if (SqrDistance(at, at_) > 1e-5f || shown_ == 0) unity::SetPosition(transform, at_ = at);
-        const float root = brightness / (kUnit * std::max(factor, 0.05f));
-        FastIntensity.Set(light, root * root);
-        FastRange.Set(light, range);
-        const auto gamma = [](float v) { return std::pow(std::max(v, 0.0f), 1 / 2.2f); };
-        FastColor.Set(light, Color{gamma(linear.r), gamma(linear.g), gamma(linear.b), 1});
-        shown_ = brightness;
-    }
-    void Destroy() {
-        object_.Destroy();
-        light_.Reset();
-        shown_ = 0;
-    }
-
-private:
-    unity::OwnObject object_;
-    ManagedRef light_;
-    Vec3 at_{};
-    float shown_ = 0;
-};
+    return std::max(left, 0.1f);
+}
 
 // Where the sun falls into the room the player is in. One look per frame in
 // another direction; what is found is looked at again and again until the sun has
 // left it.
 class SunInTheHouse {
 public:
-    void Tick(const Frame& frame, float strength, size_t most, float factor) {
+    void Tick(const Frame& frame, float strength, size_t most) {
         const bool indoors = frame.inOutsideWorld && !frame.inCave && !frame.night &&
                              (frame.room >= Room::kCeiling || (frame.room != Room::kNone && frame.openness < 0.6f));
         if (frame.now >= sunAt_) {
             sunAt_ = frame.now + 1;
-            Obj* sun = indoors ? hdrp::SunLight() : nullptr;
-            if (sun) toSun_ = Forward(unity::Rotation(unity::TransformOf(sun))) * -1.0f;
+            LookAtTheSky(frame, indoors);
         }
-        // Low sun is weaker; from under the horizon and through rain there is none.
-        const float clear = SmoothStep(InverseLerp(0.05f, 0.25f, toSun_.y)) * (frame.rain == Rain::kNone ? 1 : 0.25f);
-        const bool look = indoors && strength > 0 && clear > 0;
+        const bool look = indoors && strength > 0 && clear_ > 0;
         if (look) {
             Search(frame);
             if (!patches_.empty()) CheckOne(frame);
-            for (Patch& p : patches_) p.arrives = clear * SmoothStep(Dot(p.normal, toSun_) * 1.6f);
+            for (Patch& p : patches_) p.arrives = clear_ * std::max(Dot(p.normal, toSun_), 0.0f);
         }
         size_t rank = 0;
         for (size_t i = 0; i < patches_.size();) {
@@ -135,21 +109,24 @@ public:
             const bool stays = look && p.sunny && rank < most;
             if (stays) ++rank;
             p.shown = MoveTowards(p.shown, stays ? 1.0f : 0.0f, frame.dt / 1.2f);
-            if ((!stays && p.shown <= 0) || (!p.glow && !p.glow.Create())) {
+            if ((!stays && p.shown <= 0) || (!p.glow && !p.glow.Create(Glow::Shape::kSheet, false))) {
                 p.glow.Destroy();
                 patches_.erase(patches_.begin() + static_cast<ptrdiff_t>(i));
                 continue;
             }
-            p.glow.Set(p.at + p.normal * kOff, 5.5f, OffTheGround({1, 0.9f, 0.74f, 1}),
-                       kSunGivesBack * strength * p.arrives * p.shown, factor);
+            p.glow.Sheet(p.at + p.normal * kOff, p.normal, kPatch, 7, OffTheGround({1, 0.9f, 0.74f, 1}),
+                         kSun * strength * p.arrives * p.shown * kPatch * kPatch);
             ++i;
         }
     }
     size_t Count() const { return patches_.size(); }
+    float Lux() const { return clear_; }
     void Reset() {
         for (Patch& p : patches_) p.glow.Destroy();
         patches_.clear();
-        sunAt_ = 0;
+        sunAt_ = treesAt_ = 0;
+        clear_ = 0;
+        next_ = 0, check_ = 0;
     }
 
 private:
@@ -157,15 +134,33 @@ private:
         Glow glow;
         Vec3 at{}, normal{};
         bool sunny = true;
-        float arrives = 0;  // of the sun; keeps its value while the light fades out
+        float arrives = 0;  // lux of the sun; keeps its value while the light fades out
         float shown = 0;
     };
     static constexpr float kSight = 14, kOneSpot = 1.3f;
     static constexpr int kDirections = 128;
     static constexpr size_t kRemembered = 8;
 
+    void LookAtTheSky(const Frame& frame, bool indoors) {
+        clear_ = 0;
+        Obj* sun = indoors ? hdrp::SunLight() : nullptr;
+        if (!sun) return;
+        toSun_ = Forward(unity::Rotation(unity::TransformOf(sun))) * -1.0f;
+        // Low sun is weaker; from under the horizon there is none, and none through
+        // the clouds of a storm.
+        const float storm = sky::Look().storm;
+        clear_ = SmoothStep(InverseLerp(0.05f, 0.25f, toSun_.y)) * (1 - SmoothStep(InverseLerp(0.02f, 0.35f, storm))) *
+                 (frame.rain == Rain::kNone ? 1 : 0.25f) * std::clamp(hdrp::Intensity(sun), 0.0f, kMostSun);
+        if (clear_ <= 0) return;
+        if (frame.now >= treesAt_) {
+            treesAt_ = frame.now + 4;
+            life::Treetops(frame.playerPos, 16, 40, &trees_);
+        }
+        clear_ *= ThroughTrees(frame.playerPos + Vec3{0, 1, 0}, toSun_, trees_);
+    }
+
     bool Sunny(Vec3 at, Vec3 normal) const {
-        return Dot(normal, toSun_) > 0.08f && !unity::Raycast(at + normal * 0.05f, toSun_, 70, Solid());
+        return Dot(normal, toSun_) > 0.08f && !unity::Raycast(at + normal * 0.05f, toSun_, 70, look::SolidMask());
     }
     void Search(const Frame& frame) {
         // Points spread evenly over a sphere, in an order that jumps about.
@@ -174,7 +169,8 @@ private:
         const float around = static_cast<float>(next_) * 2.39996f, wide = std::sqrt(1 - y * y);
         RaycastHit hit;
         const Vec3 head = frame.playerPos + Vec3{0, 1.6f, 0};
-        if (!unity::Raycast(head, {wide * std::cos(around), y, wide * std::sin(around)}, kSight, Solid(), &hit)) return;
+        const Vec3 way{wide * std::cos(around), y, wide * std::sin(around)};
+        if (!unity::Raycast(head, way, kSight, look::SolidMask(), &hit)) return;
         if (!Sunny(hit.point, hit.normal)) return;
         for (Patch& p : patches_)
             if (SqrDistance(p.at, hit.point) < kOneSpot * kOneSpot) {
@@ -193,8 +189,10 @@ private:
     }
 
     std::vector<Patch> patches_;
+    std::vector<life::Treetop> trees_;
     Vec3 toSun_{0, -1, 0};
-    double sunAt_ = 0;
+    float clear_ = 0;  // lux of the sun that come through sky and trees
+    double sunAt_ = 0, treesAt_ = 0;
     int next_ = 0;
     size_t check_ = 0;
 };
@@ -206,12 +204,13 @@ public:
                    .section = "light",
                    .from = Tier::kHigh,
                    .title = {"Light that bounces", "Отражённый свет"},
-                   .help = {"Fires, lamps, the flashlight and the sun in a doorway light up what is around the place they "
-                            "shine on: ceilings, walls and corners. Without a lamp a night stays as dark as it is.",
-                            "Костры, лампы, фонарик и солнце в дверях освещают всё вокруг места, на которое светят: "
-                            "потолок, стены, углы. Без лампы ночь остаётся такой же тёмной."},
-                   .bindings = &sc_bindings,
-                   .needs = {hdrp::Ready, light::LookReady, look::LampsReady}}) {}
+                   .help = {"A fire lights the trunks and the ground around it, a room with a lamp is bright up to the "
+                            "ceiling, and flashlight and sun light up what is around the place they shine on. Without a "
+                            "lamp a night stays as dark as it is.",
+                            "Костёр освещает стволы и землю вокруг, комната с лампой светла до потолка, а фонарик и "
+                            "солнце освещают всё вокруг места, на которое светят. Без лампы ночь остаётся такой же "
+                            "тёмной."},
+                   .needs = {hdrp::Ready, light::LookReady, look::LampsReady, look::GlowReady, life::PlacesReady}}) {}
 
     Option<float> strength{this, "strength", 1, 0.2f, 2.5f, {"Strength", "Сила"}, 0.1f};
     Option<bool> sun{this, "sun_indoors", true, {"The sun lights up a room", "Солнце освещает комнату"}};
@@ -219,73 +218,74 @@ public:
                       {"Flashlight, lighter and torch, too", "Фонарик, зажигалка и факел тоже"}};
 
     void Tick(const Frame& frame) override {
-        if (frame.now >= askAt_) {
-            askAt_ = frame.now + 1;
-            look_.Update(frame.now);
-            factor_ = look_.Below(90, Upgen, UpgenIntensity, 0.0f);
-            exposureHere_ = look::ExposureHere(frame);
-            if (exposure_ < 0) exposure_ = exposureHere_;
-            if (factor_ <= 0 && !toldNone_) {
-                toldNone_ = true;
-                LOGW("light_bounce: the game's own bounce lighting is off here, so nothing will be seen of this");
-            }
-        }
-        if (factor_ <= 0) {
-            Clear();
-            return;
-        }
-        exposure_ = Glide(exposure_, exposureHere_, 2, frame.dt);
         lamps_.Step(frame, kReach);
         if (frame.now >= chooseAt_) {
             chooseAt_ = frame.now + 0.4;
-            Choose(ByTier<size_t>(frame.tier, 3, 4, 6, 10));
+            // By day in the open the brightest fire is nothing.
+            const bool dark = frame.night || frame.inCave || !frame.inOutsideWorld || frame.openness < 0.6f ||
+                              light::LightElevation() < 5;
+            Choose(dark ? ByTier<size_t>(frame.tier, 3, 4, 6, 10) : 0);
         }
-        if (!spots_.empty()) Probe(frame);
+        Probe(frame);
+        // Behind closed walls nothing is seen of the light of a fire outside, but a
+        // ball of light without shadows would shine in.
+        const bool inHouse = frame.inOutsideWorld && !frame.inCave && frame.room >= Room::kCeiling && frame.openness < 0.4f;
+        outside_ = MoveTowards(outside_, inHouse ? 0.0f : 1.0f, frame.dt / 0.6f);
         for (size_t i = 0; i < spots_.size();) {
             if (Show(spots_[i], frame)) {
                 ++i;
                 continue;
             }
-            spots_[i].glow.Destroy();
+            Dark(spots_[i]);
             spots_.erase(spots_.begin() + static_cast<ptrdiff_t>(i));
         }
-        sunny_.Tick(frame, sun ? strength : 0.0f, ByTier<size_t>(frame.tier, 2, 3, 4, 6), factor_);
+        sunny_.Tick(frame, sun ? strength : 0.0f, ByTier<size_t>(frame.tier, 2, 3, 4, 6));
         if (!toldSun_ && sunny_.Count() > 0) {
             toldSun_ = true;
-            LOGI("light_bounce: the sun falls into the room and lights it");
+            LOGI("light_bounce: the sun falls into the room and lights it, %.0f lux of it", sunny_.Lux());
         }
     }
 
     void Reset() override {
-        Clear();
+        for (Spot& s : spots_) Dark(s);
+        spots_.clear();
+        sunny_.Reset();
         lamps_.Reset();
-        look_.Reset();
-        askAt_ = chooseAt_ = 0;
-        factor_ = 0;
-        exposure_ = -1;
+        chooseAt_ = 0;
+        outside_ = 1;
     }
 
 private:
+    struct Aim {
+        Glow::Shape shape = Glow::Shape::kBall;
+        Vec3 at{}, normal{0, 1, 0};
+        float side = 1, range = 1, power = 0;  // candela or lumen, of all lights together
+        size_t lights = 1;
+        float apart = 0;  // metres of each from the middle
+    };
+    static constexpr size_t kRing = 3;
     // The place that gives back the light of one lamp.
     struct Spot {
         int32_t lamp = 0;
-        Glow glow;
-        bool wanted = true, held = false;
-        bool hits = false, placed = false;
-        float shown = 0;     // 0..1
-        Vec3 target{}, at{};
-        float way = 0;       // metres from the lamp to the surface
-        // of the lamp when it was last seen
+        std::array<Glow, kRing> glow;
+        size_t lights = 0;     // of them that are there
+        bool wanted = true, held = false, beam = false;
+        look::LampKind kind = look::LampKind::kFire;
+        look::Space space;     // around a lamp that stands somewhere
+        float shown = 0;       // 0..1
+        // What a light in the hand shines at.
+        bool hits = false;
+        Vec3 end{}, normal{0, 1, 0};
+        float way = 0;         // metres to it
+        // Of the lamp when it was last seen.
+        Vec3 lampAt{};
         float candela = 0, range = 0;
-        bool beam = false;
         Color color{1, 1, 1, 1};
+        Aim aim;  // where the light belongs; keeps its value while it fades out
+        // Where it is now: it follows its lamp without jumps.
+        bool placed = false;
+        Vec3 at{}, facing{0, 1, 0};
     };
-
-    void Clear() {
-        for (Spot& s : spots_) s.glow.Destroy();
-        spots_.clear();
-        sunny_.Reset();
-    }
 
     look::Lamp* LampOf(const Spot& s) {
         for (look::Lamp& l : lamps_.All())
@@ -293,111 +293,160 @@ private:
         return nullptr;
     }
 
-    // The nearest ones; a chandelier of nine lamps counts as one or two.
+    // The nearest ones; a chandelier of nine lamps counts as one or two. One that
+    // has a place keeps it until another is clearly nearer.
     void Choose(size_t most) {
+        std::vector<std::pair<float, const look::Lamp*>> nearest;
+        for (const look::Lamp& l : lamps_.All()) {
+            if (!l.on || (l.kind == look::LampKind::kInHand && !hand)) continue;
+            const bool has = std::any_of(spots_.begin(), spots_.end(), [&](const Spot& s) { return s.lamp == l.id && s.wanted; });
+            nearest.emplace_back(l.away - (has ? 2 : 0), &l);
+        }
+        std::stable_sort(nearest.begin(), nearest.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
         for (Spot& s : spots_) s.wanted = false;
         std::vector<Vec3> taken;
-        for (look::Lamp& l : lamps_.All()) {
-            if (taken.size() >= most) break;
-            const bool held = l.kind == look::LampKind::kInHand;
-            if (!l.on || (held && !hand)) continue;
-            if (!held && std::any_of(taken.begin(), taken.end(), [&](Vec3 t) { return Distance(t, l.at) < kAsOne; })) continue;
-            if (!held) taken.push_back(l.at);
-            auto s = std::find_if(spots_.begin(), spots_.end(), [&](const Spot& k) { return k.lamp == l.id; });
+        size_t count = 0;
+        for (const auto& [away, l] : nearest) {
+            if (count >= most) break;
+            const bool held = l->kind == look::LampKind::kInHand;
+            if (!held && std::any_of(taken.begin(), taken.end(), [&](Vec3 t) { return Distance(t, l->at) < kAsOne; })) continue;
+            if (!held) taken.push_back(l->at);
+            ++count;
+            auto s = std::find_if(spots_.begin(), spots_.end(), [&](const Spot& k) { return k.lamp == l->id; });
             if (s == spots_.end()) {
-                spots_.emplace_back().lamp = l.id;
+                spots_.emplace_back().lamp = l->id;
                 s = spots_.end() - 1;
             }
             s->wanted = true;
             s->held = held;
+            s->beam = l->spot;
+            s->kind = l->kind;
         }
     }
 
-    // Where its light meets something. A lamp stands still, so one of them per
-    // frame is enough; what is in the hand moves with the player.
+    // What is in the hand moves with the player. A lamp that stands gets one ray
+    // now and then, and all of them when it is new or has been carried away; not
+    // more than one such lamp per frame.
     void Probe(const Frame& frame) {
-        for (Spot& s : spots_)
-            if (s.held || !s.placed) Probe(s, frame);
+        if (spots_.empty()) return;
+        bool all = false;
+        for (Spot& s : spots_) {
+            const look::Lamp* l = LampOf(s);
+            if (!l || !l->on) continue;
+            s.lampAt = l->at, s.candela = l->candela, s.range = l->range, s.color = l->color;
+            if (s.held || s.beam) {
+                Aimed(s, *l, frame);
+            } else if (!all && (!s.space.Known() || s.space.Moved(l->at))) {
+                all = true;
+                s.space.LookAll(l->at);
+            }
+        }
         Spot& turn = spots_[turn_++ % spots_.size()];
-        if (!turn.held) Probe(turn, frame);
+        if (!all && turn.space.Known() && !turn.held && !turn.beam) turn.space.LookOnce(turn.lampAt);
     }
-    void Probe(Spot& s, const Frame& frame) {
-        const look::Lamp* l = LampOf(s);
-        if (!l || !l->on) return;
+    void Aimed(Spot& s, const look::Lamp& l, const Frame& frame) {
         RaycastHit hit;
-        Vec3 way{0, -1, 0};
-        float reach = 6;
-        if (l->spot) {
-            way = Forward(unity::Rotation(l->transform.Get()));
-            reach = std::min(l->range, 22.0f);
-        } else if (s.held) {
-            // Not where the camera looks: in the free camera the player stays behind.
-            way = Normalized(Rotate(unity::Rotation(frame.player), {0, -0.35f, 1}));
-            reach = 3.5f;
+        Vec3 way = l.spot ? Forward(unity::Rotation(l.transform.Get()))
+                          // Not where the camera looks: in the free camera the player stays behind.
+                          : Normalized(Rotate(unity::Rotation(frame.player), {0, -0.35f, 1}));
+        s.hits = unity::Raycast(l.at + way * 0.15f, way, l.spot ? std::min(l.range, 22.0f) : 3.5f, look::SolidMask(), &hit);
+        if (!s.hits && !l.spot) s.hits = unity::Raycast(l.at, way = {0, -1, 0}, 3, look::SolidMask(), &hit);
+        if (!s.hits) return;
+        s.way = hit.distance;
+        s.end = hit.point;
+        s.normal = Dot(hit.normal, way) > 0 ? hit.normal * -1.0f : hit.normal;
+    }
+
+    static void Dark(Spot& s) {
+        for (Glow& g : s.glow) g.Destroy();
+        s.lights = 0;
+        s.placed = false;
+    }
+
+    // false: there is nothing that could give light back.
+    static bool AimOf(const Spot& s, Aim* a) {
+        if (s.held || s.beam) {
+            if (!s.hits) return false;
+            const float side = s.beam ? std::clamp(0.55f * s.way, 0.3f, 2.5f) : 1.0f;
+            const float lumen = s.candela * (s.beam ? kBeam : kInHand / (1 + 0.12f * s.way * s.way));
+            *a = {Glow::Shape::kSheet, s.end + s.normal * kOff, s.normal, side,
+                  s.beam ? std::clamp(4 + 0.5f * s.way, 4.0f, 10.0f) : 6.0f, lumen};
+            return true;
         }
-        bool met = unity::Raycast(l->at + way * 0.15f, way, reach, Solid(), &hit);
-        if (!met && s.held && !l->spot) met = unity::Raycast(l->at, way = {0, -1, 0}, 3, Solid(), &hit);
-        s.beam = l->spot;
-        if (met) {
-            s.way = hit.distance;
-            s.target = hit.point + (l->spot ? way * -kOff : hit.normal * kOff);
-        } else if (!l->spot && !s.held) {
-            // High in the air, or on ground without a collider: the light around itself.
-            met = true;
-            s.way = 1;
-            s.target = l->at;
+        const look::Space& p = s.space;
+        if (!p.Known()) return false;
+        if (p.hasSurface && (p.room || s.kind != look::LampKind::kFire)) {
+            const float high = p.room ? std::min(p.above, 5.0f) + std::min(p.below, 5.0f) : 5.0f;
+            const float side = p.room ? std::clamp(1.8f * p.wall, 0.8f, 3.0f) : 3.0f;
+            const float lux = s.candela / std::max(Dot(p.surface, p.surface), 0.25f);
+            *a = {Glow::Shape::kSheet, s.lampAt + p.surface + p.normal * kOff, p.normal, side,
+                  std::clamp(high + 1.25f, 3.0f, 8.0f), std::min(kRoom * s.candela, kBrightest * lux * side * side)};
+            return true;
         }
-        s.hits = met;
-        if (met && !s.placed) {
-            s.placed = true;
-            s.at = s.target;
-        }
+        // Half way up under a tarp, and beside a wall one light in the free space.
+        const float high = p.below < look::Space::kOpen ? std::min(kBallHeight, 0.55f * (p.below + p.above)) - p.below : 0.5f;
+        const bool ring = Dot(p.middle, p.middle) < 1;
+        const float apart = ring ? std::min(kBallsApart, 0.5f * p.wall) : 0.0f;
+        float range = std::min(kBallsEnd, 0.9f * s.range);
+        if (p.wall < look::Space::kOpen) range = std::min(range, std::max(p.wall - apart + 1, 2.0f));
+        *a = {Glow::Shape::kBall, s.lampAt + p.middle + Vec3{0, high, 0}, {0, 1, 0}, 0, range, kOverFire * s.candela,
+              ring ? kRing : 1, apart};
+        return true;
     }
 
     // false when it is over.
     bool Show(Spot& s, const Frame& frame) {
-        if (const look::Lamp* l = LampOf(s); l && l->on) {
-            s.candela = l->candela;
-            s.range = l->range;
-            s.color = l->color;
-        } else {
-            s.wanted = false;
-        }
-        const bool on = s.wanted && s.hits;
+        if (const look::Lamp* l = LampOf(s); !l || !l->on) s.wanted = false;
+        Aim now;
+        // From a ball to a sheet, when a house is built around a fire: out, and in again.
+        const bool on = s.wanted && AimOf(s, &now) &&
+                        (!s.lights || (s.lights == now.lights && s.glow[0].Kind() == now.shape));
+        if (on) s.aim = now;
         s.shown = MoveTowards(s.shown, on ? 1.0f : 0.0f, frame.dt / (s.held ? 0.25f : 0.8f));
         if (s.shown <= 0) {
             // A beam into the empty air may meet something again at any moment.
-            if (s.glow) s.glow.Destroy();
+            Dark(s);
             return s.wanted;
         }
-        if (!s.glow) {
-            if (!s.glow.Create()) return false;
+        const bool ball = s.aim.shape == Glow::Shape::kBall;
+        if (!s.lights) {
+            for (size_t i = 0; i < s.aim.lights; ++i)
+                if (!s.glow[i].Create(s.aim.shape, ball)) return false;
+            s.lights = s.aim.lights;
             if (!told_) {
                 told_ = true;
-                LOGI("light_bounce: the first %s gives light back, %.0f cd seen at EV %.1f, the game's factor is %.1f",
-                     s.beam ? "beam" : "lamp", s.candela, exposure_, factor_);
+                LOGI("light_bounce: the first %s of %.0f cd gives back %.0f %s, up to %.1f m",
+                     s.beam ? "beam" : s.held ? "light in the hand" : "lamp", s.candela, s.aim.power * strength,
+                     ball ? "cd" : "lm", s.aim.range);
             }
         }
-        s.at = s.held ? Lerp(s.at, s.target, 1 - std::exp(-14 * frame.dt)) : s.target;
-        // What arrives there: a beam thins out with the square of the way.
-        const float arrives = s.beam ? s.candela / std::max(s.way * s.way, 1.0f) : s.candela;
-        const float high = s.beam ? 1 : 1 / (1 + 0.12f * s.way * s.way);
-        const float range = s.beam   ? std::clamp(2.5f + 0.6f * s.way, 3.0f, 9.0f)
-                            : s.held ? 5.0f
-                                     : std::clamp(s.range * 0.9f, 4.0f, 10.0f);
-        s.glow.Set(s.at, range, OffTheGround(s.color),
-                   kGivesBack * strength * look::OnScreen(arrives, exposure_) * high * s.shown, factor_);
+        // After a leap, or on the other side of a wall, there is nothing to glide to.
+        const bool beside = s.placed && Distance(s.at, s.aim.at) < 4 && Dot(s.facing, s.aim.normal) > 0;
+        const float glide = beside ? 1 - std::exp(-12 * frame.dt) : 1;
+        s.placed = true;
+        s.at = Lerp(s.at, s.aim.at, glide);
+        s.facing = Normalized(Lerp(s.facing, s.aim.normal, glide));
+        float power = s.aim.power * strength * s.shown / static_cast<float>(s.lights);
+        const Color color = OffTheGround(s.color);
+        if (!ball) {
+            s.glow[0].Sheet(s.at, s.facing, s.aim.side, s.aim.range, color, power);
+            return true;
+        }
+        if (s.space.above == look::Space::kOpen) power *= outside_;
+        for (size_t i = 0; i < s.lights; ++i) {
+            const float turn = static_cast<float>(i) * 2.0944f;
+            s.glow[i].Ball(s.at + Vec3{std::sin(turn), 0, std::cos(turn)} * s.aim.apart, s.aim.range, color, power);
+        }
         return true;
     }
 
     look::Lamps lamps_;
-    light::GameLook look_;
     std::vector<Spot> spots_;
     SunInTheHouse sunny_;
-    float factor_ = 0, exposure_ = -1, exposureHere_ = -1;
+    float outside_ = 1;  // of the balls under the open sky: 0 while the player is in a house
     size_t turn_ = 0;
-    double askAt_ = 0, chooseAt_ = 0;
-    bool told_ = false, toldNone_ = false, toldSun_ = false;
+    double chooseAt_ = 0;
+    bool told_ = false, toldSun_ = false;
 };
 SC_FEATURE(LightBounce);
 

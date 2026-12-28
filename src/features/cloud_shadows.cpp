@@ -168,9 +168,9 @@ public:
                    .bindings = &sc_bindings,
                    .needs = {hdrp::Ready, light::LookReady}}) {}
 
-    Option<float> strength{this, "strength", 0.6f, 0.1f, 0.9f,
+    Option<float> strength{this, "strength", 0.75f, 0.1f, 0.9f,
                            {"How much of the sun a cloud takes", "Сколько солнца забирает облако"}, 0.05f};
-    Option<float> more{this, "more_clouds", 0.5f, 0, 1,
+    Option<float> more{this, "more_clouds", 0.7f, 0, 1,
                        {"More clouds in the sky", "Больше облаков в небе"}, 0.05f};
     Option<float> speed{this, "speed", 1, 0, 4, {"How fast they move", "Как быстро они движутся"}, 0.1f};
 

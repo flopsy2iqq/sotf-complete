@@ -73,9 +73,9 @@ TEST(CloudShadows_LieOnTheLandOnABrightDay) {
     CHECK(w.Runs());
     CHECK(w.Cookie() != nullptr);
     CHECK_EQ(w.Width(), 1500.0f);
-    // Sun between the clouds, and under a cloud 60 % less of it.
+    // Sun between the clouds, and under a cloud three quarters less of it.
     const auto [least, most] = std::minmax_element(w.picture.begin(), w.picture.end());
-    CHECK(std::abs(*least - 102) < 14);
+    CHECK(std::abs(*least - 64) < 16);
     CHECK_EQ(static_cast<int>(*most), 255);
     const auto shade = std::count_if(w.picture.begin(), w.picture.end(), [](uint8_t v) { return v < 200; });
     CHECK(shade > 256 * 256 / 8 && shade < 256 * 256 / 2);
@@ -87,7 +87,7 @@ TEST(CloudShadows_LieOnTheLandOnABrightDay) {
         for (size_t x = 1; x < 256; ++x) step = std::max(step, std::abs(w.picture[i * 256 + x] - w.picture[i * 256 + x - 1]));
     }
     CHECK(seam <= step + 1);
-    CHECK(step < 45);
+    CHECK(step < 56);
 }
 
 TEST(CloudShadows_StayOnTheLandWhenTheCameraMoves) {
@@ -216,13 +216,13 @@ TEST(CloudShadows_MoreCloudsThrowThem) {
                      : -1;
     };
     w.game.Ticks(120, 0.1f);
-    CHECK(About(share(), 0.5f));
+    CHECK(About(share(), 0.7f));
     CHECK(About(w.Weight("sotf-complete clouds"), 1));
     // How many layers there are: a class the fake game cannot make by itself.
     w.Param(w.Own("CloudLayer"), "layers", kRp + "ClampedIntParameter", 0);
-    w.Option("more_clouds", "0.7");
+    w.Option("more_clouds", "0.4");
     w.game.Ticks(20, 0.1f);
-    CHECK(About(share(), 0.7f, 0.02f));
+    CHECK(About(share(), 0.4f, 0.02f));
     CHECK_EQ(w.Value<int32_t>("CloudLayer", "layers"), 1);
     // At night the stars have the sky to themselves.
     w.game.frame.night = true;

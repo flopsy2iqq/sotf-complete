@@ -162,6 +162,33 @@ TEST(FastLoading_OnlyWhileAWorldLoads) {
     CHECK(StateOf(feature) == sc::runner::State::kRunning);
 }
 
+// Both features borrow the game's one lock for the frames. The player looks at
+// something else while the world loads: what the other one had written must not be
+// taken for the game's own.
+TEST(FastLoading_AndAWindowInTheBackground) {
+    Start s;
+    s.game.Only("fast_loading");
+    sc::settings::SetMode(*sc::Feature::Find("background_fps"), sc::Mode::kOn);
+    sc::runner::SettingsChanged();
+    const auto focus = [&](bool on) { s.game.SetStatic<bool>("UnityEngine.Application", "isFocused", on); };
+    focus(false);
+    s.ToTheWorld();
+    s.Run(5);
+    CHECK_EQ(s.Locked(), 60);
+    s.Busy(false);
+    s.game.EnterWorld();
+    s.Run(9, 0.5f);  // the first frames of a world are slow
+    CHECK(sc::loading::Now() == What::kWorld);
+    CHECK_EQ(s.Locked(), 60);
+    s.Run(3, 0.5f);
+    CHECK(sc::loading::Now() == What::kNothing);
+    s.Run(5);
+    CHECK_EQ(s.Locked(), 30);
+    focus(true);
+    s.Run(1);
+    CHECK_EQ(s.Locked(), -1);
+}
+
 TEST(FastLoading_SwitchedOffInTheMiddlePutsAllBack) {
     Start s;
     sc::Feature& feature = s.game.Only("fast_loading");

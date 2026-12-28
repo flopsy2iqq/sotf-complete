@@ -4,13 +4,15 @@
 // material of its own for each lake. In all of them the water is murky from the
 // first centimetre: the shader takes the depth of the water, but never less than
 // about a metre (_UnderwaterFogBoost), so at the shore, where it is ankle-deep,
-// half of what is seen is the colour of mud. Here that least depth nearly goes
-// away and the water gets a little thinner: stones and fish show at the shore, and
-// the middle of a lake stays as deep and dark as it was.
+// more than half of what is seen is the colour of mud. Here that least depth
+// nearly goes away and the water gets about three times thinner. How much of the
+// bottom is seen is e^(-density * metres of water on the way): at 2.5 m, looking
+// down at 45 degrees, that is half of it instead of a tenth, and the middle of a
+// lake, 10 m deep, stays as dark as it was. Swamps stay murkier than lakes.
 //
 // The bright net that the sun draws on the bottom gets stronger too. The shader
-// multiplies it with what is seen through the water, so it is as dark as the
-// bottom itself; it goes with the sun all the same, and at night it is the game's.
+// multiplies it with the murk of the water twice, so in clear water it would nearly
+// vanish without that. It goes with the sun: at night and in caves it is the game's.
 //
 // WATER QUALITY in the menu is nothing but two switches of this shader: with LOW
 // there is neither refraction nor that net. With the `ultra` preset, where the
@@ -31,8 +33,12 @@ SC_CLASS(Resources, "UnityEngine", "Resources");
 SC_METHOD(FindAssets, Resources, "static UnityEngine.Object[] FindObjectsOfTypeAll(System.Type)", Obj*(Obj*));
 SC_CLASS(Material, "UnityEngine", "Material");
 
-constexpr float kThinner = 0.7f;   // of the density, at full clarity
-constexpr float kShallow = 0.25f;  // of the least depth
+constexpr float kShallow = 0.25f;  // of the least depth, at full clarity
+// The density of most lakes is 0.6 to 1, of the clearest 0.2, of a swamp 3.
+float Thinner(float density, float clarity) {
+    const float clear = std::min(density, 0.22f + 0.25f * std::max(density - 0.6f, 0.0f));
+    return std::max(density + (clear - density) * clarity, density * 0.1f);
+}
 constexpr int kDaySteps = 10;      // the net of light follows the sun in steps
 // The menu writes 0 or 1 and the shader asks whether it is 0. So this is "on", and
 // a 1 that is there afterwards is the menu's.
@@ -44,15 +50,15 @@ public:
         : Feature({.id = "clear_water",
                    .section = "light",
                    .title = {"Clear water", "Прозрачная вода"},
-                   .help = {"You can see the bottom of lakes and streams near the shore, with a net of sunlight moving on "
-                            "it.",
-                            "У берега видно дно озёр и ручьёв, и по нему бегает сетка солнечного света."},
+                   .help = {"You can see the bottom of lakes and streams down to 2 or 3 metres, with a net of sunlight "
+                            "moving on it.",
+                            "Дно озёр и ручьёв видно до глубины 2–3 метров, и по нему бегает сетка солнечного света."},
                    .interval = 0.2f,
                    .bindings = &sc_bindings,
                    .needs = {light::LookReady}}) {}
 
     Option<float> clarity{this, "clarity", 1, 0, 1.4f, {"How clear the water is", "Насколько прозрачна вода"}, 0.1f};
-    Option<float> net{this, "sun_net", 1.6f, 1, 4,
+    Option<float> net{this, "sun_net", 2, 1, 4,
                       {"Net of sunlight on the bottom: how much stronger", "Сетка света на дне: во сколько раз ярче"}, 0.1f};
     Option<bool> always{this, "even_on_low", {false, false, false, true},
                         {"Refraction and that net also with WATER QUALITY on LOW",
@@ -65,21 +71,21 @@ public:
 
     void Tick(const Frame& frame) override {
         if (!Found(frame)) return;
-        const float up = frame.night ? 0 : light::LightElevation();
+        const float up = frame.night || frame.inCave ? 0 : light::LightElevation();
         const int day = static_cast<int>(SmoothStep(InverseLerp(0, 14, up)) * kDaySteps + 0.5f);
         Switches();
         if (day == day_ && clarity == clarity_ && net == net_ && forced_ == forcedBefore_) return;
         day_ = day, clarity_ = clarity, net_ = net, forcedBefore_ = forced_;
         const float sun = static_cast<float>(day) / kDaySteps;
-        const float thin = 1 - (1 - kThinner) * clarity, shallow = std::max(1 - (1 - kShallow) * clarity, 0.0f);
+        const float shallow = std::max(1 - (1 - kShallow) * clarity, 0.0f);
         // Where the menu has switched the net off, a night has none at all.
         const float bright = forced_ ? net * sun : 1 + (net - 1) * sun;
         for (Water& w : waters_) {
             Obj* m = w.material.Get();
             if (!unity::Alive(m)) continue;
-            Change(w.density, m, kDensity, thin);
-            Change(w.least, m, kLeastDepth, shallow);
-            Change(w.net, m, kNet, bright);
+            Change(w.density, m, kDensity, [&](float base) { return Thinner(base, clarity); });
+            Change(w.least, m, kLeastDepth, [&](float base) { return base * shallow; });
+            Change(w.net, m, kNet, [&](float base) { return base * bright; });
         }
     }
 
@@ -114,8 +120,9 @@ private:
         Borrowed<float> density, least, net;
     };
 
-    void Change(Borrowed<float>& value, Obj* material, int id, float factor) {
-        value.Update(unity::GetFloat(material, ids_[id]), [&](float base) { return base * factor; },
+    template <class F>
+    void Change(Borrowed<float>& value, Obj* material, int id, const F& wanted) {
+        value.Update(unity::GetFloat(material, ids_[id]), wanted,
                      [&](float v) { unity::SetFloat(material, ids_[id], v); });
     }
     void PutBack(Borrowed<float>& value, Obj* material, int id) {
@@ -151,7 +158,8 @@ private:
         list_ = {};
         if (waters_.size() >= kFew && !told_) {
             told_ = true;
-            LOGI("clear_water: %zu lakes and streams are clearer", waters_.size());
+            LOGI("clear_water: %zu lakes and streams are clearer; a density of 0.61 becomes %.2f", waters_.size(),
+                 Thinner(0.61f, clarity));
         } else if (looks_ >= 3 && waters_.size() < kFew && !told_) {
             told_ = true;
             LOGW("clear_water: only %zu lakes and streams found in this world", waters_.size());

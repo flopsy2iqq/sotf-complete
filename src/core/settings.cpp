@@ -25,7 +25,8 @@ struct Written {
     bool ok = false, folderRefuses = false;
     std::string error;
     FILETIME stamp{};
-    IniSections sections;  // what it was asked to write
+    bool otherHands = false;  // somebody had changed the file since it was read
+    IniSections sections;     // what it was asked to write
 };
 
 struct State {
@@ -122,8 +123,11 @@ void Apply(const IniFile& ini) {
 void StartWriting() {
     State& s = S();
     s.writeAt = -1;
-    s.writing = std::async(std::launch::async, [path = s.path, sections = std::exchange(s.waiting, {})]() mutable {
+    s.writing = std::async(std::launch::async, [path = s.path, read = s.stamp,
+                                                sections = std::exchange(s.waiting, {})]() mutable {
         Written w;
+        FILETIME found{};
+        w.otherHands = Stamp(path, &found) && CompareFileTime(&found, &read) != 0;
         w.ok = path.empty() || WriteIniSections(path, sections, &w.error, &w.folderRefuses);
         Stamp(path, &w.stamp);
         w.sections = std::move(sections);
@@ -152,7 +156,9 @@ bool WritingIsOver(bool wait) {
         WarnOnce("the file could not be written: " + w.error);
         WaitAgain(std::move(w.sections));
     }
-    s.stamp = w.stamp;  // our own change is not news
+    // Our own change is not news. One that the player had made by hand just before
+    // it is: both are in the file now, and Poll reads it.
+    s.stamp = w.otherHands ? FILETIME{} : w.stamp;
     return true;
 }
 

@@ -173,7 +173,7 @@ struct Disk {
     Surroundings around;
     FakeGame game;
     sc::Feature* feature;
-    explicit Disk(bool movingHead = true) {
+    explicit Disk(bool movingHead = true, std::vector<std::string> omit = {}) : game(std::move(omit)) {
         around.game = dir.Str() + L"\\game";
         around.plan = plan.wstring();
         around.engine = GetModuleHandleW(nullptr);
@@ -263,6 +263,29 @@ TEST(ReadAhead_SwitchedOffWhileListeningLeavesNothingBehind) {
     Switch(d.game, *d.feature, false);
     CHECK(!Listening());
     CHECK(!std::filesystem::exists(d.plan));
+}
+
+// In a version of the game whose loader is another one, nobody says that a world
+// loads. What was begun in the menu must not go on reading in play.
+TEST(ReadAhead_WithAnUnknownLoaderItEndsInTheWorld) {
+    Disk d(true, {"Sons.Loading.LoadScene::get_IsLoading"});
+    std::string why;
+    REQUIRE(Listen(GetModuleHandleW(nullptr), d.around.game, &why));
+    ReadLikeTheEngine(d.a, 0, 4 * kMb);
+    d.dir.Write(L"logs\\read-ahead.txt", PlanText(MakePlan(StopListening())));
+    // The thread keeps the file open until it is told to stop.
+    const auto closed = [&] {
+        const HANDLE h = CreateFileW(d.a.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (h == INVALID_HANDLE_VALUE) return false;
+        CloseHandle(h);
+        return true;
+    };
+    d.Run(3);
+    CHECK(Until([&] { return !closed(); }));
+    d.game.EnterWorld();
+    d.Run(1);
+    CHECK(Until(closed));
+    CHECK(StateOf(*d.feature) == sc::runner::State::kRunning);
 }
 
 TEST(ReadAhead_DoesNothingWithoutAMovingHead) {

@@ -5,7 +5,6 @@
 
 #include "bind.h"
 #include "hdrp.h"
-#include "light_look.h"
 
 namespace sc::look {
 namespace {
@@ -50,16 +49,17 @@ bool Burns(Obj* flicker, Obj* light) {
 
 float Linear(float gamma) { return std::pow(std::max(gamma, 0.0f), 2.2f); }
 
-Color ShineOf(Obj* light) {
+// most: how much of the light's strength is in its strongest colour.
+Color ShineOf(Obj* light, float* most) {
     const Color c = hdrp::LightColor(light);
     Color out{Linear(c.r), Linear(c.g), Linear(c.b), 1};
     if (UsesTemperature(light)) {
         const Color t = TemperatureColor(Temperature(light));
         out.r *= t.r, out.g *= t.g, out.b *= t.b;
     }
-    const float most = std::max({out.r, out.g, out.b});
-    if (most <= 0) return {1, 1, 1, 1};
-    return {out.r / most, out.g / most, out.b / most, 1};
+    *most = std::max({out.r, out.g, out.b});
+    if (*most <= 0) return {1, 1, 1, 1};
+    return {out.r / *most, out.g / *most, out.b / *most, 1};
 }
 
 }  // namespace
@@ -92,7 +92,7 @@ void Lamps::Step(const Frame& frame, float reach) {
         Obj* transform = l.transform.Get();
         l.on = unity::Alive(light) && unity::Alive(transform);
         if (!l.on) continue;
-        l.candela = hdrp::Intensity(light);
+        l.candela = hdrp::Intensity(light) * l.most;
         l.at = unity::Position(transform);
     }
 }
@@ -106,20 +106,22 @@ void Lamps::Sort(const Frame& frame, float reach) {
         l.on = l.away < reach && unity::Enabled(light) && unity::IsActive(light) && hdrp::Intensity(light) > 1;
         if (!l.on) continue;
         l.range = hdrp::Range(light);
-        l.color = ShineOf(light);
+        l.color = ShineOf(light, &l.most);
     }
     std::stable_sort(lamps_.begin(), lamps_.end(), [](const Lamp& a, const Lamp& b) { return a.away < b.away; });
 }
 
-// The inventory knows the objects in both hands; the controller sits on the
-// object itself, and the lights of a torch come with its flames.
+// The inventory knows the objects in both hands. The controllers of flashlight and
+// torch sit on the object itself, and the lights of a torch come with its flames.
+// For the lighter it is an empty holder: the game loads the lighter below it a
+// moment later.
 void Lamps::LookInHands() {
     Obj* inventory = unity::OrNull(InventoryOf());
     if (!inventory) return;
     for (Obj* item : unity::ArrayItems(HandsOf.Get(inventory))) {
         Obj* object = item ? unity::OrNull(HeldObject.Get(item)) : nullptr;
         if (!object) continue;
-        if (Obj* c = unity::GetComponent(object, Lighter)) {
+        if (Obj* c = unity::GetComponentInChildren(object, Lighter, true)) {
             Take(LighterLight.Get(c), LampKind::kInHand);
         } else if (Obj* f = unity::GetComponent(object, Flashlight)) {
             Obj* data = FlashlightLight.Get(f);
@@ -161,18 +163,6 @@ void Lamps::Reset() {
     others_.clear();
     scan_.Restart();
     handsAt_ = sortAt_ = 0;
-}
-
-float ExposureHere(const Frame& frame) {
-    if (frame.inCave || !frame.inOutsideWorld) return 5;
-    // What the game shows in the open: about 5.5 under the moon, 13.5 at noon.
-    const float day = frame.night ? 0 : SmoothStep(InverseLerp(-4, 14, light::LightElevation()));
-    return Lerp(Lerp(5.5f, 9.5f, day), Lerp(5.5f, 13.5f, day), frame.openness);
-}
-
-float OnScreen(float candela, float exposure) {
-    const float s = std::max(candela, 0.0f) / (3.1416f * 1.2f * std::exp2(exposure));
-    return s / (1 + s);
 }
 
 }  // namespace sc::look
