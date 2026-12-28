@@ -163,6 +163,28 @@ TEST(Settings_AChangeDuringAWriteIsNotLost) {
     settings::ForgetForTest();
 }
 
+// A click in the game, and in the second before it is written the player saves the
+// file in an editor: both count, and at once.
+TEST(Settings_AnEditByHandJustBeforeAWriteIsRead) {
+    settings::ForgetForTest();
+    TempDir dir(L"settings_both");
+    const auto path = dir.Write(L"a.ini", "[test]\r\n");
+    REQUIRE(settings::Open(path.wstring()));
+    settings::Poll(0);
+    settings::SetOption(g_probe.amount, 0.3);
+    settings::Poll(1);  // it is noted when to write
+    Rewrite(path, "[test]\r\ntest_probe.count=7\r\n");
+    settings::Poll(2);
+    settings::Flush();
+    CHECK(settings::Poll(4) || settings::Poll(6));
+    CHECK_EQ(static_cast<int>(g_probe.count), 7);
+    CHECK(g_probe.amount == 0.3f);
+    const std::string text = ReadAll(path);
+    CHECK(text.find("test_probe.count=7") != text.npos && text.find("test_probe.amount=0.3") != text.npos);
+    CHECK(!settings::Poll(8) && !settings::Poll(10));  // once
+    settings::ForgetForTest();
+}
+
 TEST(Settings_WhatCouldNotBeWrittenIsTriedAgain) {
     settings::ForgetForTest();
     TempDir dir(L"settings_again");
