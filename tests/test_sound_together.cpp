@@ -13,7 +13,9 @@ using namespace sc_test;
 namespace {
 
 constexpr const char* kIds[] = {"indoor_muffle", "roof_rain",     "thunder_delay", "wall_muffle",
-                                "room_echo",     "storm_house",   "wildlife_hush", "cooking_cues"};
+                                "room_echo",     "storm_house",   "wildlife_hush", "cooking_cues",
+                                "valley_echo",   "far_sounds",    "stunned_ears",  "heartbeat",
+                                "hit_weight"};
 
 void SetAll(Mode mode) {
     for (const char* id : kIds) settings::SetMode(*Feature::Find(id), mode);
