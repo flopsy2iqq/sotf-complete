@@ -25,16 +25,6 @@ namespace {
 
 SC_BINDINGS("indoor_muffle");
 
-// Every event of the banks with an object panner.
-constexpr const char* kPastTheBus[] = {
-    "event:/SotF Events/Ambient/Thunder/thunder_close",
-    "event:/SotF Events/Ambient/Thunder/thunder_close_around",
-    "event:/ambient/wind/wind_trees",
-    "event:/ambient/wind/wind_trees_optimised",
-    "event:/ambient/wind/wind_trees_small",
-    "event:/ambient/wind/wind_trees_fir",
-    "event:/ambient/wind/wind_trees_fir_optimised",
-};
 // Brooks, rapids and waterfalls outside, which the game has on other buses.
 constexpr const char* kWater[] = {
     "event:/SotF Events/Ambient/Water/river_small",
@@ -80,7 +70,7 @@ public:
                 missing_ = true;
                 return;
             }
-            for (const char* path : kPastTheBus)
+            for (const char* path : sound::kPastTheBus)
                 if (const fmod::Event event = fmod::Find(path)) past_.push_back(event);
             for (const char* path : kWater)
                 if (const fmod::Event event = fmod::Find(path)) water_.push_back(event);
