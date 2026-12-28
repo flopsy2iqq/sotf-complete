@@ -2,6 +2,7 @@
 // of real trees, that the trees are empty afterwards; and a cave, a cut tree and a
 // second magazine, which is what an evening does to it.
 #include "../src/features/life_stage.h"
+#include "../src/features/life_voice.h"
 #include "../tools/fmod_bench/bench.h"
 #include "fmod.h"
 #include "wings_world.h"
@@ -188,4 +189,30 @@ TEST(StartledCrows_LeaveNothingBehind) {
         rose += !w.Show(kMesh).empty();
     });
     CHECK_EQ(rose, 10);
+}
+
+// Looking up a sound of the game waits for its sound engine. With every animal that
+// has a voice: all of them are found before the player sees the world.
+TEST(LifeVoices_AreFoundBehindTheBlackScreen) {
+    struct Case {
+        const char *feature, *kind;
+    };
+    for (const Case& c : {Case{"startled_crows", ""}, Case{"fish_jump", ""}, Case{"dusk_bats", "bats"}, Case{"sky_birds", "geese"},
+                          Case{"sky_birds", "crows"}, Case{"distant_calls", "crows"}}) {
+        Woods w;
+        if (!w.ready) return;
+        w.lakes.push_back({-60, 60, 5, 120, 19.5f});
+        w.id = c.feature;
+        w.game.Only(c.feature);
+        w.game.frame.unseen = true;
+        w.Run(1);
+        w.game.frame.unseen = false;
+        const int before = life::Voice::Late();
+        life::Stage* stage = life::Stage::Find(c.feature);
+        REQUIRE(stage && stage->Ask(c.kind));
+        w.Run(12);
+        CHECK(!stage->Refused());
+        std::printf("  %s %s: %d looked up in front of the player\n", c.feature, c.kind, life::Voice::Late() - before);
+        CHECK_EQ(life::Voice::Late(), before);
+    }
 }

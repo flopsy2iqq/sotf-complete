@@ -48,6 +48,7 @@ public:
 
     void Tick(const Frame& frame) override {
         painter_.WarmUp(kPaint, frame);
+        for (life::Voice* voice : {&splash_, &leap_}) voice->WarmUp(frame);
         if (!frame.inOutsideWorld || frame.inCave) return Clear();
         if (frame.gameDt <= 0) return;
         if (stage_.Asked() >= 0 && !staged_ && !frame.unseen) Appear(frame);

@@ -46,6 +46,7 @@ public:
 
     void Tick(const Frame& frame) override {
         painter_.WarmUp(kPaint, frame);
+        for (life::Voice* voice : {&call_, &flap_}) voice->WarmUp(frame);
         sound::Loud& loud = sound::Loud::Get();
         loud.Update(frame);
         if (!frame.inOutsideWorld || frame.inCave) return Clear();

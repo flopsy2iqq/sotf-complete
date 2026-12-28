@@ -74,6 +74,7 @@ public:
 
     void Tick(const Frame& frame) override {
         painter_.WarmUp(kPaint, frame);
+        for (life::Voice* voice : {&geeseCall_, &crowCall_, &eagleCry_}) voice->WarmUp(frame);
         const sky::State sky = sky::Look();
         if (!sky.known || !frame.inOutsideWorld || frame.inCave) return Clear();
         // Under water nothing is to be seen, but they go on.
@@ -320,7 +321,7 @@ private:
                                life::Haze(distance, 120, kTo);
             if (!geese_.IsPlaying() && gain > 0.02f && !flock_.called) {
                 flock_.called = true;
-                geese_.Start(geeseCall_.Event(frame.now), FromThere(frame), gain);
+                geese_.Start(geeseCall_.Event(frame), FromThere(frame), gain);
             }
             geese_.Get().SetPosition(FromThere(frame));
             geese_.Get().SetVolume(gain);

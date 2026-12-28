@@ -48,6 +48,7 @@ public:
 
     void Tick(const Frame& frame) override {
         painter_.WarmUp(kPaint, frame);
+        voice_.WarmUp(frame);
         const sky::State sky = sky::Look();
         if (!sky.known || !frame.inOutsideWorld || frame.inCave) return Clear();
         if (frame.gameDt <= 0) return;
@@ -241,7 +242,7 @@ private:
             if (b.waits <= 0 && (!nearest || Distance(b.fly.at, frame.cameraPos) < Distance(nearest->fly.at, frame.cameraPos)))
                 nearest = &b;
         if (!nearest) return;
-        if (!squeak_.IsPlaying() && !squeak_.Start(voice_.Event(frame.now), nearest->fly.at, 0)) return;
+        if (!squeak_.IsPlaying() && !squeak_.Start(voice_.Event(frame), nearest->fly.at, 0)) return;
         squeak_.Get().SetPosition(nearest->fly.at);
         squeak_.Get().SetVolume(nearest->seen * 0.8f * frame.openness);
     }

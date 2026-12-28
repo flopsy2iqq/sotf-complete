@@ -37,6 +37,7 @@ public:
     Option<float> loudness{this, "volume_db", 0, -12, 6, {"Louder or quieter, dB", "Громче или тише, дБ"}, 1};
 
     void Tick(const Frame& frame) override {
+        for (life::Voice* voice : {&forest_, &loon_, &woodpecker_, &crow_}) voice->WarmUp(frame);
         const bool stays = frame.inOutsideWorld && !frame.inCave && !frame.underwater && frame.rain <= Rain::kLight &&
                            !Hushed(frame);
         if (const int kind = stage_.Asked(); kind >= 0 && !frame.unseen) {
@@ -66,7 +67,7 @@ private:
     // wildlife_hush has turned the bed of the forest down.
     bool Hushed(const Frame& frame) {
         fmod::Instance playing[4];
-        for (const fmod::Instance& bed : forest_.Event(frame.now).Instances(playing))
+        for (const fmod::Instance& bed : forest_.Event(frame).Instances(playing))
             if (bed.IsPlaying() && bed.Volume() < 0.6f) return true;
         return false;
     }
@@ -95,14 +96,14 @@ private:
         const float gain = DbToGain(loudness);
         if (what == What::kLoon) {
             // Its event goes on for ever: one call, then it fades.
-            if (!call_.Start(loon_.Event(frame.now), Near(frame), gain)) return false;
+            if (!call_.Start(loon_.Event(frame), Near(frame), gain)) return false;
             left_ = dice_.In(4.5f, 7);
         } else if (what == What::kWoodpecker) {
             // A recording without a side, so quiet that nobody asks for one.
-            if (!call_.Start(woodpecker_.Event(frame.now), Near(frame), gain * DbToGain(-9))) return false;
+            if (!call_.Start(woodpecker_.Event(frame), Near(frame), gain * DbToGain(-9))) return false;
             left_ = dice_.In(12, 22);
         } else {
-            if (!crow_.Event(frame.now)) return false;
+            if (!crow_.Event(frame)) return false;
             caws_ = static_cast<int>(dice_.In(2, 5.5f));
             next_ = 0;
             left_ = 25;
