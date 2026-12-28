@@ -36,6 +36,7 @@ SC_METHOD(SetPosition, RectTransform, "System.Void set_anchoredPosition(UnityEng
 SC_METHOD(SetSize, RectTransform, "System.Void set_sizeDelta(UnityEngine.Vector2)", void(Obj*, Vec2));
 
 constexpr float kBelow = 90;       // units of the interface under the crosshair, clear of the game's key icons
+constexpr float kRow = 34;         // units from one line to the next
 constexpr double kAgain = 2.0;
 constexpr Color kPaper{0.96f, 0.94f, 0.88f, 1};
 // What stands where, from back to front: two shadows around the words, so that
@@ -48,6 +49,14 @@ struct Look {
 constexpr Look kLooks[] = {{"sotf-complete reason shadow", {1.6f, -1.6f}, {0, 0, 0, 0.9f}},
                            {"sotf-complete reason shadow", {-1.0f, 1.0f}, {0, 0, 0, 0.7f}},
                            {"sotf-complete reason", {0, 0}, kPaper}};
+
+// Whose words stand in a row, and when they were last shown.
+struct Row {
+    const CrosshairText* who = nullptr;
+    double when = 0;
+};
+Row g_rows[4];
+constexpr double kStale = 0.5;  // s: a feature that has stopped without a word
 
 }  // namespace
 
@@ -87,11 +96,30 @@ bool CrosshairText::Create() {
         SetAnchorMax(rect, {0.5f, 0.5f});
         SetPivot(rect, {0.5f, 1});
         SetSize(rect, {900, 60});
-        SetPosition(rect, {kLooks[i].aside.x, kLooks[i].aside.y - kBelow});
     }
     shown_.clear();
     alpha_ = -1;
+    LeaveRow();
     return true;
+}
+
+void CrosshairText::TakeRow(double now) {
+    if (at_ >= 0 && g_rows[at_].who == this) {  // it does not jump while it can be read
+        g_rows[at_].when = now;
+        return;
+    }
+    int row = row_;
+    const auto taken = [&](const Row& r) { return r.who && r.who != this && std::fabs(now - r.when) < kStale; };
+    while (row + 1 < static_cast<int>(std::size(g_rows)) && taken(g_rows[row])) ++row;
+    g_rows[row] = {this, now};
+    at_ = row;
+    for (size_t i = 0; i < std::size(kLooks); ++i)
+        SetPosition(unity::GetComponent(copies_[i].object.Get(), RectTransform),
+                    {kLooks[i].aside.x, kLooks[i].aside.y - kBelow - kRow * static_cast<float>(row)});
+}
+void CrosshairText::LeaveRow() {
+    if (at_ >= 0 && g_rows[at_].who == this) g_rows[at_] = {};
+    at_ = -1;
 }
 
 bool CrosshairText::Show(const std::string& text, float alpha, double now) {
@@ -104,6 +132,7 @@ bool CrosshairText::Show(const std::string& text, float alpha, double now) {
             return false;
         }
     }
+    alpha > 0 ? TakeRow(now) : LeaveRow();
     if (alpha > 0 && text != shown_) {
         for (Copy& c : copies_) unity::SetText(c.label.Get(), text);
         shown_ = text;
@@ -124,6 +153,7 @@ void CrosshairText::Destroy() {
         c.object.Destroy();
         c.label.Reset();
     }
+    LeaveRow();
     shown_.clear();
     alpha_ = -1;
     next_ = 0;

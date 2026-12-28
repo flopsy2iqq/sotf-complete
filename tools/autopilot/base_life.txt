@@ -1,0 +1,101 @@
+# Living in a base: holders, plans, repairs and fires, one part each.
+# In a loaded world of a normal game: in a creative one that builds at once
+# plan_needs stays silent. About three minutes. The game's window has to stay in
+# front: keys are only taken there.
+#
+# STICKS below stands for the name or number of the stick holder in "build list";
+# write it there first. 96 is the holder for logs. Pictures: shots\life_*.png.
+# What the mod did is in sotf-complete.log under the name of the feature.
+
+godmode on
+enemies none
+weather clear
+time 11
+freeze_time on
+hud on
+
+# ---- storage_look: what is in a holder, from a few metres
+mark storage_look
+clearing
+build 96 4
+look at Sons.Inventory.InWorldLayoutItemGroup
+wait 1
+screenshot life_storage_look
+
+# ---- hold_store: all sticks in, all sticks out
+mark hold_store
+clearing
+give 392 20
+try build STICKS 1.6
+look at Sons.Inventory.InWorldLayoutItemGroup
+wait 1
+screenshot life_store_before
+key x 4
+wait 0.5
+screenshot life_store_full
+key e 4
+wait 0.5
+screenshot life_store_empty
+
+# ---- last_plan and fine_turn: a plan, a tap, half a turn, put away, and back
+mark last_plan, fine_turn
+clearing
+plan 96
+look at here 2
+wait 1
+screenshot life_turn_0
+key r 0.1
+wait 0.3
+screenshot life_turn_tap     # a few degrees, 7 without the feature
+key r 1.5
+wait 0.3
+screenshot life_turn_held
+plan off
+wait 1.5
+key k 0.1
+wait 1
+try expect plan on
+screenshot life_last_plan    # turned as in the picture before
+
+# ---- plan_needs: the same plan put up, with nothing in the bag
+mark plan_needs
+look at here 2
+wait 0.5
+key lmb 0.1
+wait 1.5
+look at here 2
+wait 3
+screenshot life_needs_nothing
+console spawnitem 78
+wait 4
+screenshot life_needs_log_nearby
+
+# ---- repair_info: how strong a wall is
+mark repair_info
+clearing
+build wall here 1.8 0 3
+try give repair
+try equip repair             # the repair tool
+wait 2
+screenshot life_repair_none  # "Nothing nearby is damaged"
+
+# ---- home_fires: a fire burns down while the player is away. One game hour
+# passes in a few seconds; the line is in the corner on the way back.
+mark home_fires
+clearing
+build fire 2
+look at Construction.FireStructure
+key e 1.5
+wait 4
+screenshot life_fire_lit
+freeze_time off
+teleport -300 ground 420 90
+time_speed 60
+wait 60
+time_speed 1
+goto Construction.FireStructure 1 3
+wait 4
+screenshot life_fire_back
+
+mark the end
+state
