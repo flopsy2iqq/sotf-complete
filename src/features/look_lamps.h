@@ -30,7 +30,8 @@ struct Lamp {
     bool on = false;          // shines, and is close enough
     float away = 0;           // metres from the camera
     Vec3 at{};
-    float candela = 0;        // now: fires flicker
+    float most = 1;           // of its strength, in the strongest colour
+    float candela = 0;        // now, in the strongest colour: fires flicker
 };
 
 class Lamps {
@@ -52,13 +53,5 @@ private:
     unity::Scan scan_;
     double handsAt_ = 0, sortAt_ = 0;
 };
-
-// Roughly the exposure of the picture (EV at ISO 100) at this place and hour. The
-// real one is only known to the graphics card.
-float ExposureHere(const Frame& frame);
-
-// How bright a surface one metre from the lamp is on the screen, 0..1: 1 is as
-// bright as it gets.
-float OnScreen(float candela, float exposure);
 
 }  // namespace sc::look

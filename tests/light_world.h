@@ -25,6 +25,8 @@ SC_BINDINGS("test: light");
 SC_CLASS(Volume, "UnityEngine.Rendering", "Volume");
 SC_CLASS(Component, "UnityEngine.Rendering", "VolumeComponent");
 SC_CLASS(LightClass, "UnityEngine", "Light");
+SC_CLASS(Contact, "UnityEngine.Rendering.HighDefinition", "ContactShadows");
+SC_FIELD(ContactEnable, Contact, "UnityEngine.Rendering.BoolParameter enable", Obj*);
 }  // namespace light_test
 
 struct LightWorld {
@@ -183,6 +185,11 @@ struct LightWorld {
     }
 
     // ---- The feature
+    // With the other features off as before: one that goes by the preset may be on with this one.
+    void Preset(sc::Tier tier) {
+        sc::settings::UsePreset(game.frame.tier = tier);
+        game.Only(feature.Id());
+    }
     sc::runner::State State() { return sc::runner::StatusOf(feature).state; }
     bool Runs() { return State() == sc::runner::State::kRunning; }
     void Switch(bool on) {
@@ -197,7 +204,6 @@ struct LightWorld {
             }
         CHECK(!"no such option");
     }
-    // On and off ten times: nothing may be left, neither objects nor handles.
     // The game's clouds, which know the sun and the moon.
     Obj* Sky(Obj* sunLight, Obj* moonLight) {
         const std::string cls = "Sons.Atmosphere.CloudManager";
@@ -207,6 +213,7 @@ struct LightWorld {
         game.Field<Obj*>(clouds, "_moonLight") = moonLight;
         return clouds;
     }
+    // On and off ten times: nothing may be left, neither objects nor handles.
     void LeavesNothing() {
         const auto turn = [this] {
             Switch(true);

@@ -4,17 +4,17 @@ using namespace sc_test;
 
 namespace {
 
-const std::string kSetting = "UnityEngine.Rendering.HighDefinition.BoolScalableSettingValue";
+constexpr const char* kContact = "ContactShadows";
+constexpr const char* kVolume = "sotf-complete small shadows";
 
 struct ShadowWorld : LampWorld {
     explicit ShadowWorld(std::vector<std::string> omit = {}) : LampWorld("lamp_shadows", std::move(omit)) {
-        // In the game these fields belong to its generic base class.
-        FakeClass* c = Fake()->defineClass("UnityEngine.Rendering.HighDefinition", "BoolScalableSettingValue",
-                                           "System.Object", -1);
-        Fake()->defineField(c, "m_Override", "System.Boolean", false, 0x18, 1);
-        Fake()->defineField(c, "m_UseOverride", "System.Boolean", false, 0x19, 1);
+        Obj* contact = NewComponent(kContact);
+        Param(contact, "length", kRp + "ClampedFloatParameter", 0.255f);
+        Param(contact, "thicknessScale", kRp + "ClampedFloatParameter", 0.1f);
+        Look({contact});
         game.frame.night = true;
-        sc::settings::UsePreset(game.frame.tier = sc::Tier::kHigh);
+        Preset(sc::Tier::kHigh);
     }
     // Every light has its own setting: here the level of the pipeline, which is off.
     Obj* With(Obj* light) {
@@ -68,6 +68,52 @@ TEST(LampShadows_ByDayThereAreNone) {
     w.game.frame.openness = 0.2f;
     w.game.Ticks(40, 0.1f);
     CHECK(w.Shadow(lamp));
+}
+
+// The game's ray is made for the sun: 25 cm close to the eye.
+TEST(LampShadows_NearALampTheyAreLonger) {
+    ShadowWorld w;
+    w.game.Ticks(40, 0.1f);
+    CHECK(w.OwnVolume(kVolume) == nullptr);  // without a lamp the night is the game's
+    Obj* fire = w.With(w.Campfire({4, 1, 0}));
+    w.game.Ticks(120, 0.1f);
+    CHECK(About(w.Weight(kVolume), 1));
+    CHECK(About(w.Value(kContact, "length"), 0.56f));
+    CHECK(About(w.Value(kContact, "opacity"), 1));
+    CHECK(w.Value<int32_t>(kContact, "m_SampleCount") >= 12);
+    CHECK(!w.Overrides(kContact, "enable"));
+    w.Place(fire, {13.5f, 1, 0});  // farther away there is less of it
+    w.game.Ticks(60, 0.1f);
+    CHECK(w.Weight(kVolume) > 0.2f && w.Weight(kVolume) < 0.8f);
+    w.game.Set(fire, "enabled", false);
+    w.game.Ticks(60, 0.1f);
+    CHECK(w.OwnVolume(kVolume) == nullptr);
+}
+
+// The openness of a doorway goes up and down with every step.
+TEST(LampShadows_InADoorwayTheyDoNotFlicker) {
+    ShadowWorld w;
+    w.game.frame.night = false;
+    w.game.frame.openness = 0.4f;
+    Obj* lamp = w.With(w.Bulb({3, 2, 0}));
+    w.game.Ticks(40, 0.1f);
+    CHECK(w.Small(lamp));
+    for (int i = 0; i < 30; ++i) {
+        w.game.frame.openness = i % 2 ? 0.48f : 0.56f;
+        w.game.Ticks(6, 0.1f);
+        CHECK(w.Small(lamp));
+    }
+    w.game.frame.openness = 0.7f;
+    w.game.Ticks(10, 0.1f);
+    CHECK(!w.Small(lamp));
+    for (int i = 0; i < 30; ++i) {
+        w.game.frame.openness = i % 2 ? 0.48f : 0.56f;
+        w.game.Ticks(6, 0.1f);
+        CHECK(!w.Small(lamp));
+    }
+    w.game.frame.openness = 0.4f;
+    w.game.Ticks(10, 0.1f);
+    CHECK(w.Small(lamp));
 }
 
 TEST(LampShadows_TheLighterInTheHand) {
