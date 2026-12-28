@@ -2,7 +2,9 @@
 
 All notable changes to sotf-complete. The release notes on GitHub are taken from this file.
 
-## [0.1.1] - unreleased
+## [0.1.1] - 2026-12-28
+
+Still a beta, and a big one: 101 features instead of 56. **[Compare the scenes yourself](https://flopsy2iqq.github.io/sotf-complete/)**.
 
 ### Added
 
@@ -40,6 +42,17 @@ All notable changes to sotf-complete. The release notes on GitHub are taken from
 - An edit of `sotf-complete.ini` by hand is no longer overlooked when the mod saves a setting in the same second.
 - With the window in the background, `background_fps` no longer slows down the loading of a world.
 - After the free camera had been used, the prompt with the key E showed only right beside a thing, and after several uses not at all, until the game was started again.
+
+### Install or update
+
+Close the game, unpack the zip and start `sotf-complete-setup.exe`. It finds the game through Steam, puts 0.1.1 over 0.1.0 and keeps your settings. On Linux, unpack the `-linux.tar.gz` and start `sotf-complete-setup`. [How to install](https://github.com/flopsy2iqq/sotf-complete/blob/main/docs/INSTALL.md) explains the Windows warning too.
+
+### Before you play this version
+
+- **Copy your saves first:** `%USERPROFILE%\AppData\LocalLow\Endnight\SonsOfTheForest\Saves`
+- Tried in single player with the game's build of 10 September 2026, on one computer with Windows 10 and an RTX 3080. **Not tried yet:** co-op, caves, slow computers and Linux.
+
+Found something? [Open an issue](https://github.com/flopsy2iqq/sotf-complete/issues/new/choose) and attach the log archive that the setup program makes for you.
 
 ## [0.1.0] - 2026-12-27
 
