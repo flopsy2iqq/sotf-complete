@@ -92,6 +92,7 @@ quit
 | `build at X Y Z YAW NAME` | The same at a place of your own. |
 | `build beam X Y Z YAW` | One log on the ground, its middle there, pointing to YAW. |
 | `build wall X Y Z YAW [LOGS]` | The same with LOGS more on top of it, 4 unless said, until the wall is complete. |
+| `build gate X Y Z YAW`, `build gate here [METRES] [SIDEWAYS]` | A palisade of five logs with a gate in it, across the view. Its handle: `look at Construction.DefensiveWallGateInteraction`. |
 | `build beam here [METRES] [SIDEWAYS]`, `build wall here [METRES] [SIDEWAYS] [LOGS]` | In front of the player, across the view. |
 | `clearing [METRES]` | To the nearest flat, empty and dry ground with that radius (5 unless said): new games start anywhere. A new building site: `look at built` and `expect logs` count from here. |
 | `plan NAME`, `plan off` | Takes the plan of a building in hand, as from the book; puts it away. |

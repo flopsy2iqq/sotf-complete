@@ -454,9 +454,9 @@ int32_t LayerMaskOf(std::initializer_list<const char*> names) {
     }
     return mask;
 }
-bool Raycast(Vec3 origin, Vec3 direction, float distance, int32_t mask, RaycastHit* hit) {
-    return hit ? CastHit(origin, direction, hit, distance, mask, kIgnoreTriggers)
-               : CastTest(origin, direction, distance, mask, kIgnoreTriggers);
+bool Raycast(Vec3 origin, Vec3 direction, float distance, int32_t mask, RaycastHit* hit, bool triggers) {
+    const int32_t with = triggers ? kHitTriggers : kIgnoreTriggers;
+    return hit ? CastHit(origin, direction, hit, distance, mask, with) : CastTest(origin, direction, distance, mask, with);
 }
 Obj* HitCollider(const RaycastHit& hit) { return OrNull(FromInstanceId(hit.collider)); }
 

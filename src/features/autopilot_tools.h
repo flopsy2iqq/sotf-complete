@@ -1,7 +1,7 @@
 #pragma once
 // What autopilot.cpp shares with the files that hold more of its commands:
 //   autopilot_input.cpp   look, key, menu
-//   autopilot_build.cpp   build beam, build wall, plan
+//   autopilot_build.cpp   build beam, build wall, build gate, plan
 //   autopilot_lab.cpp     global, volume, stack, field
 //   autopilot_life.cpp    animal
 //   autopilot_film.cpp    canvas, and the pictures of "record" while there is one
@@ -45,7 +45,7 @@ void LetGo();     // no key stays down; whenever a script ends
 // ---- autopilot_build.cpp
 bool BuildReady(std::string* error);
 std::vector<MoreCommand> BuildCommands();
-bool IsLogWork(const std::string& word);  // "build beam", "build wall"
+bool IsLogWork(const std::string& word);  // "build beam", "build wall", "build gate"
 bool BuildLogs(const Args& args, const Frame& frame, const Step& step);
 // The side towards the eyes, half way along, of a log these commands have put
 // up; 1 is the last one that still stands.

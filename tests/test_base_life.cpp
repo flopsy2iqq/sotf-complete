@@ -27,15 +27,15 @@ TEST(BaseLife_TwoLinesUnderTheCrosshair) {
     CHECK(first.Show("one", 1, 5010));
     CHECK(second.Show("two", 1, 5010));
     CHECK(third.Show("three", 1, 5010));
-    CHECK(rows() == (std::multiset<float>{-90, -124, -158}));
+    CHECK(rows() == (std::multiset<float>{-90, -140, -190}));
     first.Show("one", 0, 5010.1);
     second.Show("two", 1, 5010.1);  // it stays where it is read
     third.Show("three", 1, 5010.1);
-    CHECK(rows() == (std::multiset<float>{-124, -158}));
+    CHECK(rows() == (std::multiset<float>{-140, -190}));
     second.Show("two", 0, 5010.2);
     second.Show("two", 1, 5010.3);
     third.Show("three", 1, 5010.3);
-    CHECK(rows() == (std::multiset<float>{-90, -158}));
+    CHECK(rows() == (std::multiset<float>{-90, -190}));
     third.Destroy();
     first.Show("one", 1, 5012);  // the second has not been heard of for a while
     CHECK(rows() == (std::multiset<float>{-90, -90}));
@@ -53,7 +53,7 @@ TEST(BaseLife_AGameWithoutTheNames) {
         {"fine_turn", "TheForest.Player.Actions.PlayerStructurePlaceAction.SinglePlaceOperation::_rotationSpeed"},
         {"plan_needs", "Sons.Crafting.Structures.StructureCraftingNode::_craftingIngredientLinks"},
         {"repair_info", "Construction.StructureDestructionManager::_structureHealth"},
-        {"home_fires", "Construction.CookingFireNew.FuelController::get_DrainRate"},
+        {"home_fires", "Construction.CookingFireNew.FuelController::_drainRate"},
         {"open_gate", "Construction.DefensiveWallGateControl::get_IsOpen"},
     };
     for (const auto& [id, name] : gone) {

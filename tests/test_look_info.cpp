@@ -1,4 +1,5 @@
 // look_info: the words under the crosshair about what the player looks at.
+#include "fires.h"
 #include "handy_hands.h"
 
 using namespace sc_test;
@@ -14,11 +15,14 @@ constexpr const char* kCollider = "UnityEngine.Collider";
 
 SC_BINDINGS("test: look_info");
 SC_CLASS(GameObject, "UnityEngine", "GameObject");
+SC_CLASS(Flame, "Rendering", "FireParticle");
+SC_FIELD(Flames, Flame, "static System.Collections.Generic.List<Rendering.FireParticle> FireParticles", Obj*);
+SC_CLASS(Piece, "Construction", "StructureElement");
 
 struct Camp : HandyPlayer {
     Obj *focus = nullptr, *hud = nullptr;
-    double pace = 30;  // seconds of the game's day in a real one
-    Obj *fire = nullptr, *state = nullptr;
+    Fires fires{game};
+    Obj *fire = nullptr, *burning = nullptr;  // the object and its CookingFireNew
 
     explicit Camp(std::vector<std::string> omit = {}) : HandyPlayer(std::move(omit)) {
         REQUIRE(sc_bindings.Resolve(nullptr));
@@ -31,17 +35,9 @@ struct Camp : HandyPlayer {
             Under(hud, game.NewGameObject("message", {"TMPro.TextMeshProUGUI"}));
         game.On("Sons.Gameplay.Grabber.Grabber::get_IsFocused", [this](Call& c) { c.Return(focus != nullptr); });
         game.On("Sons.Gameplay.Grabber.Grabber::get_FocusedCollider", [this](Call& c) { c.Return(focus); });
-        game.On("Sons.Environment.TimeOfDayHolder::GetTimeOfDayDelta", [this](Call& c) { c.Return(pace * game.frame.dt); });
-        game.On("Construction.CookingFireNew.FuelController::get_DrainRate", [](Call& c) { c.Return(0.05f); });
-
         fire = game.NewGameObject("Fire", {kFire});
-        state = game.New("Construction.CookingFireNew.FireSaveData");
-        game.Field<bool>(state, "<IsLit>k__BackingField") = true;
-        game.Field<float>(state, "<Fuel>k__BackingField") = 300;
-        game.Field<float>(state, "<FuelDrainRate>k__BackingField") = 1;
-        Obj* burning = game.Component(fire, kFire);
-        game.Field<Obj*>(burning, "_saveData") = state;
-        game.Field<Obj*>(burning, "_fuel") = game.New("Construction.CookingFireNew.FuelController");
+        burning = game.Component(fire, kFire);
+        fires.Light(burning, 300);
         feature = &game.Only("look_info");
         game.Ticks(130);  // over the first seconds, which nobody sees
     }
@@ -52,6 +48,15 @@ struct Camp : HandyPlayer {
     void LookAt(Obj* object) {
         focus = object ? game.Component(Under(object, game.NewGameObject("collider", {kCollider})), kCollider) : nullptr;
         game.Ticks(40);
+    }
+    // The fire's flames, at a place in the world; the game lists those that burn.
+    void Burn(Vec3 at) {
+        Obj* piece = game.NewGameObject("FirePiece", {"Construction.StructureElement"});
+        Under(piece, fire);
+        Obj* flames = Under(piece, game.NewGameObject("Flames", {"Rendering.FireParticle"}));
+        game.Set(game.Component(flames, "UnityEngine.Transform"), "position", at);
+        game.StaticField<Obj*>("Rendering.FireParticle", "FireParticles") =
+            game.List({game.Component(flames, "Rendering.FireParticle")});
     }
     std::string Says() {
         for (Obj* go : sc::unity::FindAll(GameObject, true))
@@ -88,19 +93,78 @@ TEST(LookInfo_AFireSaysHowLong) {
     Camp c;
     CHECK_EQ(c.Says(), "");
     c.LookAt(c.fire);
-    // 300 of fuel, 0.05 for a second of the day, 30 of those in a real one: 200 s
+    // 300 of fuel, 0.0533 for a second of the day, 30 of those in a real one: 188 s
     CHECK_EQ(c.Says(), "Burns for 3 min more");
-    c.pace = 60;  // the days of this world pass faster
+    c.fires.pace = 60;  // the days of this world pass faster
     c.game.Ticks(400);
     CHECK_EQ(c.Says(), "Burns for 2 min more");
-    c.game.Field<float>(c.state, "<Fuel>k__BackingField") = 60;
+    c.fires.Fuel(c.burning) = 60;
     c.game.Ticks(60);
     CHECK_EQ(c.Says(), "Burns for 20 s more");
     c.LookAt(nullptr);
     CHECK_EQ(c.Says(), "");
-    c.game.Field<bool>(c.state, "<IsLit>k__BackingField") = false;
+    c.fires.Lit(c.burning) = false;
     c.LookAt(c.fire);
     CHECK_EQ(c.Says(), "");
+}
+
+TEST(LookInfo_RainAndStonesChangeHowLong) {
+    Camp c;
+    c.game.frame.rain = sc::Rain::kLight;
+    c.fires.raining = true;
+    c.LookAt(c.fire);
+    CHECK_EQ(c.Says(), "Burns for 55 s more");
+    c.fires.Stones(c.burning) = 0.25f;
+    c.game.Ticks(60);
+    CHECK_EQ(c.Says(), "Burns for 4 min more");
+}
+
+// The game's own key reaches 1.7 m. One sees a fire from further away.
+TEST(LookInfo_AFireOneLooksAtFromAFewSteps) {
+    Camp c;
+    // The eye is at 1.7 m; the fire is 2.8 m away from it.
+    c.Burn({0, 0, 2.2f});
+    c.game.frame.cameraForward = sc::Normalized(Vec3{0, -1.7f, 2.2f});
+    c.game.Ticks(40);
+    CHECK_EQ(c.Says(), "Burns for 3 min more");
+    c.game.frame.cameraForward = sc::Normalized(Vec3{0, -1.4f, 2.2f});  // the flames, not the wood
+    c.game.Ticks(40);
+    CHECK_EQ(c.Says(), "Burns for 3 min more");
+    // Food on it, as soon as the key reaches that, and the fire again afterwards.
+    c.LookAt(c.Food(1800, 3600));
+    CHECK_EQ(c.Says(), "Done in 60 s");
+    c.LookAt(nullptr);
+    CHECK_EQ(c.Says(), "Burns for 3 min more");
+    c.game.frame.cameraForward = {0, 0, 1};
+    c.game.Ticks(40);
+    CHECK_EQ(c.Says(), "");
+    c.game.frame.cameraPos.z -= 4;  // a few steps back
+    c.game.frame.playerPos.z -= 4;
+    c.game.frame.cameraForward = sc::Normalized(Vec3{0, -1.7f, 6.2f});
+    c.game.Ticks(40);
+    CHECK_EQ(c.Says(), "");
+}
+
+TEST(LookInfo_NoWordsBeforeAFreeCamera) {
+    Camp c;
+    c.Burn({0, 0, 12});
+    c.game.frame.cameraPos = {0, 1.7f, 10};
+    c.game.frame.cameraForward = sc::Normalized(Vec3{0, -1.7f, 2});
+    c.game.Ticks(40);
+    CHECK_EQ(c.Says(), "");
+    c.game.frame.playerPos = {0, 0, 10};  // the same view of a player who stands there
+    c.game.Ticks(40);
+    CHECK_EQ(c.Says(), "Burns for 3 min more");
+}
+
+TEST(LookInfo_NothingWhileTheDayStandsStill) {
+    Camp c;
+    c.fires.pace = 0;
+    c.LookAt(c.fire);
+    CHECK_EQ(c.Says(), "");
+    c.fires.pace = 30;
+    c.game.Ticks(60);
+    CHECK_EQ(c.Says(), "Burns for 3 min more");
 }
 
 TEST(LookInfo_FoodOnTheFireComesFirst) {

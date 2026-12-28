@@ -97,6 +97,11 @@ struct World : BuildWorld {
                 all.push_back(game.Component(go, "TMPro.TextMeshProUGUI"));
         return all;
     }
+    sc::Obj* Ground() {
+        for (sc::Obj* go : sc::unity::FindAll(GameObject, true))
+            if (sc::unity::Name(go) == "sotf-complete reason ground" && sc::unity::IsActive(go)) return go;
+        return nullptr;
+    }
     size_t Lines() {
         size_t n = 0;
         for (sc::Obj* go : sc::unity::FindAll(GameObject, true))
@@ -140,20 +145,34 @@ TEST(BuildReason_NamesAndMarksTheThingInTheWay) {
 }
 
 // The words stand on grass, leaves and snow.
-TEST(BuildReason_TheWordsHaveADarkShadow) {
+TEST(BuildReason_TheWordsStandOnADarkGround) {
     World w;
+    Obj* white = w.game.New("UnityEngine.Texture2D");
+    w.game.On("UnityEngine.Texture2D::get_whiteTexture", [=](Call& c) { c.Return(white); });
+    w.game.On("TMPro.TMP_Text::get_preferredWidth", [](Call& c) { c.Return(300.0f); });
+    w.game.On("TMPro.TMP_Text::get_preferredHeight", [](Call& c) { c.Return(34.0f); });
     sc::Obj* rock = w.Solid("rock", nullptr, {}, "Default");
     w.RedPlan();
     w.Meets(rock, 55);
-    CHECK_EQ(w.Shadows().size(), 2u);
+    CHECK_EQ(w.Shadows().size(), 1u);
     for (sc::Obj* shadow : w.Shadows()) {
         CHECK_EQ(sc::Il2CppApi::Get().StringText(w.game.Get<sc::Obj*>(shadow, "text")), w.Says());
         const auto c = w.game.Get<sc::Color>(shadow, "color");
         CHECK(c.r == 0 && c.g == 0 && c.b == 0 && c.a > 0.5f);
     }
+    // And on a dark ground, as wide as they are: a shadow alone is lost on snow.
+    sc::Obj* ground = w.Ground();
+    REQUIRE(ground);
+    const auto c = w.game.Get<sc::Color>(w.game.Component(ground, "UnityEngine.UI.RawImage"), "color");
+    CHECK(c.r == 0 && c.g == 0 && c.b == 0 && c.a > 0.45f && c.a < 0.7f);
+    sc::Obj* rect = sc::unity::TransformOf(ground);
+    const auto size = w.game.Get<sc::Vec2>(rect, "sizeDelta");
+    CHECK(size.x > 310 && size.x < 350);
+    CHECK(size.y > 34 && size.y < 50);
     w.game.Field<bool>(w.operation, "<HasValidPlacementTarget>k__BackingField") = true;
     w.game.Ticks(20);
     CHECK_EQ(w.Shadows().size(), 0u);
+    CHECK(!w.Ground());
 }
 
 TEST(BuildReason_AtOnceWhenTheKeyIsPressed) {

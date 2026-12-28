@@ -6,17 +6,20 @@
 // game only shares those that are items, and this one is none.
 //
 // The game's save knows nothing of them. They are in marks.txt in the mod's
-// folder, each with the id the game gives a world, so every world has its own.
+// folder, each with the id the game gives a world, so every world has its own:
+// the setting "UID" of the save. A guest's own is a new one every time; they
+// have the id of the co-op game, which stays the same for the host's world.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
-#include <fstream>
+#include <optional>
 #include <sstream>
 
 #include "feature.h"
 #include "handy_keys.h"
 #include "host.h"
+#include "ini.h"
 
 namespace sc {
 std::wstring& MarksFolderForTest() {
@@ -43,7 +46,8 @@ SC_FIELD(OnlyInArea, Locator, "System.Boolean _usePlayerAreaMask", bool);
 SC_FIELD(LocatorOn, Locator, "System.Boolean _isActive", bool);
 SC_ENUM(kIconOnly, "Sons.Gameplay.GPS.GPSLocator.Style.IconOnly", 2);
 SC_CLASS(Setup, "Sons.Gameplay.GameSetup", "GameSetupManager");
-SC_METHOD(GameId, Setup, "static System.String GetGameId()", Obj*());
+SC_METHOD(Setting, Setup, "static System.String GetSetting(System.String, System.String)", Obj*(Obj*, Obj*));
+SC_METHOD(CoopId, Setup, "static System.String GetGameId()", Obj*());
 
 // Pictures of the game's own list: a cross that nothing else uses, the yellow
 // house, a heart, the flag of a log sled.
@@ -71,10 +75,10 @@ public:
 
     void Tick(const Frame& frame) override {
         key_.Read(key);
-        if (key_.Pressed() && !world_.empty() && handy::PlayerActs(frame)) Toggle(frame);
+        if (key_.Pressed() && handy::PlayerActs(frame)) Toggle(frame);
         if (frame.now < next_) return;
         next_ = frame.now + 1;
-        if (world_.empty() && !Read()) return;
+        Read(frame);
         // The game drops what is on the map when its scenes change, and the
         // pictures come with the first locator of the world.
         for (Mark& mark : marks_)
@@ -82,10 +86,8 @@ public:
     }
 
     void Reset() override {
-        for (Mark& mark : marks_) mark.object.Destroy();
-        marks_.clear();
+        Forget();
         icons_.Reset();
-        world_.clear();
         key_.Forget();
         next_ = 0;
     }
@@ -97,9 +99,17 @@ private:
         unity::OwnObject object;
     };
 
-    static std::filesystem::path File() {
+    static std::wstring File() {
         const std::wstring& test = MarksFolderForTest();
         return std::filesystem::path(test.empty() ? host::ModDir() : test) / L"marks.txt";
+    }
+    // Empty when there is none yet; nullopt when there is one that cannot be read.
+    static std::optional<std::string> Load() {
+        unsigned long code = 0;
+        auto text = ReadText(File(), &code);
+        if (!text && (code == 2 || code == 3)) return "";  // no such file, no such folder
+        if (!text) LOG_LIMITED(Warn, 3, "way_mark: marks.txt cannot be read, error %lu; it is left as it is", code);
+        return text;
     }
 
     // A line is: the world, the picture, the place.
@@ -109,41 +119,68 @@ private:
                std::isfinite(mark->at.x + mark->at.y + mark->at.z);
     }
 
-    bool Read() {
-        Obj* id = GameId();
-        world_ = id ? Il2CppApi::Get().StringText(id) : "";
-        std::replace_if(world_.begin(), world_.end(), [](unsigned char c) { return c <= ' '; }, '_');
-        if (world_.empty()) return false;
-        std::ifstream in(File());
-        for (std::string line, world; std::getline(in, line);) {
+    static std::string WorldId(const Frame& frame) {
+        const auto& api = Il2CppApi::Get();
+        Obj* id = frame.IsHost() ? Setting(api.NewString("UID"), nullptr) : CoopId();
+        std::string text = id ? api.StringText(id) : "";
+        std::replace_if(text.begin(), text.end(), [](unsigned char c) { return c <= ' '; }, '_');
+        return text;
+    }
+
+    void Forget() {
+        for (Mark& mark : marks_) mark.object.Destroy();
+        marks_.clear();
+        world_.clear();
+    }
+
+    // Asked again and again: a new game has an id of its own until the save is read.
+    void Read(const Frame& frame) {
+        const std::string world = WorldId(frame);
+        if (world.empty() || world == world_) return;
+        Forget();
+        const auto text = Load();
+        if (!text) return;
+        world_ = world;
+        std::istringstream in(*text);
+        for (std::string line, owner; std::getline(in, line);) {
             Mark mark{};
-            if (Parse(line, &world, &mark) && world == world_ && marks_.size() < kMost) marks_.push_back(std::move(mark));
+            if (Parse(line, &owner, &mark) && owner == world_ && marks_.size() < kMost) marks_.push_back(std::move(mark));
         }
         LOGI("way_mark: %zu marks in this world", marks_.size());
-        return true;
     }
 
     // The other worlds' lines stay as they are.
     void Write() const {
-        std::string others;
-        {
-            std::ifstream in(File());
-            Mark mark{};
-            for (std::string line, world; std::getline(in, line);)
-                if (Parse(line, &world, &mark) && world != world_) others += line + '\n';
+        const auto before = Load();
+        if (!before) return;  // the next mark writes this one, too
+        std::string text;
+        std::istringstream in(*before);
+        Mark mark{};
+        for (std::string line, owner; std::getline(in, line);) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (Parse(line, &owner, &mark) && owner != world_) text += line + "\r\n";
         }
-        std::ofstream out(File(), std::ios::trunc);
-        out << others;
         for (const Mark& m : marks_) {
             char line[128];
-            std::snprintf(line, sizeof(line), " %d %.2f %.2f %.2f\n", m.picture, m.at.x, m.at.y, m.at.z);
-            out << world_ << line;
+            std::snprintf(line, sizeof(line), " %d %.2f %.2f %.2f\r\n", m.picture, m.at.x, m.at.y, m.at.z);
+            text += world_ + line;
         }
-        out.flush();
-        if (!out) LOG_LIMITED(Warn, 1, "way_mark: marks.txt cannot be written; the marks are gone with this game");
+        std::string error;
+        if (!WriteText(File(), text, &error))
+            LOG_LIMITED(Warn, 3, "way_mark: marks.txt cannot be written: %s", error.c_str());
     }
 
     void Toggle(const Frame& frame) {
+        if (world_.empty()) Read(frame);
+        if (world_.empty()) {
+            const bool named = !WorldId(frame).empty();
+            LOG_LIMITED(Warn, 3, "way_mark: no mark: %s",
+                        named ? "marks.txt cannot be read" : "the game has no id for this world");
+            handy::Tell(frame, named ? Text{"Not marked: marks.txt cannot be read", "Не отмечено: файл marks.txt не читается"}
+                                     : Text{"Not marked: the game has no name for this world",
+                                            "Не отмечено: игра не назвала этот мир"}, 4);
+            return;
+        }
         const auto here = std::find_if(marks_.begin(), marks_.end(), [&](const Mark& m) {
             return std::hypot(m.at.x - frame.playerPos.x, m.at.z - frame.playerPos.z) < kSamePlace;
         });

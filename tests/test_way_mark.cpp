@@ -1,4 +1,6 @@
 // way_mark: marks on the GPS, kept for each world by itself.
+#include <windows.h>
+
 #include <fstream>
 
 #include "handy_hands.h"
@@ -14,14 +16,19 @@ using sc::Vec3;
 namespace {
 
 constexpr const char* kLocator = "Sons.Gameplay.GPS.GPSLocator";
+constexpr const char* kSetup = "Sons.Gameplay.GameSetup.GameSetupManager";
 
 SC_BINDINGS("test: way_mark");
 SC_CLASS(Locator, "Sons.Gameplay.GPS", "GPSLocator");
+SC_CLASS(Setup, "Sons.Gameplay.GameSetup", "GameSetupManager");
+SC_METHOD(GetText, Setup, "static System.String GetSetting(System.String, System.String)", Obj*(Obj*, Obj*));
+SC_METHOD(GameId, Setup, "static System.String GetGameId()", Obj*());
 
 struct Map : HandyPlayer {
     TempDir folder{L"marks"};
     Obj *cave = nullptr, *icons = nullptr;
-    std::string world = "ab12 cd";
+    std::string world = "ab12 cd";  // of the save; every game has one, a guest a new one each time
+    std::string lobby;              // of the last co-op game since the start of the program
 
     explicit Map(std::vector<std::string> omit = {}) : HandyPlayer(std::move(omit)) {
         REQUIRE(sc_bindings.Resolve(nullptr));
@@ -30,7 +37,12 @@ struct Map : HandyPlayer {
         cave = game.Component(game.NewGameObject("CaveEntrance", {kLocator}), kLocator);
         game.Field<Obj*>(cave, "_locatorIcons") = icons;
         game.StaticField<Obj*>(kLocator, "_activeLocators") = game.List({cave});
-        game.On("Sons.Gameplay.GameSetup.GameSetupManager::GetGameId", [this](Call& c) { c.Return(game.String(world.c_str())); });
+        game.On(std::string(kSetup) + "::GetSetting", [this](Call& c) {
+            if (c.count == 2 && c.resultSize == sizeof(Obj*) && sc::Il2CppApi::Get().StringText(c.Arg<Obj*>(0)) == "UID")
+                c.Return(world.empty() ? c.Arg<Obj*>(1) : game.String(world.c_str()));
+        });
+        game.On(std::string(kSetup) + "::GetGameId",
+                [this](Call& c) { c.Return(lobby.empty() ? nullptr : game.String(lobby.c_str())); });
         feature = &game.Only("way_mark");
         game.Ticks(3, 0.5f);
     }
@@ -50,6 +62,18 @@ struct Map : HandyPlayer {
         std::ifstream in(std::filesystem::path(folder.Str()) / L"marks.txt");
         return {std::istreambuf_iterator<char>(in), {}};
     }
+    // Nobody else can read the file while this is held.
+    struct Lock {
+        HANDLE file;
+        explicit Lock(const Map& m)
+            : file(CreateFileW((std::filesystem::path(m.folder.Str()) / L"marks.txt").c_str(), GENERIC_READ, 0, nullptr,
+                               OPEN_EXISTING, 0, nullptr)) {
+            REQUIRE(file != INVALID_HANDLE_VALUE);
+        }
+        ~Lock() { CloseHandle(file); }
+        Lock(const Lock&) = delete;
+        Lock& operator=(const Lock&) = delete;
+    };
     void Restart() {
         Switch(false);
         Switch(true);
@@ -96,6 +120,78 @@ TEST(WayMark_EveryWorldKeepsItsOwn) {
     CHECK_EQ(m.Marks().size(), 1u);
     CHECK(m.File().find("other 0 -50.00") != std::string::npos);
     CHECK(m.File().find("ab12_cd 0 100.00") == std::string::npos);
+}
+
+TEST(WayMark_AfterACoopGameTheWorldIsStillItsOwn) {
+    Map m;
+    m.lobby = "friends";  // the game keeps it until it is closed
+    m.Restart();
+    m.Mark(100);
+    CHECK(m.File().find("ab12_cd 0 100.00") != std::string::npos);
+    CHECK(m.File().find("friends") == std::string::npos);
+}
+
+TEST(WayMark_AGuestsMarksBelongToTheHostsWorld) {
+    Map m;
+    m.lobby = "friends";
+    m.game.frame.role = sc::Role::kClient;
+    m.Restart();
+    m.Mark(100);
+    CHECK(m.File().find("friends 0 100.00") != std::string::npos);
+    m.world = "another one";  // the next evening
+    m.Restart();
+    CHECK_EQ(m.Marks().size(), 1u);
+}
+
+TEST(WayMark_SaysSoWhenTheWorldHasNoName) {
+    Map m;
+    m.world.clear();
+    m.Restart();
+    m.Mark(100);
+    CHECK(m.Marks().empty());
+    REQUIRE(!m.told.empty());
+    CHECK(m.told.back().starts_with("Not marked"));
+    CHECK(m.File().empty());
+}
+
+TEST(WayMark_TheNameMayComeLate) {
+    Map m;
+    m.Mark(100);
+    m.world = "new game";  // until the save is read, a new game has a name of its own
+    m.Restart();
+    CHECK(m.Marks().empty());
+    m.world = "ab12 cd";
+    m.game.Ticks(4, 0.5f);
+    CHECK_EQ(m.Marks().size(), 1u);
+}
+
+TEST(WayMark_AFileThatCannotBeReadIsNotReplaced) {
+    Map m;
+    m.Mark(100);
+    m.world = "other";
+    m.Restart();
+    m.Mark(200);
+    const std::string before = m.File();
+    {
+        const Map::Lock lock(m);
+        m.Restart();
+        m.Mark(300);
+        CHECK(m.told.back().starts_with("Not marked"));
+    }
+    CHECK_EQ(m.File(), before);
+    m.game.Ticks(4, 0.5f);
+    CHECK_EQ(m.Marks().size(), 1u);
+    {
+        const Map::Lock lock(m);  // and when it is in use later, only the writing waits
+        m.Mark(300);
+        CHECK_EQ(m.Marks().size(), 2u);
+    }
+    CHECK_EQ(m.File(), before);
+    m.Mark(400);
+    CHECK(m.File().find("ab12_cd 0 100.00") != std::string::npos);
+    CHECK(m.File().find("other 0 200.00") != std::string::npos);
+    CHECK(m.File().find("other 0 300.00") != std::string::npos);
+    CHECK(m.File().find("other 0 400.00") != std::string::npos);
 }
 
 TEST(WayMark_ABrokenFileIsNoTrouble) {

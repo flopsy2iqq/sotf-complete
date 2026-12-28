@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cstring>
 #include <set>
 
 #include "bind.h"
@@ -25,6 +26,32 @@ using namespace sc;
 
 FakeGame* g_game = nullptr;
 const FakeFunctions* g_fake = nullptr;
+
+// An address of its own for every function of the game, as in the real one. The
+// stubs are shared by all functions of one type (and the linker folds more of
+// them), so two features with a hook on different functions would otherwise sit
+// on the same code. Kept for good, as hooks are.
+void* AddressOf(const std::string& function, void* stub) {
+    static auto* known = new std::map<std::string, uint8_t*>();
+    static uint8_t* free = nullptr;
+    static size_t left = 0;
+    uint8_t*& at = (*known)[function];
+    if (at) return at;
+    constexpr size_t kEach = 32, kBlock = 1 << 16;
+    if (left < kEach) {
+        free = static_cast<uint8_t*>(VirtualAlloc(nullptr, kBlock, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+        left = free ? kBlock : 0;
+        if (!free) return stub;
+    }
+    // A nop as long as a jump, for the hook to take away, and jmp [rip].
+    constexpr uint8_t kCode[] = {0x0F, 0x1F, 0x44, 0x00, 0x00, 0xFF, 0x25, 0, 0, 0, 0};
+    std::memcpy(free, kCode, sizeof(kCode));
+    std::memcpy(free + sizeof(kCode), &stub, sizeof(stub));
+    at = free;
+    free += kEach;
+    left -= kEach;
+    return at;
+}
 
 FakeObject* F(Obj* o) { return reinterpret_cast<FakeObject*>(o); }
 std::string S(std::string_view v) { return std::string(v); }
@@ -232,7 +259,8 @@ void FakeGame::Build(const std::vector<std::string>& omit) {
             if (const auto* m = dynamic_cast<const MethodBase*>(b)) {
                 std::string params;
                 for (int i = 0; i < s.count; ++i) params += (i ? ";" : "") + S(s.params[static_cast<size_t>(i)]);
-                g_fake->defineMethod(c, name.c_str(), type.c_str(), params.c_str(), s.isStatic, m->TestStub());
+                g_fake->defineMethod(c, name.c_str(), type.c_str(), params.c_str(), s.isStatic,
+                                     AddressOf(full + "::" + S(b->Literal()), m->TestStub()));
                 continue;
             }
             const auto* f = dynamic_cast<const FieldBase*>(b);
