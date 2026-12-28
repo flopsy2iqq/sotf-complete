@@ -14,6 +14,11 @@
 // the book now. Everything from there on, where the plan may stand and what it
 // costs, is the game's.
 //
+// Emptying the hands is not always putting away: a hang glider falls to the
+// ground, as does everything else the game marks so, and nearly everything when
+// there is no backpack (PlayerInventory.UnequipItemAtSlot). Then the key only
+// says that the arms are full.
+//
 // Which plan was the last is seen while it is in the hand. Moving a finished
 // thing and putting down a radio or a target use the same function, but say "not
 // more than one": those are nothing the book would give.
@@ -58,11 +63,21 @@ SC_ENUM(kIdle, "TheForest.Items.Inventory.PlayerInventory.HandEquipState.Idle", 
 SC_METHOD(Owns, InventoryClass, "System.Boolean Owns(System.Int32)", bool(Obj*, int32_t));
 SC_METHOD(MayTakeInLeft, InventoryClass, "System.Boolean CanEquipItemInLeftHand(System.Int32)", bool(Obj*, int32_t));
 SC_METHOD(EmptyHands, InventoryClass, "System.Void StashHeldItems(System.Boolean, System.Boolean)", void(Obj*, bool, bool));
+SC_METHOD(RightHand, InventoryClass, "Sons.Inventory.ItemInstance get_RightHandItem()", Obj*(Obj*));
+SC_METHOD(LeftHand, InventoryClass, "Sons.Inventory.ItemInstance get_LeftHandItem()", Obj*(Obj*));
+SC_CLASS(Instance, "Sons.Inventory", "ItemInstance");
+SC_METHOD(DataOf, Instance, "Sons.Items.Core.ItemData get_Data()", Obj*(Obj*));
+SC_CLASS(ItemData, "Sons.Items.Core", "ItemData");
+SC_FIELD(ItemId, ItemData, "System.Int32 _id", int32_t);
+SC_FIELD(NeverStored, ItemData, "System.Boolean _canNotBeStored", bool);
+SC_FIELD(DropsAlways, ItemData, "System.Boolean _alwaysDropOnUnequip", bool);
 SC_CLASS(Building, "TheForest.Player.Actions", "PlayerStructureCraftingAction");
 SC_FIELD(AtAPlan, Building, "System.Boolean <InBuildMode>k__BackingField", bool);
 SC_METHOD(LeavePlan, Building, "System.Void ExitBuildMode()", void(Obj*));
 
 constexpr int32_t kBook = 552;  // the building book: PlayerInventory.ToggleBook asks for this one
+constexpr int32_t kBackpack = 402;
+constexpr int32_t kStaysWithout = 380;  // the one thing the game puts away without a backpack, too
 constexpr float kLook = 0.1f;   // s between two looks at the plan in the hand
 
 class LastPlan final : public Feature {
@@ -136,6 +151,17 @@ private:
         if (Length(ahead) > 0.1f) facing_ = Normalized(ahead);
     }
 
+    // Whether something in the hands would end on the ground.
+    static bool WouldFall(Obj* inventory) {
+        const bool backpack = Owns(inventory, kBackpack);
+        for (Obj* held : {RightHand(inventory), LeftHand(inventory)}) {
+            Obj* item = held ? unity::OrNull(DataOf(held)) : nullptr;
+            if (!item) continue;
+            if (DropsAlways.Get(item) || NeverStored.Get(item) || (!backpack && ItemId.Get(item) != kStaysWithout)) return true;
+        }
+        return false;
+    }
+
     void TakeAgain(const Frame& frame, Obj* action) {
         if (frame.unseen || frame.constructing || !handy::PlayerActs(frame)) return;
         Obj* plan = unity::OrNull(plan_.Get());
@@ -143,11 +169,11 @@ private:
             handy::Tell(frame, {"Take a plan from the book first", "Сначала возьмите чертёж из книги"}, 3);
             return;
         }
-        if (build::ArmsFull(frame.now)) {  // opening the book would let them fall
+        Obj* inventory = build::Inventory();
+        if (build::ArmsFull(frame.now) || (inventory && WouldFall(inventory))) {
             handy::Tell(frame, {"Your arms are full", "Руки заняты"}, 2);
             return;
         }
-        Obj* inventory = build::Inventory();
         Obj* character = unity::OrNull(Character());
         if (!inventory || !character || !OnGround.Get(character) || HandState.Get(inventory) != kIdle ||
             !Owns(inventory, kBook) || !MayTakeInLeft(inventory, kBook))

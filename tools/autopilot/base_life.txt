@@ -3,9 +3,9 @@
 # plan_needs stays silent. About three minutes. The game's window has to stay in
 # front: keys are only taken there.
 #
-# STICKS below stands for the name or number of the stick holder in "build list";
-# write it there first. 96 is the holder for logs. Pictures: shots\life_*.png.
-# What the mod did is in sotf-complete.log under the name of the feature.
+# 29 is the holder for sticks, 96 the one for logs ("build list" writes them all
+# into the log). Pictures: shots\life_*.png. What the mod did is in
+# sotf-complete.log under the name of the feature.
 
 godmode on
 enemies none
@@ -14,28 +14,59 @@ time 11
 freeze_time on
 hud on
 
-# ---- storage_look: what is in a holder, from a few metres
+# ---- storage_look: what is in a holder, from a few metres. An empty one is four
+# posts with air between them, and the eye goes through the middle.
 mark storage_look
-clearing
-build 96 4
-look at Sons.Inventory.InWorldLayoutItemGroup
+clearing 8
+build 29 3
 wait 1
-screenshot life_storage_look
-
-# ---- hold_store: all sticks in, all sticks out
-mark hold_store
-clearing
+goto Sons.Inventory.InWorldLayoutItemGroup 1 6
+look at Sons.Inventory.InWorldLayoutItemGroup
+wait 1.5
+screenshot life_look_empty_6m   # "Stick 0 of 30"
+goto Sons.Inventory.InWorldLayoutItemGroup 1 1.6
+look at Sons.Inventory.InWorldLayoutItemGroup
+try give 402                    # without the backpack nothing is taken out
 give 392 20
-try build STICKS 1.6
-look at Sons.Inventory.InWorldLayoutItemGroup
 wait 1
-screenshot life_store_before
 key x 4
 wait 0.5
+goto Sons.Inventory.InWorldLayoutItemGroup 1 5
+look at Sons.Inventory.InWorldLayoutItemGroup
+wait 1.5
+screenshot life_look_filled_5m  # "Stick 20 of 30"
+goto Sons.Inventory.InWorldLayoutItemGroup 1 6.5
+look at Sons.Inventory.InWorldLayoutItemGroup
+wait 1.5
+screenshot life_look_filled_6m
+goto Sons.Inventory.InWorldLayoutItemGroup 1 9
+look at Sons.Inventory.InWorldLayoutItemGroup
+wait 1.5
+screenshot life_look_too_far    # nothing: more than the 7 m of the setting
+
+# ---- hold_store: all sticks out, all sticks in, and letting go in the middle
+mark hold_store
+goto Sons.Inventory.InWorldLayoutItemGroup 1 1.6
+look at Sons.Inventory.InWorldLayoutItemGroup
+wait 1
 screenshot life_store_full
 key e 4
 wait 0.5
 screenshot life_store_empty
+key x 1
+wait 0.5
+screenshot life_store_some     # some sticks, and none more after the key went up
+key x 0.1
+wait 0.5
+screenshot life_store_one_more # a single press still puts in one
+key x 4
+wait 0.5
+screenshot life_store_again    # 20 again: none was made and none was lost
+
+# The same with ammunition, which goes in by tens. A shelf shows its places to a
+# thing that is put on it by hand, so this part wants a person: put 9 mm rounds
+# on a shelf (build 51 is the wall shelf) until three are left in the bag, press
+# X once more, and take all out again. The number is the one from before.
 
 # ---- last_plan and fine_turn: a plan, a tap, half a turn, put away, and back
 mark last_plan, fine_turn
@@ -57,7 +88,8 @@ wait 1
 try expect plan on
 screenshot life_last_plan    # turned as in the picture before
 
-# ---- plan_needs: the same plan put up, with nothing in the bag
+# ---- plan_needs: the same plan put up, with nothing in the bag. The line stands
+# under the game's icons; when the last thing is found it says so for two seconds.
 mark plan_needs
 look at here 2
 wait 0.5
@@ -74,16 +106,34 @@ screenshot life_needs_log_nearby
 mark repair_info
 clearing
 build wall here 1.8 0 3
+wait 1
 try give repair
 try equip repair             # the repair tool
 wait 2
 screenshot life_repair_none  # "Nothing nearby is damaged"
 
+# ---- open_gate: a gate that is left open
+mark open_gate
+clearing 8
+try build gate here 2
+wait 1
+look at Construction.DefensiveWallGateInteraction
+wait 0.5
+screenshot life_gate_shut
+key e 0.1
+wait 3
+screenshot life_gate_open
+teleport 1130 ground -520 90
+wait 2
+screenshot life_gate_left      # "You left a gate open" in the corner
+
 # ---- home_fires: a fire burns down while the player is away. One game hour
-# passes in a few seconds; the line is in the corner on the way back.
+# passes in a few seconds; the line is in the corner on the way back. The log
+# says "follows the first fire" within a second after it is lit.
 mark home_fires
 clearing
 build fire 2
+wait 1
 look at Construction.FireStructure
 key e 1.5
 wait 4

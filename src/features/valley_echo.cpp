@@ -41,6 +41,7 @@ public:
                             "cliffs around you: strong in open country, not at all in a dense forest or indoors.",
                             "Выстрелы, взрывы, падающие деревья и удары топора возвращаются эхом от холмов и скал "
                             "вокруг: на просторе сильно, в густом лесу и в помещении эха нет."},
+                   .everyFrame = true,
                    .bindings = &sc_bindings,
                    .needs = {fmod::Ready},
                    .yields = {compat::kSoundPhysics}}) {}
@@ -54,6 +55,7 @@ public:
         space.Update(frame);
         loud.Update(frame);
         sound::TickAll(&echoes_, frame);
+        rehearsal_.Tick(frame);
         const float open = frame.inCave || frame.underwater || space.Underground() ? 0 : space.Exposure();
         if (open < 0.3f) return;
         Look(frame);
@@ -63,6 +65,7 @@ public:
     void Reset() override {
         for (sound::Distant& echo : echoes_) echo.Stop();
         echoes_.clear();
+        rehearsal_.Stop();
         hills_ = found_ = {};
         ray_ = 0;
         looking_ = known_ = false;
@@ -161,6 +164,7 @@ private:
     }
 
     std::vector<sound::Distant> echoes_;
+    sound::Rehearsal rehearsal_;
     std::array<Hill, kRays> hills_{}, found_{};
     Vec3 eye_{};
     int ray_ = 0;

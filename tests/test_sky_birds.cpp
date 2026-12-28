@@ -30,7 +30,7 @@ TEST(SkyBirds_AFlockComesFromAfarAndGoes) {
     Sky w;
     w.sky.Sun(10);
     REQUIRE(w.Wait(kMesh, 200));
-    CHECK(w.Nearest() > 180);  // it does not appear overhead
+    CHECK(w.Nearest() > 140);  // it does not appear overhead
     float nearest = 1e9f, most = 0;
     Vec3 last = WingsWorld::Middle(w.Show(kMesh));
     int seconds = 0;
@@ -43,14 +43,14 @@ TEST(SkyBirds_AFlockComesFromAfarAndGoes) {
         nearest = std::min(nearest, Distance(middle, w.game.frame.cameraPos));
         for (const Seen& s : shown) {
             most = std::max(most, s.alpha);
-            CHECK(s.Middle().y > WingsWorld::kGround + 8);
+            CHECK(s.Middle().y > WingsWorld::kGround + 6);
         }
         // Whole birds come and go at the edge, but nobody jumps in the middle.
         if (nearest < 150 && Length(middle - last) > 3) CHECK(Distance(middle, w.game.frame.cameraPos) > 170);
         last = middle;
     }
     CHECK(seconds < 90 * 30);
-    CHECK(nearest < 110);
+    CHECK(nearest < 75);
     CHECK(most > 0.95f);
 }
 
@@ -80,11 +80,11 @@ TEST(SkyBirds_ABirdOfPreyCirclesAtNoon) {
     Vec3 last{};
     w.Watch(40, [&](const std::vector<Seen>& shown) {
         const Vec3 at = shown.empty() ? Vec3{} : WingsWorld::Middle(shown);
-        // One alone, and not the last of a flock: a bird of prey is as wide as 1.3 m.
+        // One alone, and not the last of a flock: a bird of prey is drawn 2.6 m wide.
         float wide = 0;
         for (const Seen& s : shown)
             for (const Vec3& p : s.at) wide = std::max(wide, Distance(p, at));
-        if (wide < 0.55f || wide > 0.9f) {
+        if (wide < 1.1f || wide > 1.75f) {
             last = {};
             return;
         }
@@ -94,7 +94,7 @@ TEST(SkyBirds_ABirdOfPreyCirclesAtNoon) {
             turned += std::fabs(std::remainder(now - yaw, 6.2831853f));
             yaw = now;
             circled += 0.1f;
-            CHECK(at.y > WingsWorld::kGround + 20);
+            CHECK(at.y > WingsWorld::kGround + 16);
         }
         last = at;
     });
@@ -112,13 +112,13 @@ TEST(SkyBirds_GeeseOnlyInAutumnAndSpring) {
         int south = 0;
         Vec3 last{};
         w.Watch(20, [&](const std::vector<Seen>& shown) {
-            if (shown.size() < 8 * 5) {
+            // By the colour of their wings, from above or from below: nobody else in a flock has it.
+            if (shown.size() < 8 * 5 || shown[0].color.r < 0.06f || shown[0].color.r > 0.09f) {
                 last = {};
                 return;
             }
             const Vec3 at = WingsWorld::Middle(shown);
-            // 14 m/s is the speed of geese, and nobody else's.
-            if (last.y > 0 && Length(at - last) > 1.32f && Length(at - last) < 1.48f) south += at.z < last.z;
+            if (last.y > 0) south += at.z < last.z;
             last = at;
         });
         if (season == sc::Season::kAutumn) CHECK(south > 200);
@@ -163,8 +163,8 @@ TEST(SkyBirds_CheapOnLow) {
         w.sky.Sun(10);
         size_t most = 0;
         w.Watch(12, [&](const std::vector<Seen>& shown) { most = std::max(most, shown.size()); });
-        if (tier == sc::Tier::kLow) CHECK(most <= 16 * 8);
-        CHECK(most <= 40 * 8 + 8 * 21);
+        if (tier == sc::Tier::kLow) CHECK(most <= 18 * 8);
+        CHECK(most <= 46 * 8 + 8 * 21);
     }
 }
 

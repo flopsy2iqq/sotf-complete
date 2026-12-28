@@ -5,10 +5,14 @@
 // and then onto a stone or a log to spread their wings in the sun. They give way
 // when the player comes close.
 //
+// They are twice the size of real ones and keep to where the player looks, a few
+// steps away: a true one eight metres off is four pixels wide.
+//
 // The game has butterflies only as a rare event: a single one that settles on the
 // player. These are pictures only and never touch anybody (life_creatures.h).
 #include "life_flight.h"
 #include "life_places.h"
+#include "life_stage.h"
 #include "life_wings.h"
 #include "sky_fx.h"
 
@@ -17,9 +21,13 @@ namespace {
 
 SC_BINDINGS("butterflies");
 
-constexpr float kLeave = 15;      // metres from the player at which one is forgotten
+constexpr float kLeave = 11;      // metres from the player at which one is forgotten
+constexpr float kNearest = 2.5f, kFarthest = 6;  // metres from the player to its flowers
 constexpr size_t kForest = 7;     // so many trees within 14 m are a forest
-constexpr life::Paint kPaint{.name = "sotf-complete butterflies", .most = 24 * 14, .thick = 0.2f};
+constexpr size_t kMost = 24;
+constexpr float kStaged = 60;     // seconds they stay for the autopilot
+constexpr life::Paint kPaint{.name = "sotf-complete butterflies", .most = static_cast<int>(kMost) * 14, .usual = 8 * 14,
+                             .thick = 0.2f, .lean = 0.7f};
 
 class Butterflies final : public Feature {
 public:
@@ -41,6 +49,8 @@ public:
         if (!frame.inOutsideWorld || frame.inCave) return Clear();
         if (frame.gameDt <= 0) return;
         look_ -= frame.gameDt;
+        staged_ = std::max(staged_ - frame.gameDt, 0.0f);
+        if (stage_.Asked() >= 0 && !frame.unseen && painter_.Make(kPaint, frame.now)) Appear(frame);
         if (look_ <= 0) {
             look_ = 3;
             wanted_ = Wanted(frame);
@@ -64,7 +74,7 @@ public:
     void Reset() override {
         Clear();
         painter_.Destroy();
-        look_ = comes_ = 0;
+        look_ = comes_ = staged_ = 0;
         wanted_ = 0;
         told_ = false;
     }
@@ -73,14 +83,45 @@ private:
     struct Butterfly {
         life::Flyer fly;
         Vec3 home{}, target{}, heading{0, 0, 1};
-        float ground = 0, size = 0.03f, change = 0, seen = 0;
+        float ground = 0, size = 0.06f, change = 0, seen = 0;
+        float behind = 0;    // seconds the player has been looking elsewhere
         float sits = 0;      // seconds it stays where it is
         bool lands = false;  // the target is a place to sit
         bool leaves = false;
         size_t look = 0;
     };
 
+    Butterfly New(Vec3 over, float ground) {
+        Butterfly b;
+        b.home = {over.x, ground, over.z};
+        b.ground = ground;
+        b.fly.at = b.target = {over.x, ground + dice_.In(0.5f, 1.6f), over.z};
+        b.size = dice_.In(0.056f, 0.072f);  // from 10 to 13 cm across
+        b.look = std::min(static_cast<size_t>(dice_.Next() * 5), life::kButterflies.size() - 1);
+        b.fly.beat = dice_.In(0, 6.28f);
+        return b;
+    }
+
+    // For the autopilot: one of each colour in front of the camera.
+    void Appear(const Frame& frame) {
+        all_.clear();
+        staged_ = kStaged;
+        look_ = 0;
+        for (size_t i = 0; i < life::kButterflies.size(); ++i) {
+            const Vec3 spot = sky::Ahead(frame, dice_, 0.5f, 2.3f, 3.6f);
+            RaycastHit hit;
+            Butterfly b = New(spot, sky::Below(spot, 0.5f, 6, &hit) ? hit.point.y : frame.playerPos.y);
+            b.fly.at.y = b.target.y = std::clamp(b.fly.at.y, frame.cameraPos.y - 1.2f, frame.cameraPos.y + 0.3f);
+            b.look = i;
+            b.seen = 1;
+            all_.push_back(b);
+        }
+        const Butterfly& first = all_.front();
+        stage_.Shown(static_cast<int>(all_.size()), "butterflies", Distance(first.fly.at, frame.cameraPos), 1.84f * first.size);
+    }
+
     size_t Wanted(const Frame& frame) {
+        if (staged_ > 0) return life::kButterflies.size();
         const float season = frame.season == Season::kSummer ? 1.0f : frame.season == Season::kSpring ? 0.8f
                              : frame.season == Season::kAutumn ? 0.3f : 0.0f;
         const sky::State sky = sky::Look();
@@ -90,7 +131,7 @@ private:
             return 0;
         life::Treetops(frame.playerPos, 14, kForest, &trees_);
         if (trees_.size() >= kForest) return 0;
-        return std::min(static_cast<size_t>(ByTier(frame.tier, 2, 3, 4, 6) * season * amount + 0.5f), size_t{24});
+        return std::min(static_cast<size_t>(ByTier(frame.tier, 2, 4, 5, 7) * season * amount + 0.5f), kMost);
     }
 
     void Come(const Frame& frame) {
@@ -102,21 +143,18 @@ private:
             return;
         }
         comes_ -= frame.gameDt;
-        if (here == wanted_ || comes_ > 0 || all_.size() >= 24) return;
-        comes_ = dice_.In(0.5f, 4);
-        const Vec3 spot = sky::Ahead(frame, dice_, 1.0f, 5, 11);
+        if (here == wanted_ || comes_ > 0 || all_.size() >= kMost) return;
+        comes_ = dice_.In(0.3f, 2);
+        const Vec3 spot = sky::Ahead(frame, dice_, 0.9f, 3.5f, 7);
         RaycastHit hit;
         if (!sky::Below(spot, 2.5f, 8, &hit) || life::InWater(hit.point + Vec3{0, 0.1f, 0})) return;
         if (!painter_.Make(kPaint, frame.now)) return;
-        Butterfly b;
-        b.home = hit.point;
-        b.ground = hit.point.y;
-        b.fly.at = b.target = hit.point + Vec3{0, dice_.In(0.4f, 1.4f), 0};
-        b.size = dice_.In(0.024f, 0.038f);
-        b.look = std::min(static_cast<size_t>(dice_.Next() * 5), life::kButterflies.size() - 1);
-        b.fly.beat = dice_.In(0, 6.28f);
-        all_.push_back(b);
-        if (!told_) LOGI("butterflies: the first one %.0f m away, at most %zu", Distance(b.fly.at, frame.cameraPos), wanted_);
+        all_.push_back(New(hit.point, hit.point.y));
+        if (!told_) {
+            const float distance = Distance(all_.back().fly.at, frame.cameraPos);
+            LOGI("butterflies: the first one %.0f m away: %.0f pixels; at most %zu", distance,
+                 life::PixelsWide(1.84f * all_.back().size, distance), wanted_);
+        }
         told_ = true;
     }
 
@@ -124,12 +162,20 @@ private:
         b.lands = false;
         b.change = dice_.In(0.35f, 1.3f);
         // Its flowers move on slowly, and it stays with the player for a while.
-        b.home = b.home + dice_.Sideways() * 0.5f;
-        const Vec3 spot = b.home + dice_.Sideways() * dice_.In(0.3f, 2.6f);
+        b.home = b.home + dice_.Sideways() * 0.4f;
+        const Vec3 off{b.home.x - frame.cameraPos.x, 0, b.home.z - frame.cameraPos.z};
+        const Vec3 ahead = Normalized({frame.cameraForward.x, 0, frame.cameraForward.z});
+        const float distance = Length(off);
+        if (distance < kNearest || distance > kFarthest || Dot(off, ahead) < distance * 0.7f) {
+            // Out of the picture: the best flowers are always in it.
+            const Vec3 back = ahead * 4.2f - off;
+            b.home = b.home + back * std::min(1.6f / std::max(Length(back), 0.1f), 1.0f);
+        }
+        const Vec3 spot = b.home + dice_.Sideways() * dice_.In(0.3f, 1.7f);
         RaycastHit hit;
         if (!sky::Below({spot.x, b.fly.at.y, spot.z}, 1.6f, 6, &hit)) return;
         b.ground = hit.point.y;
-        b.target = hit.point + Vec3{0, dice_.In(0.25f, 1.5f), 0};
+        b.target = hit.point + Vec3{0, dice_.In(0.4f, 1.7f), 0};
         // On the ground the grass would swallow it; a stone, a log or a wall will do.
         static const int32_t terrain = unity::LayerMaskOf({"Terrain"});
         Obj* collider = unity::HitCollider(hit);
@@ -143,7 +189,10 @@ private:
 
     void Fly(Butterfly& b, const Frame& frame) {
         const float dt = frame.gameDt;
-        b.leaves |= Distance(b.fly.at, frame.cameraPos) > kLeave;
+        // Who has been left behind is replaced by one in front.
+        const Vec3 from = b.fly.at - frame.cameraPos;
+        b.behind = Dot(from, frame.cameraForward) < 0 ? b.behind + dt : 0;
+        b.leaves |= Length(from) > kLeave || b.behind > 4;
         b.seen = MoveTowards(b.seen, b.leaves ? 0.0f : 1.0f, dt / 1.2f);
         b.fly.beat += dt * 6.2831853f * 9.5f;
         const Vec3 off = b.fly.at - (frame.playerPos + Vec3{0, 1.1f, 0});
@@ -173,7 +222,7 @@ private:
             b.change = 0;
             return;
         }
-        Vec3 wanted = Normalized(way) * std::min(close ? 2.6f : 1.35f, 0.15f + left * 2.5f);
+        Vec3 wanted = Normalized(way) * std::min(close ? 2.6f : 1.6f, 0.15f + left * 2.5f);
         // Every beat throws it up a little, and to one side.
         const float jump = b.lands && left < 0.5f ? 0.15f : 0.8f;
         const float x = std::sin(b.fly.beat * 0.23f), z = std::cos(b.fly.beat * 0.19f);
@@ -190,12 +239,14 @@ private:
         painter_.Hide();
     }
 
+    life::Stage stage_{"butterflies", {"butterflies"}};
     life::Painter painter_;
     life::Canvas canvas_;
     life::Dice dice_;
     std::vector<Butterfly> all_;
     std::vector<life::Treetop> trees_;
     float look_ = 0, comes_ = 0;
+    float staged_ = 0;  // seconds they still stay for the autopilot
     size_t wanted_ = 0;
     bool told_ = false;
 };

@@ -10,8 +10,8 @@ constexpr const char* kMesh = "sotf-complete bats";
 
 struct Dusk : WingsWorld {
     Dusk() : WingsWorld("dusk_bats") {
-        sky.Sun(-4);
-        game.frame.hour = 20;
+        sky.Sun(2);
+        game.frame.hour = 18;
     }
     size_t Bats() { return (Show(kMesh).size() + 19) / 20; }
 };
@@ -20,7 +20,7 @@ struct Dusk : WingsWorld {
 TEST(DuskBats_HuntOverTheClearing) {
     Dusk w;
     w.Seconds(60);
-    CHECK_EQ(w.Bats(), size_t{5});
+    CHECK_EQ(w.Bats(), size_t{6});
     float nearest = 99, farthest = 0;
     for (int i = 0; i < 1200; ++i) {
         const auto before = w.Show(kMesh);
@@ -36,14 +36,14 @@ TEST(DuskBats_HuntOverTheClearing) {
     }
     CHECK(nearest > 1.2f);
     CHECK(farthest < 40);
-    w.sky.Sun(-20);  // the night
+    w.sky.Sun(-5);  // the sky is black by now
     w.Seconds(20);
     CHECK_EQ(w.Bats(), size_t{0});
     CHECK(!w.sky.Shown(kMesh));
 }
 
 TEST(DuskBats_NotByDayInRainInWinterOrUnderARoof) {
-    for (int c = 0; c < 6; ++c) {
+    for (int c = 0; c < 7; ++c) {
         Dusk w;
         if (c == 0) w.sky.Sun(20);
         if (c == 1) w.game.frame.rain = sc::Rain::kLight;
@@ -51,6 +51,7 @@ TEST(DuskBats_NotByDayInRainInWinterOrUnderARoof) {
         if (c == 3) w.game.frame.openness = 0.1f;
         if (c == 4) w.land = false;
         if (c == 5) w.game.frame.wind = 0.9f;
+        if (c == 6) w.sky.Sun(-8);
         w.Seconds(40);
         CHECK_EQ(w.Bats(), size_t{0});
     }
@@ -72,14 +73,14 @@ TEST(DuskBats_AStreamLeavesTheCaveOnce) {
         w.Seconds(0.5f);
         most = std::max(most, w.Bats());
     }
-    CHECK(most > 14);
+    CHECK(most > 20);
     w.Seconds(30);
     CHECK_EQ(w.Bats(), size_t{0});
     w.Seconds(60);
     CHECK_EQ(w.Bats(), size_t{0});  // not again this evening
     w.sky.Sun(40);
     w.Seconds(10);
-    w.sky.Sun(-4);
+    w.sky.Sun(1);
     w.Seconds(12);
     CHECK(w.Bats() > 3);  // the next one
     w.game.frame.inCave = true;  // into the cave they came from

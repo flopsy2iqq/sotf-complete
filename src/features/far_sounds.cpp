@@ -35,6 +35,7 @@ public:
                             "the later. Explosions carry much farther than before.",
                             "Далёкий выстрел, взрыв или падение дерева слышно позже, чем видно, и глухо: чем "
                             "дальше, тем позже. Взрывы слышны гораздо дальше, чем раньше."},
+                   .everyFrame = true,
                    .bindings = &sc_bindings,
                    .needs = {fmod::Ready}}) {}
 
@@ -47,6 +48,7 @@ public:
         loud.Update(frame);
         loud.DirectIsLate(frame.now, carry);
         sound::TickAll(&copies_, frame);
+        rehearsal_.Tick(frame);
         for (size_t i = 0; i < held_.size();) {
             if (Step(&held_[i], frame)) {
                 ++i;
@@ -68,6 +70,7 @@ public:
         held_.clear();
         for (sound::Distant& copy : copies_) copy.Stop();
         copies_.clear();
+        rehearsal_.Stop();
     }
 
 private:
@@ -125,6 +128,7 @@ private:
 
     std::vector<Held> held_;
     std::vector<sound::Distant> copies_;
+    sound::Rehearsal rehearsal_;
     bool told_ = false;
 };
 

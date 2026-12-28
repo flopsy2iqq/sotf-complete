@@ -631,7 +631,7 @@ private:
     bool More(const Args& a, const Frame& f) {
         const std::string& name = commands_[next_].words[0];
         if (name == "look" && camera_.Held()) Fail("the film camera has the view; \"cam off\" comes first");
-        for (const auto& list : {InputCommands(), BuildCommands(), LabCommands(), FilmCommands()})
+        for (const auto& list : {InputCommands(), BuildCommands(), LabCommands(), LifeCommands(), FilmCommands()})
             for (const MoreCommand& m : list)
                 if (name == m.name) return m.run(a, f, Now());
         Fail("nobody knows the command " + name);
@@ -1232,7 +1232,8 @@ const std::vector<Autopilot::Entry>& Autopilot::Table() {
         {"equip", 1, 1, 10, true, &A::Equip, "equip ITEM"},
         {"build", 1, 7, 60, true, &A::Build,
          "build list | fire | tarp | RECIPE | prefab NAME, then [METRES]; build at X Y|ground Z YAW NAME; "
-         "build beam|wall X Y|ground Z YAW [LOGS]; build beam|wall here [METRES] [SIDEWAYS] [LOGS]"},
+         "build beam|wall X Y|ground Z YAW [LOGS]; build beam|wall here [METRES] [SIDEWAYS] [LOGS]; "
+         "build gate X Y|ground Z YAW; build gate here [METRES] [SIDEWAYS]"},
         {"find", 1, 2, 10, true, &A::FindNear, "find CLASS [AMOUNT]"},
         {"console", 1, 12, 10, true, &A::ConsoleLine, "console COMMAND [ARGUMENTS]"},
         {"feature", 2, 2, 10, false, &A::SetFeature, "feature ID|all on|off|always|preset"},
@@ -1249,7 +1250,7 @@ const std::vector<Autopilot::Entry>& Autopilot::Table() {
         {"quit", 0, 0, 10, false, &A::Quit, "quit"},
     };
     static const bool more = [] {
-        for (const auto& list : {InputCommands(), BuildCommands(), LabCommands(), FilmCommands()})
+        for (const auto& list : {InputCommands(), BuildCommands(), LabCommands(), LifeCommands(), FilmCommands()})
             for (const MoreCommand& m : list) table->push_back({m.name, m.least, m.most, m.limit, m.world, &A::More, m.usage});
         return true;
     }();

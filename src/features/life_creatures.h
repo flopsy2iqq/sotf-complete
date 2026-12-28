@@ -4,7 +4,7 @@
 // picture of it can be made without the game (docs/DEVELOPING.md).
 //
 // An animal is drawn at its place in the world, turned the way it flies, with its
-// wings where the beat has them. At the sizes at which they are seen, 5 to 100
+// wings where the beat has them. At the sizes at which they are seen, 10 to 100
 // pixels, the outline and the movement of the wings are all that counts.
 //
 // Colours are shares of light that is thrown back, in linear light: the game's
@@ -81,6 +81,13 @@ inline Body Facing(Vec3 at, Vec3 way, float bank, float size) {
 
 // ---- Birds. Everything is measured in half wingspans, so size is that in metres.
 
+// They are drawn larger than life: at its true size a crow over the next trees is
+// a dot of ten pixels, and with its wings up or down only half as wide.
+inline constexpr float kLargerBirds = 1.7f;
+
+// Too small in the picture for all its triangles: less than 12 pixels for one wing.
+inline bool Coarse(float size, float distance) { return size * 49 < distance; }
+
 struct BirdLook {
     float half;        // half the wingspan, metres
     float chord;       // how broad the wing is at the body
@@ -106,20 +113,20 @@ inline constexpr BirdLook kCrow{.half = 0.48f, .chord = 0.36f, .wrist = 0.46f, .
 inline constexpr BirdLook kGoose{.half = 0.82f, .chord = 0.30f, .wrist = 0.48f, .swept = 0.24f, .blunt = 0.15f,
                                  .neck = 0.72f, .tail = 0.40f, .girth = 0.115f, .slim = 0.36f, .fan = 0.09f, .rise = 0.05f, .beat = 0.55f,
                                  .hertz = 3.9f,
-                                 .back = {0.105f, 0.08f, 0.055f, 1}, .belly = {0.34f, 0.30f, 0.25f, 1},
-                                 .wing = {0.10f, 0.078f, 0.055f, 1}, .under = {0.15f, 0.13f, 0.11f, 1},
+                                 .back = {0.105f, 0.08f, 0.055f, 1}, .belly = {0.16f, 0.14f, 0.115f, 1},
+                                 .wing = {0.08f, 0.062f, 0.044f, 1}, .under = {0.065f, 0.055f, 0.045f, 1},
                                  .tip = {0.035f, 0.03f, 0.026f, 1}, .head = {0.012f, 0.012f, 0.012f, 1}};
 inline constexpr BirdLook kSmallBird{.half = 0.25f, .chord = 0.42f, .wrist = 0.42f, .swept = 0.30f, .blunt = 0.12f,
                                      .neck = 0.42f, .tail = 0.60f, .girth = 0.15f, .slim = 0.72f, .fan = 0.10f, .rise = 0.05f,
                                      .beat = 0.95f, .hertz = 7.5f,
-                                     .back = {0.05f, 0.042f, 0.034f, 1}, .belly = {0.17f, 0.14f, 0.11f, 1},
-                                     .wing = {0.045f, 0.038f, 0.031f, 1}, .under = {0.12f, 0.10f, 0.08f, 1},
+                                     .back = {0.05f, 0.042f, 0.034f, 1}, .belly = {0.08f, 0.066f, 0.052f, 1},
+                                     .wing = {0.045f, 0.038f, 0.031f, 1}, .under = {0.05f, 0.042f, 0.034f, 1},
                                      .tip = {0.025f, 0.021f, 0.018f, 1}, .head = {0.04f, 0.034f, 0.028f, 1}};
 inline constexpr BirdLook kHawk{.half = 0.66f, .chord = 0.44f, .wrist = 0.44f, .swept = 0.08f, .blunt = 0.30f,
                                 .neck = 0.34f, .tail = 0.56f, .girth = 0.10f, .slim = 0.68f, .fan = 0.22f, .rise = 0.17f, .beat = 0.5f,
                                 .hertz = 2.4f,
-                                .back = {0.07f, 0.045f, 0.027f, 1}, .belly = {0.30f, 0.24f, 0.17f, 1},
-                                .wing = {0.065f, 0.042f, 0.026f, 1}, .under = {0.27f, 0.22f, 0.165f, 1},
+                                .back = {0.07f, 0.045f, 0.027f, 1}, .belly = {0.17f, 0.13f, 0.09f, 1},
+                                .wing = {0.065f, 0.042f, 0.026f, 1}, .under = {0.13f, 0.10f, 0.07f, 1},
                                 .tip = {0.02f, 0.015f, 0.012f, 1}, .head = {0.07f, 0.045f, 0.027f, 1}};
 
 // beat: where its wings are, in radians of the beat. power 0: it glides, 1: it
@@ -200,7 +207,7 @@ inline void DrawBird(Canvas& canvas, const Body& body, const BirdLook& look, flo
 // is half its wingspan.
 
 inline void DrawBat(Canvas& canvas, const Body& body, float beat, float alpha) {
-    constexpr Color kSkin{0.020f, 0.015f, 0.013f, 1}, kFur{0.026f, 0.019f, 0.015f, 1};
+    constexpr Color kSkin{0.008f, 0.006f, 0.005f, 1}, kFur{0.010f, 0.008f, 0.006f, 1};
     const float arm = 0.15f + 0.85f * std::sin(beat), hand = arm + 0.65f * std::sin(beat - 1.0f);
     const float fold = 0.5f * std::max(std::cos(beat), 0.0f);
     const float lift = -0.10f * std::sin(beat);
@@ -232,11 +239,11 @@ struct ButterflyLook {
     Color inner, outer, body;
 };
 inline constexpr std::array<ButterflyLook, 5> kButterflies{{
-    {{0.80f, 0.62f, 0.10f, 1}, {0.72f, 0.50f, 0.06f, 1}, {0.05f, 0.04f, 0.02f, 1}},     // brimstone
-    {{0.76f, 0.76f, 0.68f, 1}, {0.52f, 0.52f, 0.47f, 1}, {0.05f, 0.05f, 0.05f, 1}},     // white
-    {{0.70f, 0.24f, 0.04f, 1}, {0.035f, 0.02f, 0.015f, 1}, {0.03f, 0.02f, 0.015f, 1}},  // tortoiseshell
-    {{0.16f, 0.27f, 0.70f, 1}, {0.05f, 0.06f, 0.12f, 1}, {0.04f, 0.04f, 0.06f, 1}},     // blue
-    {{0.10f, 0.055f, 0.03f, 1}, {0.42f, 0.33f, 0.17f, 1}, {0.03f, 0.02f, 0.015f, 1}},   // mourning cloak
+    {{0.95f, 0.78f, 0.05f, 1}, {0.92f, 0.66f, 0.03f, 1}, {0.05f, 0.04f, 0.02f, 1}},     // brimstone
+    {{0.92f, 0.92f, 0.86f, 1}, {0.84f, 0.84f, 0.78f, 1}, {0.05f, 0.05f, 0.05f, 1}},     // white
+    {{0.95f, 0.34f, 0.02f, 1}, {0.72f, 0.17f, 0.01f, 1}, {0.03f, 0.02f, 0.015f, 1}},    // copper
+    {{0.22f, 0.45f, 0.96f, 1}, {0.13f, 0.28f, 0.90f, 1}, {0.04f, 0.04f, 0.06f, 1}},     // blue
+    {{0.90f, 0.12f, 0.04f, 1}, {0.95f, 0.72f, 0.38f, 1}, {0.03f, 0.02f, 0.015f, 1}},    // red, with a light edge
 }};
 
 // open: radians between a wing and the ground; 0 lies flat, 1.5 stands up.
@@ -261,21 +268,22 @@ inline void DrawButterfly(Canvas& canvas, const Body& body, const ButterflyLook&
 }
 
 // ---- A dragonfly. 18 triangles; size is its length. The wings beat too fast for
-// the eye: each is a blur between two places.
+// the eye: each is a blur between two places. It is twice as stout as a real one,
+// whose body would be thinner than a pixel.
 
 struct DragonflyLook {
     Color body, tail;
 };
 inline constexpr std::array<DragonflyLook, 4> kDragonflies{{
-    {{0.05f, 0.13f, 0.20f, 1}, {0.05f, 0.24f, 0.46f, 1}},   // blue
-    {{0.06f, 0.16f, 0.06f, 1}, {0.09f, 0.30f, 0.12f, 1}},   // green
-    {{0.20f, 0.05f, 0.03f, 1}, {0.48f, 0.08f, 0.035f, 1}},  // red
-    {{0.13f, 0.09f, 0.03f, 1}, {0.30f, 0.21f, 0.06f, 1}},   // brown
+    {{0.05f, 0.34f, 0.62f, 1}, {0.05f, 0.46f, 0.96f, 1}},  // blue
+    {{0.12f, 0.50f, 0.12f, 1}, {0.16f, 0.80f, 0.20f, 1}},  // green
+    {{0.60f, 0.10f, 0.03f, 1}, {0.95f, 0.13f, 0.03f, 1}},  // red
+    {{0.62f, 0.38f, 0.05f, 1}, {0.95f, 0.66f, 0.06f, 1}},  // gold
 }};
 
 inline void DrawDragonfly(Canvas& canvas, const Body& body, const DragonflyLook& look, float beat, float alpha) {
     const Color thorax = Shade(look.body, 1, alpha), tail = Shade(look.tail, 1, alpha);
-    const Color wing{0.75f, 0.80f, 0.82f, 0.30f * alpha}, tip{0.55f, 0.60f, 0.62f, 0.16f * alpha};
+    const Color wing{0.85f, 0.90f, 0.93f, 0.48f * alpha}, tip{0.75f, 0.82f, 0.86f, 0.30f * alpha};
     for (int pair = 0; pair < 2; ++pair) {
         const float up = 0.28f * std::sin(beat + 1.6f * static_cast<float>(pair)) + 0.06f, z = pair ? 0.20f : 0.29f;
         for (const float side : {-1.0f, 1.0f}) {
@@ -296,11 +304,11 @@ inline void DrawDragonfly(Canvas& canvas, const Body& body, const DragonflyLook&
     };
     for (int turn = 0; turn < 2; ++turn) {
         const float x = turn ? 0.0f : 1.0f, y = turn ? 1.0f : 0.0f;
-        strip(x, y, 0.42f, 0.12f, 0.045f, 0.045f, thorax, thorax);
-        strip(x, y, 0.12f, -0.58f, 0.024f, 0.019f, tail, tail);
+        strip(x, y, 0.42f, 0.12f, 0.085f, 0.075f, thorax, thorax);
+        strip(x, y, 0.12f, -0.58f, 0.052f, 0.040f, tail, tail);
     }
-    canvas.Triangle(body.Place(0, 0.01f, 0.48f), body.Place(0.06f, 0, 0.40f), body.Place(-0.06f, 0, 0.40f), thorax);
-    canvas.Triangle(body.Place(0, 0.045f, 0.42f), body.Place(0, -0.045f, 0.42f), body.Place(0, 0, 0.49f), thorax);
+    canvas.Triangle(body.Place(0, 0.01f, 0.48f), body.Place(0.10f, 0, 0.39f), body.Place(-0.10f, 0, 0.39f), thorax);
+    canvas.Triangle(body.Place(0, 0.08f, 0.41f), body.Place(0, -0.08f, 0.41f), body.Place(0, 0, 0.49f), thorax);
 }
 
 // ---- A fish out of the water. 31 triangles; size is half its length. bend is how

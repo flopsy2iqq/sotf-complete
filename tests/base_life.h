@@ -2,6 +2,7 @@
 // A player at home, for the tests of the features about storing, plans and
 // repairs: a bag, things with names, holders with something in them, the keys of
 // the game, and the words under the crosshair.
+#include <algorithm>
 #include <map>
 #include <string>
 #include <vector>
@@ -28,6 +29,7 @@ struct BaseLife : HandyPlayer {
     Obj* ahead = nullptr;              // the GameObject the eye rests on
     float aheadAt = 5;
     int inArms = 0;
+    int32_t inHand = 0;                // the item in the right hand, which is not in the bag then
 
     explicit BaseLife(std::vector<std::string> omit = {}) : HandyPlayer(std::move(omit)) {
         game.SetParent("TMPro.TextMeshProUGUI", "TMPro.TMP_Text");
@@ -36,13 +38,23 @@ struct BaseLife : HandyPlayer {
         game.Field<Obj*>(game.Component(hud, "HudGui"), "_generalMessageView") =
             Under(hud, game.NewGameObject("message", {"TMPro.TextMeshProUGUI"}));
 
+        if (Fake()->findClass("UnityEngine.Texture2D"))
+            game.On("UnityEngine.Texture2D::get_whiteTexture", [white = game.New("UnityEngine.Texture2D")](Call& c) { c.Return(white); });
+
         const std::string kBag = "TheForest.Items.Inventory.PlayerInventory";
         inventory = game.New(kBag);
         game.SetStatic("TheForest.Utils.LocalPlayer", "Inventory", inventory);
         actions = game.NewGameObject("SpecialActions", {kActions});
         game.SetStatic("TheForest.Utils.LocalPlayer", "SpecialActions", actions);
-        game.On(kBag + "::AmountOf", [this](Call& c) { c.Return(int32_t{bag[c.Arg<int32_t>(0)]}); });
-        game.On(kBag + "::Owns", [this](Call& c) { c.Return(bag[c.Arg<int32_t>(0)] > 0); });
+        game.On(kBag + "::AmountOf", [this](Call& c) {
+            const auto item = c.Arg<int32_t>(0);
+            c.Return(int32_t{bag[item] + (c.Arg<bool>(1) && item == inHand)});
+        });
+        game.On(kBag + "::Owns", [this](Call& c) {
+            const auto item = c.Arg<int32_t>(0);
+            c.Return(bag[item] > 0 || item == inHand);
+        });
+        game.On(kBag + "::HasInSlot", [this](Call& c) { c.Return(c.Arg<int32_t>(0) == 0 && c.Arg<int32_t>(1) == inHand); });
         game.On(kBag + "::HasRoomFor", [this](Call& c) { c.Return(bag[c.Arg<int32_t>(0)] + c.Arg<int32_t>(1) <= room); });
         bag[402] = 1;  // the backpack
         bag[552] = 1;  // the building book
