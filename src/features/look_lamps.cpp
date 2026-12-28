@@ -111,15 +111,17 @@ void Lamps::Sort(const Frame& frame, float reach) {
     std::stable_sort(lamps_.begin(), lamps_.end(), [](const Lamp& a, const Lamp& b) { return a.away < b.away; });
 }
 
-// The inventory knows the objects in both hands; the controller sits on the
-// object itself, and the lights of a torch come with its flames.
+// The inventory knows the objects in both hands. The controllers of flashlight and
+// torch sit on the object itself, and the lights of a torch come with its flames.
+// For the lighter it is an empty holder: the game loads the lighter below it a
+// moment later.
 void Lamps::LookInHands() {
     Obj* inventory = unity::OrNull(InventoryOf());
     if (!inventory) return;
     for (Obj* item : unity::ArrayItems(HandsOf.Get(inventory))) {
         Obj* object = item ? unity::OrNull(HeldObject.Get(item)) : nullptr;
         if (!object) continue;
-        if (Obj* c = unity::GetComponent(object, Lighter)) {
+        if (Obj* c = unity::GetComponentInChildren(object, Lighter, true)) {
             Take(LighterLight.Get(c), LampKind::kInHand);
         } else if (Obj* f = unity::GetComponent(object, Flashlight)) {
             Obj* data = FlashlightLight.Get(f);

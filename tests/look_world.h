@@ -79,12 +79,14 @@ struct LampWorld : LightWorld {
         return light;
     }
     void Hold(const char* controller, const char* field, Obj* value) {
-        Obj* object = game.NewGameObject(controller, {controller});
+        game.Field<Obj*>(game.Component(InHand(game.NewGameObject(controller, {controller})), controller), field) = value;
+    }
+    Obj* InHand(Obj* object) {
         items.push_back(game.New("Sons.Inventory.ItemInstance"));
         game.Field<Obj*>(items.back(), "<ItemObject>k__BackingField") = object;
         game.Field<Obj*>(inventory, "_equipmentSlots") =
             *reinterpret_cast<Obj**>(reinterpret_cast<uint8_t*>(game.List(items)) + 0x10);
-        game.Field<Obj*>(game.Component(object, controller), field) = value;
+        return object;
     }
     Obj* Flashlight(sc::Vec3 at, sc::Quat to = sc::kIdentity) {
         Obj* light = NewLight("SpotLight", 12000, 50);
@@ -95,9 +97,16 @@ struct LampWorld : LightWorld {
         Hold("Sons.Weapon.FlashlightController", "_light", DataOf(light));
         return light;
     }
-    Obj* Lighter(sc::Vec3 at) {
+    // The hand holds PlasmaLighterHeld, which knows nothing of a lighter. The game
+    // loads PlasmaLighterAnimated below it a moment later, with the controller.
+    Obj* Lighter(sc::Vec3 at) { return LoadLighter(LighterHolder(), at); }
+    Obj* LighterHolder() { return InHand(game.NewGameObject("PlasmaLighterHeld")); }
+    Obj* LoadLighter(Obj* holder, sc::Vec3 at) {
+        const char* cls = "Sons.Item.PlasmaLighterController";
+        Obj* object = game.NewGameObject("PlasmaLighterAnimated", {cls});
+        sc::unity::SetParent(sc::unity::TransformOf(object), sc::unity::TransformOf(holder));
         Obj* light = Point("LocalPlayerPlasmaLight", 4096, 15, at);
-        Hold("Sons.Item.PlasmaLighterController", "_localPlayerLight", light);
+        game.Field<Obj*>(game.Component(object, cls), "_localPlayerLight") = light;
         return light;
     }
 

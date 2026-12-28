@@ -269,13 +269,13 @@ TEST(LightBounce_TheFreeCameraHasNoLighterInFrontOfIt) {
     BounceWorld w;
     w.Lighter({0, 1.4f, 0.3f});
     w.game.Ticks(20, 0.1f);
-    CHECK_EQ(w.Bounces().size(), 1u);
+    REQUIRE(w.Bounces().size() == 1u);
     const Vec3 before = w.Where(w.Bounces()[0]);
     w.game.frame.cameraPos = {10, 6, 10};
     w.game.frame.cameraForward = {1, 0, 0};
     w.game.frame.cameraRot = {0, std::sin(0.785f), 0, std::cos(0.785f)};
     w.game.Ticks(20, 0.1f);
-    CHECK_EQ(w.Bounces().size(), 1u);
+    REQUIRE(w.Bounces().size() == 1u);
     CHECK(sc::Distance(w.Where(w.Bounces()[0]), before) < 0.05f);
 }
 

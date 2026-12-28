@@ -118,7 +118,9 @@ TEST(LampShadows_InADoorwayTheyDoNotFlicker) {
 
 TEST(LampShadows_TheLighterInTheHand) {
     ShadowWorld w;
-    Obj* lighter = w.With(w.Lighter({0, 1.4f, 0.3f}));
+    Obj* holder = w.LighterHolder();
+    w.game.Ticks(20, 0.1f);
+    Obj* lighter = w.With(w.LoadLighter(holder, {0, 1.4f, 0.3f}));
     w.game.Ticks(20, 0.1f);
     CHECK(w.Small(lighter));
     CHECK(!w.Shadow(lighter));
