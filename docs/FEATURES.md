@@ -111,13 +111,13 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `dismantle_outline` | A thin line around the piece that would come off. It fills while the key is held and turns amber when something rests on the piece. | you | under 0.01 ms | works |
 | `build_reason` | A few words under the crosshair say why something cannot be placed, and a red line shows what is in the way. | you | under 0.01 ms | works |
 | `build_help` | Bushes, small stones and dropped things no longer block a building, and what barely does not fit moves up to 25 cm aside. Slopes, supports and forbidden zones keep their rules. Materials are not taken from nearby storage: a host without the mod could not carry that out. | you | under 0.01 ms | works |
-| `hold_store` | Hold the key that puts one thing into a holder, and all you have of its kind goes in. Hold the key that takes one out, and they come to you until your bag is full. Logs are still taken by hand. | you | under 0.01 ms | works |
+| `hold_store` | Hold the key that puts one thing into a holder, and all you have of its kind goes in. Hold the key that takes one out, and they come to you until your bag is full. Never more goes in than you have. Logs and stones still go one by one. | you | under 0.01 ms | works |
 | `storage_look` | What is in a rack or on a shelf can be read from up to 7 m away: "Stick 14 of 40". | you | under 0.01 ms | runs |
 | `last_plan` | The key K brings back the plan you last took from the book, turned the way you had turned it. | you | under 0.01 ms | works |
 | `fine_turn` | A tap turns a plan by a degree or two. Held, the turning gathers speed and ends up faster than in the plain game. | you | under 0.01 ms | works |
-| `plan_needs` | At a building you have started, a line says what you still have to get beyond what you carry, and how much of it is nearby: "Still to get: Log 12 (7 nearby)". | you | under 0.01 ms | runs |
+| `plan_needs` | At a building you have started, a line says what you still have to get beyond what you carry, and how much of it is nearby: "Still to get: Log 12 (7 nearby)". Silent when nothing is missing. | you | under 0.01 ms | runs |
 | `repair_info` | With the repair tool in hand you see how strong a piece is and how many blows it needs, or how many pieces nearby are damaged. A guest is told only how many are visibly bent. | you | under 0.01 ms | runs |
-| `home_fires` | When you come home, a line in the corner says whether a fire you left burning is out or will not last long. A guest is told only that it is out. | you | under 0.01 ms | runs |
+| `home_fires` | When you come home, a line in the corner says whether a fire you left burning is out, burned down completely or will not last long. A guest is told only that it is out. | you | under 0.01 ms | runs |
 | `open_gate` | Walk away from a palisade gate you left open, and a line in the corner says so, once. | you | under 0.01 ms | runs |
 
 ## Interface
