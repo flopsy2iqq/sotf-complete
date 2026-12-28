@@ -2,36 +2,33 @@
 #include <map>
 
 #include "handy_hands.h"
-#include "../src/features/build_keys.h"
 
 using namespace sc_test;
 
 namespace {
 
-SC_BINDINGS("test: open_gate");
-SC_CLASS(Handle, "Construction", "DefensiveWallGateInteraction");
-SC_METHOD(OnKey, Handle, "System.Void OnToggleGateAction(UnityEngine.InputSystem.InputAction.CallbackContext)",
-          void(Obj*, sc::KeyPress));
-
 struct Palisade : HandyPlayer {
     static constexpr const char* kGate = "Construction.DefensiveWallGateControl";
-    static constexpr const char* kHandle = "Construction.DefensiveWallGateInteraction";
     std::map<Obj*, bool> open;
-    Obj *gate = nullptr, *handle = nullptr;
+    Obj *gate = nullptr, *handle = nullptr, *focus = nullptr;
     Palisade() {
-        REQUIRE(sc_bindings.Resolve(nullptr));
         game.On(std::string(kGate) + "::get_IsOpen", [this](Call& c) { c.Return(open[c.self]); });
-        game.On(std::string(kHandle) + "::OnToggleGateAction", [this](Call& c) {
-            Obj* of = game.Component(sc::unity::GameObjectOf(c.self), kGate);
-            open[of] = !open[of];
-        });
-        Obj* go = game.NewGameObject("gate", {kGate, kHandle});
+        game.On("Sons.Gameplay.Grabber.Grabber::get_IsFocused", [this](Call& c) { c.Return(focus != nullptr); });
+        game.On("Sons.Gameplay.Grabber.Grabber::get_FocusedCollider", [this](Call& c) { c.Return(focus); });
+        Obj* go = game.NewGameObject("gate", {kGate, "UnityEngine.Collider"});
         gate = game.Component(go, kGate);
-        handle = game.Component(go, kHandle);
+        handle = game.Component(go, "UnityEngine.Collider");
         feature = &game.Only("open_gate");
         game.Ticks(130);
     }
-    void Press() { OnKey(handle, {}); }
+    // The player takes the handle, and the key moves the gate.
+    void Press(int ticksAtIt = 5) {
+        focus = handle;
+        game.Ticks(ticksAtIt, 0.1f);
+        open[gate] = !open[gate];
+        focus = nullptr;  // the handle is hidden while the gate moves
+        game.Ticks(5, 0.1f);
+    }
     void Go(float x) {
         game.frame.playerPos.x = x;
         game.Ticks(20, 0.1f);
@@ -51,6 +48,11 @@ TEST(OpenGate_ToldOnceWhenOneWalksAway) {
     p.Go(0);
     p.Go(40);
     CHECK_EQ(p.told.size(), 1u);
+    p.Go(0);
+    p.Press();  // shut, and opened again after a long look at it
+    p.Press(100);
+    p.Go(40);
+    CHECK_EQ(p.told.size(), 2u);
 }
 
 TEST(OpenGate_NotWhenItIsClosed) {
@@ -66,11 +68,29 @@ TEST(OpenGate_NotWhenItIsClosed) {
     CHECK(p.told.empty());
 }
 
+TEST(OpenGate_NotOnesOthersHaveOpened) {
+    Palisade p;
+    p.open[p.gate] = true;  // it was open when the player came, who only looks at it
+    p.focus = p.handle;
+    p.game.Ticks(10, 0.1f);
+    p.focus = nullptr;
+    p.Go(40);
+    CHECK(p.told.empty());
+    p.open[p.gate] = false;
+    p.Go(0);
+    p.focus = p.handle;
+    p.game.Ticks(10, 0.1f);
+    p.focus = nullptr;
+    p.game.Ticks(40, 0.1f);
+    p.open[p.gate] = true;  // long after they turned away
+    p.Go(40);
+    CHECK(p.told.empty());
+}
+
 TEST(OpenGate_OffDestroyedAndBusy) {
     Palisade p;
     p.Switch(false);
-    p.Press();  // opens it, unseen by the feature
-    CHECK(p.open[p.gate]);
+    p.Press();
     p.Switch(true);
     p.Go(40);
     CHECK(p.told.empty());

@@ -19,7 +19,6 @@
 #include <algorithm>
 
 #include "build_items.h"
-#include "build_keys.h"
 #include "events.h"
 #include "feature.h"
 #include "guard.h"
@@ -27,6 +26,15 @@
 #include "unity.h"
 
 namespace sc {
+
+// Input System's InputAction.CallbackContext: which key, and what it does.
+// AddItem and RemoveItem take one and do not look into it.
+struct KeyPress {
+    void* state;
+    int32_t action;
+};
+SC_VALUE_TYPE(KeyPress, "UnityEngine.InputSystem.InputAction.CallbackContext", 16);
+
 namespace {
 
 SC_BINDINGS("hold_store");
@@ -153,6 +161,7 @@ private:
         me.refreshed_.Original()(self, enable, method);
         if (!me.on_) return;
         Guarded([&] {
+            if (!Holder.Is(self)) return;  // in the tests other functions of this type come by
             if (OffersKeys.Get(self) && !(GoldAltar && GoldAltar.Is(self))) {
                 if (me.holder_.Get() == self) return;
                 me.holder_.Set(self);

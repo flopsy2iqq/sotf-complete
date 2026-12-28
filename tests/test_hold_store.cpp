@@ -1,6 +1,5 @@
 // hold_store: a held key puts in, or takes out, piece by piece and never blindly.
 #include "base_life.h"
-#include "../src/features/build_keys.h"
 
 using namespace sc_test;
 
