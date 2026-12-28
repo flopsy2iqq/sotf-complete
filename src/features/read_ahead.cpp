@@ -65,7 +65,7 @@ void ReadEarly() {
         Mode mode = Mode::kOn;
         return value && settings::ParseMode(*value, &mode) && mode == Mode::kOff;
     };
-    if (off("general", "enabled") || off("speed", "read_ahead")) return;
+    if (off("general", "enabled") || off("speed", "read_ahead") || off("speed", "fast_loading")) return;
     const speed::Surroundings around = speed::LookAround();
     if (around.movingHead) g_early = speed::StartReading(around.plan, around.leave, false);
 }
@@ -86,6 +86,17 @@ public:
                    .inMenu = true}) {}
 
     void Tick(const Frame& frame) override {
+        // Alone it does harm. Measured on a hard disk: 66 s for a world as the game
+        // loads it, 44 s with both features, but 87 s with this one alone.
+        const Feature* fast = Feature::Find("fast_loading");
+        if (fast && settings::ModeOf(*fast) == Mode::kOff) {
+            if (std::exchange(rests_, true)) return;
+            if (const auto early = std::exchange(g_early, nullptr)) early->stop = true;
+            Reset();
+            LOGI("read_ahead: fast_loading is off, and without it this would make loading slower: nothing is read");
+            return;
+        }
+        rests_ = false;
         if (!looked_) {
             looked_ = true;
             around_ = speed::LookAround();
@@ -153,6 +164,7 @@ private:
     speed::Surroundings around_;
     std::shared_ptr<speed::ReadJob> job_;
     bool looked_ = false, loading_ = false;
+    bool rests_ = false;  // while fast_loading is off
     bool deaf_ = false;  // listening is not possible
     double menuSince_ = -1;
 };

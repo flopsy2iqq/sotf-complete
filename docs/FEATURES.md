@@ -155,8 +155,8 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `ai_lod` | Characters far away think less often. The game does this already: it has a slower rhythm for far ones, and beyond that they exist only as data. | host | none | dropped |
 | `load_smooth` | Loading while you walk causes fewer hitches. The game already gives textures 2 ms per frame and keeps their buffer; more would lengthen the hitch, less would show blurred textures for longer. | you | none | dropped |
 | `physics_smooth` | Physics are spread more evenly over the frames. The game already allows three steps at most after a hitch and fits the length of a step to the frame rate. | you | none | dropped |
-| `fast_loading` | While a world loads, the game spends nearly all its time on that. | you | under 0.01 ms | runs |
-| `read_ahead` | On a hard disk, what a world needs is read while you are in the menu. From the second world on. | you | under 0.01 ms | works |
+| `fast_loading` | While a world loads, the game spends nearly all its time on that. Measured on a hard disk: 53 s instead of 66. | you | under 0.01 ms | works |
+| `read_ahead` | On a hard disk, what a world needs is read while you are in the menu, from the second world on. Together with `fast_loading`: 44 s instead of 66 after a fresh start of the computer, 63 instead of 67 when its memory is full of other things. Rests while `fast_loading` is off. | you | under 0.01 ms | works |
 | `quick_start` | The logo before the menu stays 1.5 s instead of 5. | you | under 0.01 ms | works |
 | `far_plants` | Bushes, plants and stones fade in from further away: 1.4 times with `high`, 1.8 with `ultra`. | you | under 0.01 ms | runs |
 

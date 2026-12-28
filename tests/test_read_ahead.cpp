@@ -184,12 +184,14 @@ struct Disk {
         sc::loading::ForgetForTest();
         game.On("UnityEngine.SceneManagement.SceneManager::GetSceneByName", [this](Call& c) { c.Return(scene); });
         feature = &game.Only("read_ahead");
+        Fast(true);  // without it the feature rests
     }
     ~Disk() {
         feature->Reset();
         sc::loading::ForgetForTest();
         SetSurroundingsForTest(nullptr);
     }
+    static void Fast(bool on) { sc::settings::SetMode(*sc::Feature::Find("fast_loading"), on ? sc::Mode::kOn : sc::Mode::kOff); }
     int32_t scene = 0;
     void Run(double seconds) {
         for (double t = 0; t < seconds - 0.05; t += 0.1) {
@@ -237,6 +239,27 @@ TEST(ReadAhead_TheFirstWorldIsNotedAndTheNextOneReadBefore) {
     CHECK(text().find("were read ahead of the engine") != std::string::npos);
     CHECK(!Listening());
     CHECK(std::filesystem::last_write_time(d.plan) == written);
+}
+
+// Alone it makes loading slower: the disk then serves two masters.
+TEST(ReadAhead_RestsWhileFastLoadingIsOff) {
+    Disk d;
+    d.Run(3);
+    d.World();
+    CHECK(Until([&] { return std::filesystem::exists(d.plan); }));
+    d.game.LeaveWorld();
+    TempDir log(L"read_ahead_rests");
+    sc::LogOpen(log.Str() + L"\\log.txt", sc::LogLevel::Info);
+    const auto text = [&] { return ReadAll(log.Path() / L"log.txt"); };
+    Disk::Fast(false);
+    d.Run(3);
+    Sleep(50);
+    CHECK(text().find("nothing is read") != std::string::npos);
+    CHECK(text().find("a world reads") == std::string::npos);
+    Disk::Fast(true);
+    d.Run(3);
+    CHECK(Until([&] { return text().find("a world reads") != std::string::npos; }));
+    sc::LogClose();
 }
 
 TEST(ReadAhead_AfterAnUpdateItListensAgain) {
