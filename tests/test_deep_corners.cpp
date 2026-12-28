@@ -5,6 +5,7 @@ using namespace sc_test;
 namespace {
 
 constexpr const char* kSsao = "ScreenSpaceAmbientOcclusion";
+constexpr const char* kContact = "ContactShadows";
 constexpr const char* kVolume = "sotf-complete corners";
 
 struct CornerWorld : LightWorld {
@@ -15,8 +16,11 @@ struct CornerWorld : LightWorld {
         Param(games, "intensity", kRp + "ClampedFloatParameter", intensity);
         Param(games, "radius", kRp + "ClampedFloatParameter", radius);
         Param(games, "directLightingStrength", kRp + "ClampedFloatParameter", 0.3f);
-        Look({games});
-        sc::settings::UsePreset(game.frame.tier = sc::Tier::kHigh);
+        Obj* contact = NewComponent(kContact);
+        Param(contact, "length", kRp + "ClampedFloatParameter", 0.255f);
+        Param(contact, "thicknessScale", kRp + "ClampedFloatParameter", 0.1f);
+        Look({games, contact});
+        Preset(sc::Tier::kHigh);
     }
 };
 
@@ -26,14 +30,20 @@ TEST(DeepCorners_ByDayTheOcclusionReachesFurther) {
     CornerWorld w;
     w.game.Ticks(60, 0.1f);
     CHECK(About(w.Weight(kVolume), 1));
-    CHECK(About(w.Value(kSsao, "intensity"), 1.6f));
+    CHECK(About(w.Value(kSsao, "intensity"), 2));
     CHECK(About(w.Value(kSsao, "radius"), 2));
-    CHECK(About(w.Value(kSsao, "directLightingStrength"), 0.5f));
-    CHECK_EQ(w.Value<int32_t>(kSsao, "m_MaximumRadiusInPixels"), 96);
+    CHECK(About(w.Value(kSsao, "directLightingStrength"), 0.6f));
+    CHECK_EQ(w.Value<int32_t>(kSsao, "m_MaximumRadiusInPixels"), 128);
+    // Grass and stones throw shadows in the sun, twice as long as before.
+    CHECK(About(w.Value(kContact, "length"), 0.51f));
+    CHECK(About(w.Value(kContact, "thicknessScale"), 0.15f));
+    CHECK_EQ(w.Value<int32_t>(kContact, "m_SampleCount"), 12);
+    // Whether there are any at all is the menu's business.
+    CHECK(!w.Overrides(kContact, "enable"));
     CHECK(!w.Value<bool>(kSsao, "m_FullResolution"));
     w.Option("strength", "2");
     w.game.Ticks(20, 0.1f);
-    CHECK(About(w.Value(kSsao, "intensity"), 2.2f));
+    CHECK(About(w.Value(kSsao, "intensity"), 3));
 }
 
 // The numbers count only without a level of the pipeline's own settings. The level
