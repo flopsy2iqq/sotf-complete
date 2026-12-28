@@ -15,7 +15,7 @@ One file and one folder, no mod loader. Made so that the other players do not ne
 </div>
 
 > [!IMPORTANT]
-> **This is a beta: [download 0.1.0](https://github.com/flopsy2iqq/sotf-complete/releases).** Copy your saves before you play with it: [here is how](docs/INSTALL.md#copy-your-saves). Of its 56 features, 26 have been seen, heard or measured at work in the real game, 29 run there without errors but still need a close look, and one has not been tried. Co-op has not been tried yet either. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
+> **This is a beta: [download 0.1.0](https://github.com/flopsy2iqq/sotf-complete/releases).** Copy your saves before you play with it: [here is how](docs/INSTALL.md#copy-your-saves). Of its 101 features, 45 have been seen, heard or measured at work in the real game, 54 run there without errors but still need a close look, and 2 have not been tried. Co-op has not been tried yet either. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
 
 ## See the difference
 
@@ -53,6 +53,11 @@ One file and one folder, no mod loader. Made so that the other players do not ne
 <td width="33%" valign="top"><img src="docs/media/card-building.jpg" alt="A thin line around the log that would come off" width="100%"><br><b>The right log</b><br>Only the piece in the crosshair comes off, never the one behind it. A thin line shows which one that is.</td>
 <td width="33%" valign="top"><img src="docs/media/card-handful.jpg" alt="Sticks on the ground" width="100%"><br><b>A handful at once</b><br>Take one stick, stone or arrow, and the others of its kind beside it follow.</td>
 <td width="33%" valign="top"><img src="docs/media/card-mark.jpg" alt="COMPLETE over the title in the main menu" width="100%"><br><b>At home in the game</b><br>Every feature has its own switch, on a page in the game's options, in English and Russian.</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="docs/media/card-rainbow.jpg" alt="A double rainbow over the forest" width="100%"><br><b>After the rain</b><br>When the sun comes out over wet land, a rainbow stands across from it, and sometimes a second one above it.</td>
+<td width="33%" valign="top"><img src="docs/media/card-north.jpg" alt="Northern lights over a dark mountain" width="100%"><br><b>Winter nights</b><br>Northern lights hang in some clear winter nights. Shooting stars fall, and the moon rises large and orange.</td>
+<td width="33%" valign="top"><img src="docs/media/card-fire.jpg" alt="Words under a campfire say how long it burns" width="100%"><br><b>A look is enough</b><br>Look at a fire and read how long it burns. Hold F to look closer, press N to mark a place on the map.</td>
 </tr>
 </table>
 
