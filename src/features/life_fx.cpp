@@ -294,17 +294,6 @@ float Draw(Shape shape, float x, float y) {
             const float wide = 0.26f * (1 - 0.55f * u) + 0.05f * Noise(u * 6 + 4, 2);
             return Clamp01((0.86f - std::fabs(u)) * 12) * Clamp01((wide - std::fabs(w)) * 14);
         }
-        case Shape::kLeaf: {
-            // Broadest behind the middle, pointed in front, slightly bent.
-            const float bent = y + 0.16f * x * x - 0.05f;
-            const float along = (x + 0.62f) / 1.46f;  // 0 at the stem, 1 at the point
-            const float wide = along <= 0 || along >= 1 ? 0 : 0.5f * std::sin(3.1416f * std::pow(along, 0.72f)) *
-                                                                  (1 + 0.1f * std::sin(along * 40));
-            const float rib = 1 - 0.3f * Clamp01(1 - std::fabs(bent) * 26);
-            const float blade = Clamp01((wide - std::fabs(bent)) * 16) * rib;
-            const float stem = x < -0.5f && x > -0.92f ? Clamp01(1.4f - std::fabs(bent) * 28) : 0;
-            return std::max(blade, stem);
-        }
         case Shape::kSeed: {
             // Hairs from one point upwards, the seed on a thread below.
             const float dx = x, dy = y + 0.12f, d = std::hypot(dx, dy);

@@ -8,11 +8,16 @@
 // All of it goes where the game's wind goes.
 //
 // Sizes are those of the largest real ones. At 1080 lines something of 1 cm is not
-// two pixels wide from 4 m away, and an upscaler takes it for noise.
+// two pixels wide from 4 m away, and an upscaler takes it for noise. The leaves are
+// not particles, which always face the eye, but have a shape of a few triangles
+// that turns over in the air (life_wings.h).
 //
 // The game has leaves that fall from some trees, but none that move once they are
 // down, and nothing in the air on a dry day.
+#include <span>
+
 #include "life_fx.h"
+#include "life_wings.h"
 #include "sky_fx.h"
 
 namespace sc {
@@ -39,12 +44,8 @@ const life::Recipe kSeeds{.look = {.name = "sotf-complete seeds",
                           .nearFrom = 0.3f,
                           .nearTo = 0.9f,
                           .largest = 0.16f};
-const life::Recipe kLeaves{.look = {.name = "sotf-complete leaves", .maxParticles = 170, .rate = 0},
-                           .shape = life::Shape::kLeaf,
-                           .tint = {1.25f, 1.2f, 1.15f, 1},
-                           .nearFrom = 0.3f,
-                           .nearTo = 0.9f,
-                           .largest = 0.25f};
+constexpr int kMostLeaves = 165, kFineLeaves = 60;  // at once, and those of them drawn with all their points
+constexpr life::Paint kLeaves{.name = "sotf-complete leaves", .most = kMostLeaves * 2 + kFineLeaves * 11, .thick = 0.15f};
 const life::Recipe kDrift{.look = {.name = "sotf-complete drifting snow",
                                    .maxParticles = 110,
                                    .rate = 0,
@@ -61,6 +62,44 @@ const life::Recipe kDrift{.look = {.name = "sotf-complete drifting snow",
 
 constexpr float kLeafFalls = 2.4f;  // m/s2: the air holds a leaf
 constexpr int kLeavesPerTick = 4;   // that may ask for the ground under them
+// Within a few steps a leaf is 20 to 50 pixels long and is seen to be one; at 10 m
+// it is a dot. So every fourth passes there.
+constexpr float kPassClose = 0.25f, kClose = 2, kStillClose = 6;
+constexpr float kFine = 7.5f;  // metres: further away two triangles are enough
+
+// What the trees and bushes of the game wear in autumn, as shares of the light
+// they throw back (measured in a picture): orange first of all, then amber, yellow
+// brown and rust. Pure red would look like a petal.
+constexpr Color kColors[] = {{0.75f, 0.28f, 0.038f, 1}, {0.84f, 0.47f, 0.072f, 1}, {0.55f, 0.30f, 0.084f, 1},
+                             {0.50f, 0.17f, 0.036f, 1}, {0.80f, 0.33f, 0.046f, 1},  {0.84f, 0.56f, 0.11f, 1}};
+constexpr size_t kColorCount = sizeof(kColors) / sizeof(kColors[0]);
+
+// One half of the outline, from the stem to the point, against the length of the
+// blade: an oval leaf, and one with five lobes. The edges stand up a little and
+// the point hangs, so that the light falls on every part of it in another way.
+constexpr Vec3 kOval[] = {{0, 0, -0.5f}, {0.27f, 0.06f, -0.24f}, {0.31f, 0.08f, 0.04f}, {0.17f, 0.05f, 0.32f}, {0, -0.05f, 0.56f}};
+constexpr Vec3 kLobes[] = {{0, 0, -0.4f},          {0.30f, 0.05f, -0.30f}, {0.30f, 0.06f, -0.12f}, {0.50f, 0.09f, 0.12f},
+                           {0.26f, 0.06f, 0.17f}, {0.19f, 0.05f, 0.36f},  {0, -0.05f, 0.58f}};
+constexpr Vec3 kFromAfar[] = {{0, 0, -0.5f}, {0.32f, 0.07f, 0}, {0, -0.04f, 0.56f}};
+
+// 2, 9 or 13 triangles.
+void DrawLeaf(life::Canvas& canvas, const life::Body& body, Color color, bool lobes, bool fine) {
+    const Color edge = life::Shade(color, 1.06f), rib = life::Shade(color, 0.8f), stem = life::Shade(color, 0.5f);
+    if (!fine) {
+        for (const float side : {-1.0f, 1.0f})
+            canvas.Triangle(body.Place(kFromAfar[0]), body.Place(kFromAfar[1].x * side, kFromAfar[1].y, 0),
+                            body.Place(kFromAfar[2]), rib, edge, color);
+        return;
+    }
+    const std::span<const Vec3> outline = lobes ? std::span<const Vec3>(kLobes) : std::span<const Vec3>(kOval);
+    for (const float side : {-1.0f, 1.0f})
+        for (size_t i = 0; i + 1 < outline.size(); ++i) {
+            const Vec3 a = outline[i], b = outline[i + 1];
+            canvas.Triangle(body.at, body.Place(a.x * side, a.y, a.z), body.Place(b.x * side, b.y, b.z), rib, edge, edge);
+        }
+    const float end = outline[0].z - 0.34f;
+    canvas.Triangle(body.Place(outline[0]), body.Place(-0.02f, -0.05f, end), body.Place(0.02f, -0.05f, end), stem);
+}
 
 class SeasonAir final : public Feature {
 public:
@@ -72,7 +111,7 @@ public:
                             "and strong winter wind blows snow along it",
                             "Весной и летом на солнце летают пыльца и пух, осенью порывы ветра гонят по земле листья, "
                             "а зимой сильный ветер метёт позёмку"},
-                   .needs = {life::Ready, sky::Ready}}) {}
+                   .needs = {life::Ready, life::WingsReady, sky::Ready}}) {}
 
     Option<float> amount{this, "amount", 1, 0.25f, 3, {"How much of it", "Сколько всего этого"}, 0.25f};
 
@@ -107,7 +146,6 @@ public:
         leaves_.Destroy();
         drift_.Destroy();
         flying_.clear();
-        shown_.clear();
         owedDots_ = owedSeeds_ = owedSnow_ = owedLeaves_ = owedFalling_ = 0;
         gust_ = gustLeft_ = 0;
         nextGust_ = 4;
@@ -119,8 +157,11 @@ private:
         Vec3 at{}, velocity{};  // y of both: over the ground, along its slope
         Vec3 ground{}, normal{};
         Color color{};
-        float rotation = 0, spin = 0, size = 0, age = 0, left = 0;
-        float phase = 0;  // of its swaying while it falls
+        float rotation = 0, spin = 0, size = 0, age = 0, left = 0;  // size: the length of the blade
+        float phase = 0;       // of its swaying while it falls
+        float roll = 0, pitch = 0;  // how it lies in the air: to its side, and over its point
+        float turns = 0;       // rad/s: some spin around their length all the way down
+        bool lobes = false;
         bool rests = false, falls = false, knows = false;  // knows: the ground right below, near its end
     };
 
@@ -225,38 +266,28 @@ private:
         if (gustLeft_ > 0 && open) owedLeaves_ = std::min(owedLeaves_ + rate_ * frame.gameDt, 3.0f);
         const size_t most = ByTier<size_t>(frame.tier, 40, 80, 125, 165);
         for (; owedLeaves_ >= 1; owedLeaves_ -= 1)
-            if (flying_.size() < most && leaves_.Make(kLeaves, frame.now)) Lift(from_ + dice_.Sideways() * dice_.In(0, 3.5f), false);
+            if (flying_.size() < most && leaves_.Make(kLeaves, frame.now)) Blow(from_ + dice_.Sideways() * dice_.In(0, 3.5f));
         // Those that come down by themselves; the wind shakes more of them off.
         const float falling = ByTier(frame.tier, 3.5f, 7.0f, 11.0f, 15.0f) * (0.7f + frame.wind) * (1 - 0.4f * frame.wetness) *
                               (frame.rain == Rain::kNone ? 1.0f : 0.5f) * amount;
         if (open) owedFalling_ = std::min(owedFalling_ + falling * frame.gameDt, 3.0f);
         for (; owedFalling_ >= 1; owedFalling_ -= 1)
-            if (flying_.size() < most && leaves_.Make(kLeaves, frame.now))
-                Lift(sky::Ahead(frame, dice_, 1.05f, 2.5f, 15) - wind_ * 1.5f, true);
-        if (flying_.empty()) {
-            if (!shown_.empty()) {
-                shown_.clear();
-                leaves_.Show(shown_);
-            }
-            return;
-        }
+            if (flying_.size() < most && leaves_.Make(kLeaves, frame.now)) Drop(frame);
+        if (flying_.empty()) return leaves_.Hide();
         int rays = kLeavesPerTick;
         for (Leaf& leaf : flying_) Move(leaf, frame.gameDt, &rays);
         std::erase_if(flying_, [](const Leaf& leaf) { return leaf.left <= 0; });
-        shown_.clear();
+        canvas_.Begin(frame.cameraPos);
+        int fine = kFineLeaves;
         for (const Leaf& leaf : flying_) {
+            const Vec3 at{leaf.at.x, Ground(leaf) + leaf.at.y, leaf.at.z};
+            const float away = Distance(at, frame.cameraPos);
             Color color = leaf.color;
-            color.a = Clamp01(leaf.age * 4) * Clamp01(leaf.left * 1.3f);
-            // It turns over in the air: seen from the side it is narrower.
-            const float over = leaf.rests ? 1 : 0.7f + 0.3f * std::fabs(std::cos(leaf.rotation * 1.7f));
-            shown_.push_back({.position = {leaf.at.x, Ground(leaf) + leaf.at.y, leaf.at.z},
-                              .velocity = {},
-                              .size = leaf.size * over,
-                              .lifetime = 1,
-                              .rotation = leaf.rotation,
-                              .color = color});
+            // One that comes into the player's face is gone before it fills the image.
+            color.a = Clamp01(leaf.age * 4) * Clamp01(leaf.left * 1.3f) * Clamp01((away - 0.5f) * 2);
+            DrawLeaf(canvas_, Lie(leaf, at), color, leaf.lobes, away < kFine && fine-- > 0);
         }
-        leaves_.Show(shown_);
+        leaves_.Show(canvas_);
         Say("leaves come down", falling);
     }
 
@@ -265,42 +296,76 @@ private:
         return leaf.ground.y - (n.x * d.x + n.z * d.z) / std::max(n.y, 0.35f);
     }
 
-    // A leaf off the ground, or one that is still coming down.
-    void Lift(Vec3 spot, bool falls) {
+    // Flat on the ground, or as it is turned in the air.
+    static life::Body Lie(const Leaf& leaf, Vec3 at) {
+        life::Body b;
+        b.at = at;
+        b.size = leaf.size;
+        if (leaf.at.y < 0.05f) b.up = leaf.normal;
+        const Vec3 along{std::sin(leaf.rotation), 0, std::cos(leaf.rotation)};
+        b.right = Normalized(Cross(b.up, along));
+        b.forward = Cross(b.right, b.up);
+        const float cr = std::cos(leaf.roll), sr = std::sin(leaf.roll), cp = std::cos(leaf.pitch), sp = std::sin(leaf.pitch);
+        const Vec3 right = b.right * cr - b.up * sr, up = b.up * cr + b.right * sr;
+        b.right = right;
+        b.up = up * cp + b.forward * sp;
+        b.forward = b.forward * cp - up * sp;
+        return b;
+    }
+
+    // Only where trees may stand; never on a beach, in water or on a roof.
+    bool NewLeaf(Vec3 spot, Leaf* leaf) {
         RaycastHit hit{};
-        // Only where trees may stand; never on a beach, in water or on a roof.
         if (!sky::Below(spot, 6, 20, &hit) || hit.point.y < sky::kSea + 3 || hit.normal.y < 0.6f || life::InWater(hit.point))
-            return;
-        static constexpr Color kColors[] = {{0.8f, 0.36f, 0.08f, 1}, {0.88f, 0.58f, 0.1f, 1}, {0.62f, 0.3f, 0.1f, 1},
-                                            {0.82f, 0.2f, 0.07f, 1}, {0.75f, 0.6f, 0.16f, 1}};
-        const Color base = kColors[static_cast<size_t>(dice_.Next() * 5) % 5];
-        const float shade = dice_.In(0.75f, 1.15f);
+            return false;
+        leaf->ground = leaf->at = hit.point;
+        leaf->at.y = 0.03f;
+        leaf->normal = hit.normal;
+        leaf->color = life::Shade(kColors[static_cast<size_t>(dice_.Next() * kColorCount) % kColorCount], dice_.In(0.75f, 1.12f));
+        leaf->color.a = 1;
+        leaf->size = dice_.In(0.1f, 0.19f);
+        leaf->rotation = dice_.In(0, 6.28f);
+        leaf->lobes = dice_.Next() < 0.5f;
+        return true;
+    }
+
+    // Off the ground, with a gust.
+    void Blow(Vec3 spot) {
         Leaf leaf;
-        leaf.ground = leaf.at = hit.point;
-        leaf.at.y = 0.03f;
-        leaf.normal = hit.normal;
-        leaf.color = {base.r * shade, base.g * shade, base.b * shade, 1};
-        leaf.size = dice_.In(0.13f, 0.23f);  // with its stem, and the picture has a rim
-        leaf.rotation = dice_.In(0, 6.28f);
-        leaf.falls = falls;
-        if (falls) {
-            leaf.at.y = dice_.In(2.5f, 7);
-            leaf.phase = dice_.In(0, 6.28f);
-            leaf.spin = dice_.Around(2.2f);
-            leaf.velocity = wind_ * dice_.In(0.4f, 0.8f) + dice_.Sideways() * 0.15f;
-            leaf.velocity.y = -dice_.In(0.8f, 1.35f);
-            leaf.left = leaf.at.y / -leaf.velocity.y + 5;
-        } else {
-            leaf.left = dice_.In(4, 7);
-            Hop(leaf);
-        }
+        if (!NewLeaf(spot, &leaf)) return;
+        leaf.left = dice_.In(4, 7);
+        Hop(leaf);
+        flying_.push_back(leaf);
+    }
+
+    // From a tree. The spot is where it is to pass the height of the eyes; it
+    // begins so far upwind that it gets there.
+    void Drop(const Frame& frame) {
+        const bool close = dice_.Next() < kPassClose;
+        const Vec3 spot = close ? sky::Ahead(frame, dice_, 0.8f, kClose, kStillClose) : sky::Ahead(frame, dice_, 1.05f, kStillClose, 15);
+        Leaf leaf;
+        if (!NewLeaf(spot, &leaf)) return;
+        leaf.falls = true;
+        leaf.phase = dice_.In(0, 6.28f);
+        leaf.spin = dice_.Around(2.2f);
+        if (dice_.Next() < 0.3f) leaf.turns = dice_.In(4, 9);
+        leaf.velocity = wind_ * dice_.In(0.4f, 0.8f) + dice_.Sideways() * 0.15f;
+        leaf.velocity.y = -dice_.In(0.8f, 1.35f);
+        // Those that pass close by begin above the image.
+        leaf.at.y = close ? dice_.In(4.5f, 7.5f) : dice_.In(2.5f, 7);
+        const float eyes = std::clamp(frame.cameraPos.y - leaf.ground.y, 0.0f, leaf.at.y);
+        const float until = (leaf.at.y - eyes) / -leaf.velocity.y;
+        leaf.at.x -= leaf.velocity.x * until;
+        leaf.at.z -= leaf.velocity.z * until;
+        leaf.left = leaf.at.y / -leaf.velocity.y + 5;
         flying_.push_back(leaf);
     }
 
     void Hop(Leaf& leaf) {
         leaf.velocity = push_ * (dice_.In(0.6f, 1.1f) * (0.35f + 0.65f * gust_)) + dice_.Sideways() * 0.35f;
         leaf.velocity.y = dice_.In(0.4f, 1.5f) * (0.4f + 0.6f * gust_);
-        leaf.spin = dice_.Around(9);
+        leaf.spin = dice_.Around(5);
+        leaf.turns = dice_.In(5, 12);  // head over heels
     }
 
     void Move(Leaf& leaf, float dt, int* rays) {
@@ -314,6 +379,10 @@ private:
             leaf.at = leaf.at + (leaf.velocity + push_ * (0.35f * gust_)) * dt + side * (std::cos(leaf.phase) * 1.1f * dt);
             leaf.at.y -= 0.45f * leaf.velocity.y * std::cos(2 * leaf.phase) * dt;
             leaf.rotation += (leaf.spin + 1.6f * std::sin(leaf.phase)) * dt;
+            // Steepest at the ends of its swing, and level near the ground.
+            const float level = Clamp01(leaf.at.y * 2.5f);
+            leaf.roll = leaf.turns > 0 ? leaf.roll + leaf.turns * dt : 1.0f * std::sin(leaf.phase) * level;
+            leaf.pitch = 0.45f * std::sin(leaf.phase * 0.53f + leaf.size * 60) * level;
             if (!leaf.knows && leaf.at.y < 1.6f && *rays > 0) {
                 // It has drifted some metres, and the ground there is another one.
                 --*rays;
@@ -332,6 +401,7 @@ private:
             leaf.velocity.y = std::max(leaf.velocity.y - kLeafFalls * dt, -1.3f);
             leaf.at = leaf.at + leaf.velocity * dt;
             leaf.rotation += leaf.spin * dt;
+            leaf.pitch += leaf.turns * dt;
         }
         if (leaf.at.y > 0.03f || leaf.velocity.y > 0) return;
         leaf.at.y = 0.03f;
@@ -346,15 +416,17 @@ private:
         leaf.ground = hit.point;
         leaf.normal = hit.normal;
         leaf.falls = false;
+        leaf.roll = leaf.pitch = 0;
         if (dice_.Next() < 0.25f + 0.7f * gust_) return Hop(leaf);
         leaf.rests = true;
         leaf.left = std::min(leaf.left, dice_.In(1.2f, 3.0f));
     }
 
-    life::Emitter dots_, seeds_, leaves_, drift_;
+    life::Emitter dots_, seeds_, drift_;
+    life::Painter leaves_;
+    life::Canvas canvas_;
     life::Dice dice_;
     std::vector<Leaf> flying_;
-    std::vector<life::Particle> shown_;
     Vec3 wind_{}, push_{}, from_{};
     Season season_ = Season::kSummer;
     float owedDots_ = 0, owedSeeds_ = 0, owedSnow_ = 0, owedLeaves_ = 0, owedFalling_ = 0;

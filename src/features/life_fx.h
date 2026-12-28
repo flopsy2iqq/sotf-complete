@@ -54,7 +54,6 @@ enum class Shape {
     kWisp,   // torn streaks of a thin mist, longer than high
     kCrown,  // water thrown up by a drop, seen from the side
     kChip,   // a splinter with a hard edge
-    kLeaf,   // a small leaf with its stem
     kSeed,   // a seed that hangs from a tuft of fine hairs
     kMoth,   // two pairs of wings, seen from above
 };
