@@ -16,7 +16,9 @@ struct HandWorld : LightWorld {
     Obj* inventory = nullptr;
     Obj *friendsLight = nullptr, *arc = nullptr, *lighterItem = nullptr, *holder = nullptr;
     std::vector<Obj*> items;
-    explicit HandWorld(std::vector<std::string> omit = {}) : LightWorld("better_lighter", std::move(omit)) {
+    // fire: the player has asked for the flame instead of the violet arc.
+    explicit HandWorld(std::vector<std::string> omit = {}, bool fire = true) : LightWorld("better_lighter", std::move(omit)) {
+        if (fire) Option("lighter_flame", "1");
         const std::string cls = "TheForest.Items.Inventory.PlayerInventory";
         inventory = game.Component(game.NewGameObject("inventory", {cls}), cls);
         game.SetStatic("TheForest.Utils.LocalPlayer", "Inventory", inventory);
@@ -155,10 +157,15 @@ TEST(BetterLighter_TheLighterBurnsLikeFire) {
     CHECK_EQ(w.ColorOf(w.torchLight).g, 1.0f);  // the torch is fire already
 }
 
-TEST(BetterLighter_TheVioletOfTheGameCanBeHad) {
-    HandWorld w;
+// The violet arc is the game's own design: it stays until the player asks for fire.
+TEST(BetterLighter_TheVioletOfTheGameStays) {
+    HandWorld w({}, false);
     w.Lighter();
     w.game.Ticks(10, 0.1f);
+    CHECK(w.ArcIsTheGames());
+    w.Option("lighter_flame", "1");
+    w.game.Ticks(10, 0.1f);
+    CHECK(IsFire(w.ColorOf(w.lighterLight)));
     w.Option("lighter_flame", "0");
     w.game.Ticks(10, 0.1f);
     CHECK(About(w.ColorOf(w.lighterLight).r, kViolet.r, 0.001f));

@@ -47,6 +47,10 @@ public:
 private:
     bool taken_ = false;
     ManagedRef camera_, transform_, parent_, player_, rotator_, fov_;
+    // What the camera hangs on while it is out. The game goes on writing its height
+    // in its parent for whatever is in the hands: without a parent that is the
+    // height in the world, and the camera went under the ground.
+    unity::OwnObject hook_;
     Vec3 localPosition_{};
     Quat localRotation_ = kIdentity;
     Vec3 localScale_{1, 1, 1};

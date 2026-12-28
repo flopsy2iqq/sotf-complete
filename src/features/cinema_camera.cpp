@@ -112,7 +112,12 @@ bool CameraHold::Take(bool alone, std::string* why) {
     fov_.Set(fov);
     fovOn_ = fov && unity::Enabled(fov);
     if (fovOn_) unity::SetEnabled(fov, false);
-    unity::SetParent(transform, nullptr);
+    // In the scene the camera belongs to: it has to end with that world.
+    hook_.Create("sotf-complete camera", parent_.Get());
+    unity::SetParent(hook_.Transform(), nullptr);
+    unity::SetPose(hook_.Transform(), unity::Position(transform), unity::Rotation(transform));
+    unity::SetLocalScale(hook_.Transform(), {1, 1, 1});
+    unity::SetParent(transform, hook_.Transform());
     return true;
 }
 
@@ -129,12 +134,13 @@ bool CameraHold::Held() const {
 void CameraHold::Place(const Pose& pose, bool cut) {
     if (!Held()) return;
     Obj* transform = transform_.Get();
-    // Nothing of the game should move it now. If something does, the picture
-    // shakes, and this line says why.
+    // Nothing of the game should move it now, but for the 2 cm of a thing in the
+    // hands. If something does, the picture shakes, and this line says why.
     if (placed_) {
         const float off = Distance(unity::Position(transform), last_);
-        if (off > 0.02f) LOG_LIMITED(Warn, 3, "camera: something else moved it by %.2f m", off);
+        if (off > 0.05f) LOG_LIMITED(Warn, 3, "camera: something else moved it by %.2f m", off);
     }
+    unity::SetPose(hook_.Transform(), pose.position, pose.rotation);
     unity::SetPose(transform, pose.position, pose.rotation);
     SetFieldOfView(camera_.Get(), pose.fov);
     if (cut) ForgetHistory(camera_.Get());
@@ -148,6 +154,7 @@ void CameraHold::Release(bool forAScene) {
     taken_ = false;
     Obj* transform = unity::OrNull(transform_.Get());
     Obj* parent = unity::OrNull(parent_.Get());
+    if (transform && !parent) unity::SetParent(transform, nullptr);  // not to end with the hook
     if (transform && parent) {
         unity::SetParent(transform, parent, false);
         unity::SetLocalPose(transform, localPosition_, localRotation_);
@@ -166,6 +173,7 @@ void CameraHold::Release(bool forAScene) {
         UnLockView(player);
         if (busy_) SetIsInMidAction(player, false);
     }
+    hook_.Destroy();
     for (ManagedRef* r : {&camera_, &transform_, &parent_, &player_, &rotator_, &fov_}) r->Reset();
 }
 

@@ -86,7 +86,7 @@ public:
 
     Option<float> reach{this, "reach", 1.5f, 1, 2.5f, {"How much further the light reaches", "Во сколько раз дальше"}, 0.1f};
     Option<float> strength{this, "strength", 1.15f, 0.5f, 2, {"Strength of the light", "Сила света"}, 0.05f};
-    Option<float> flame{this, "lighter_flame", 1, 0, 1,
+    Option<float> flame{this, "lighter_flame", 0, 0, 1,
                         {"Colour of the lighter: 0 the game's violet, 1 fire", "Цвет зажигалки: 0 — лиловый, как в игре, 1 — огонь"}, 0.05f};
 
     void Tick(const Frame& frame) override {

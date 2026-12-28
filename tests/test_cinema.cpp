@@ -75,7 +75,7 @@ struct Photo {
     }
     Obj* camera() { return game.frame.cameraTransform; }
     Vec3 Position() { return game.Get<Vec3>(camera(), "position"); }
-    bool Out() { return game.Get<Obj*>(camera(), "parent") == nullptr; }
+    bool Out() { return game.Get<Obj*>(camera(), "parent") != head; }
     std::string Points() {
         std::ifstream f(dir.Path() / L"camera.txt", std::ios::binary);
         std::ostringstream all;
@@ -123,6 +123,33 @@ TEST(Cinema_TheCameraComesBackInItsOwnSize) {
         CHECK(!p.Out());
         CHECK_EQ(p.game.Get<Vec3>(p.camera(), "localScale").x, 1.0f);
     }
+}
+
+// With a gun or the lighter in the hand the game writes the camera's height in its
+// parent on every frame. A camera without a parent went to the height of zero in
+// the world with that, under the ground.
+TEST(Cinema_AThingInTheHandDoesNotPullItUnderTheGround) {
+    Photo p;
+    const auto thing = [&] {
+        Obj* parent = p.game.Get<Obj*>(p.camera(), "parent");
+        const float ground = parent ? p.game.Get<Vec3>(parent, "position").y : 0;
+        Vec3 at = p.Position();
+        at.y = ground + 0.02f;
+        p.game.Set(p.camera(), "position", at);
+    };
+    p.game.Set(p.head, "position", p.Position());
+    const float before = p.Position().y;
+    p.Press(kF9);
+    for (int i = 0; i < 20; ++i) {
+        thing();
+        CHECK(std::fabs(p.Position().y - before) < 0.05f);
+        p.game.Ticks(1);
+    }
+    p.Hold('e', 60);
+    const float high = p.Position().y;
+    CHECK(high > before + 1);
+    thing();
+    CHECK(std::fabs(p.Position().y - high) < 0.05f);
 }
 
 TEST(Cinema_TheCameraLeavesTheHeadFliesAndComesBack) {
