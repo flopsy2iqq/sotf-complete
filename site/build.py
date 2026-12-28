@@ -19,6 +19,7 @@ BASE = "https://flopsy2iqq.github.io/sotf-complete/"
 REPO = "https://github.com/flopsy2iqq/sotf-complete"
 TRAILER = "8uecoH932PU"
 INDEXNOW = "5b0f7a1de6c94c2f9d3e8a47b1c6f02e"  # public by design: proves to Bing and Yandex that this site sent the addresses
+GOOGLE = "-Y0Z1K-ymSxxKch0ijh2fshT1QVQQoes07JbuahOA78"  # public by design: proves to Google Search Console whose site this is; keep it in the pages
 PAGES = {"home": "", "features": "features/", "install": "install/"}
 LANGS = ("en", "ru")
 
@@ -244,6 +245,7 @@ def frame(lang, page, title, description, body, data, extra=""):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(description)}">
+<meta name="google-site-verification" content="{GOOGLE}">
 <link rel="canonical" href="{url(lang)}">
 {alternates}
 <meta name="theme-color" content="#0a1119">
