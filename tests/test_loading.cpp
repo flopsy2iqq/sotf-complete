@@ -16,12 +16,13 @@ constexpr const char* kQuality = "UnityEngine.QualitySettings";
 struct Start {
     FakeGame game;
     int32_t scene = 0;  // the handle of the loading screen, when it is there
+    int32_t title = 0;  // that of the title
     Start() {
         sc::loading::ForgetForTest();
         game.On("UnityEngine.SceneManagement.SceneManager::GetSceneByName", [this](Call& c) {
-            const Obj* name = c.Arg<Obj*>(0);
-            CHECK_EQ(sc::Il2CppApi::Get().StringText(const_cast<Obj*>(name)), std::string("SonsMainLoading"));
-            c.Return(scene);
+            const std::string name = sc::Il2CppApi::Get().StringText(c.Arg<Obj*>(0));
+            CHECK(name == "SonsMainLoading" || name == "SonsTitleScene");
+            c.Return(name == "SonsMainLoading" ? scene : title);
         });
         Locked() = -1;
     }
@@ -94,6 +95,34 @@ TEST(Loading_AWorldThatNeverComesIsGivenUp) {
     CHECK(sc::loading::Now() == What::kWorld);
     s.Run(200, 1);
     CHECK(sc::loading::Now() == What::kNothing);
+}
+
+// The host is full, the connection breaks: the game goes back to the title.
+TEST(Loading_AFailedLoadEndsWhereTheTitleIsBack) {
+    Start s;
+    sc::Feature& feature = s.game.Only("fast_loading");
+    s.title = 3;
+    s.ToTheWorld();
+    s.Run(0.3);  // the title goes away while the loading screen comes
+    CHECK(sc::loading::Now() == What::kWorld);
+    s.title = 0;
+    s.Run(5);
+    CHECK_EQ(s.Locked(), 60);
+    s.Busy(false);
+    s.Run(2);
+    CHECK(sc::loading::Now() == What::kWorld);  // the save is read, say
+    s.Busy(true);
+    s.scene = 0;
+    s.title = 4;
+    s.Run(3);
+    s.Busy(false);
+    s.Run(0.5);
+    CHECK(sc::loading::Now() == What::kNothing);
+    CHECK_EQ(s.Locked(), -1);
+    CHECK(StateOf(feature) == sc::runner::State::kRunning);
+    s.title = 0;  // and the next one is a load like any other
+    s.ToTheWorld();
+    CHECK(sc::loading::Now() == What::kWorld);
 }
 
 TEST(Loading_AnotherLoaderIsLeftAlone) {

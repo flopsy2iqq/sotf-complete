@@ -37,7 +37,11 @@ struct Ear {
     std::wstring folder;  // in capitals, as the system names it
     std::map<std::pair<DWORD, uint64_t>, int> known;  // disk and number of a file -> its place in files, -1: not ours
     std::vector<FileRead> files;
-    uint32_t reads = 0;
+    std::vector<std::vector<uint32_t>> bytes;  // of every file and cell, however often it was read
+    uint32_t reads = 0, jumps = 0;
+    double seconds = 0;  // in ReadFile, all threads together
+    int lastFile = -1;
+    uint64_t lastEnd = 0;
 };
 Ear& E() {
     static auto* e = new Ear();  // the engine's threads may be in here when the game ends
@@ -60,7 +64,7 @@ std::wstring FinalPath(HANDLE file) {
 
 uint64_t Join(DWORD high, DWORD low) { return static_cast<uint64_t>(high) << 32 | low; }
 
-void Note(HANDLE file, uint64_t offset, uint64_t size) {
+void Note(HANDLE file, uint64_t offset, uint64_t size, double seconds) {
     BY_HANDLE_FILE_INFORMATION info;
     if (!GetFileInformationByHandle(file, &info)) return;  // a pipe
     Ear& e = E();
@@ -75,6 +79,7 @@ void Note(HANDLE file, uint64_t offset, uint64_t size) {
         f.written = Join(info.ftLastWriteTime.dwHighDateTime, info.ftLastWriteTime.dwLowDateTime);
         if (!f.path.empty() && f.size > 0 && Capitals(f.path).starts_with(e.folder)) {
             f.first.resize(static_cast<size_t>((f.size + kCell - 1) / kCell));
+            e.bytes.emplace_back(f.first.size());
             at->second = static_cast<int>(e.files.size());
             e.files.push_back(std::move(f));
         }
@@ -82,22 +87,70 @@ void Note(HANDLE file, uint64_t offset, uint64_t size) {
     if (at->second < 0) return;
     std::vector<uint32_t>& first = e.files[static_cast<size_t>(at->second)].first;
     ++e.reads;
-    for (uint64_t c = offset / kCell; c <= (offset + size - 1) / kCell && c < first.size(); ++c)
-        if (first[static_cast<size_t>(c)] == 0) first[static_cast<size_t>(c)] = e.reads;
+    e.seconds += seconds;
+    // Going on where the last read ended, or a little further, costs no jump.
+    if (at->second != e.lastFile || offset < e.lastEnd || offset > e.lastEnd + kCell) ++e.jumps;
+    e.lastFile = at->second;
+    e.lastEnd = offset + size;
+    for (uint64_t c = offset / kCell; c <= (offset + size - 1) / kCell && c < first.size(); ++c) {
+        const size_t i = static_cast<size_t>(c);
+        if (first[i] == 0) first[i] = e.reads;
+        const uint64_t from = std::max(offset, c * kCell), to = std::min(offset + size, (c + 1) * kCell);
+        e.bytes[static_cast<size_t>(at->second)][i] += static_cast<uint32_t>(to - from);
+    }
+}
+
+// "12345 reads of 6162 MB, ..."
+std::string Summary(const Ear& e) {
+    uint64_t all = 0, again = 0;
+    std::map<std::wstring, uint64_t> kinds;  // by the end of the name
+    for (size_t f = 0; f < e.files.size(); ++f) {
+        const std::wstring& path = e.files[f].path;
+        const size_t dot = path.find_last_of(L".\\");
+        uint64_t sum = 0;
+        for (const uint32_t bytes : e.bytes[f]) {
+            sum += bytes;
+            if (bytes > kCell) again += bytes - kCell;
+        }
+        all += sum;
+        kinds[dot != path.npos && path[dot] == L'.' ? path.substr(dot) : L"without an ending"] += sum;
+    }
+    char text[256];
+    std::snprintf(text, sizeof(text),
+                  "%u reads of %llu MB, at least %llu MB of that again, %u times from another place; its threads spent "
+                  "%.0f s on it",
+                  e.reads, static_cast<unsigned long long>(all >> 20), static_cast<unsigned long long>(again >> 20),
+                  e.jumps, e.seconds);
+    std::string out = text;
+    for (const auto& [kind, bytes] : kinds) {
+        std::snprintf(text, sizeof(text), "%s %s %llu MB", &kind == &kinds.begin()->first ? ";" : ",",
+                      ToUtf8(kind).c_str(), static_cast<unsigned long long>(bytes >> 20));
+        out += text;
+    }
+    return out;
+}
+
+double Seconds() {
+    LARGE_INTEGER now, each;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&each);
+    return static_cast<double>(now.QuadPart) / static_cast<double>(each.QuadPart);
 }
 
 BOOL WINAPI OnReadFile(HANDLE file, void* to, DWORD size, DWORD* read, OVERLAPPED* o) {
     Ear& e = E();
     const uint64_t offset = o ? Join(o->OffsetHigh, o->Offset) : 0;  // *o may be gone when the call is over
+    const double start = Seconds();
     const BOOL ok = e.next.load()(file, to, size, read, o);
     if (!e.on.load(std::memory_order_relaxed) || size == 0) return ok;
     const DWORD error = GetLastError();
+    const double took = Seconds() - start;
     if (o) {
-        Note(file, offset, size);
+        Note(file, offset, size, took);
     } else if (ok && read && *read > 0) {
         LARGE_INTEGER end;
         if (SetFilePointerEx(file, {}, &end, FILE_CURRENT) && end.QuadPart >= *read)
-            Note(file, static_cast<uint64_t>(end.QuadPart) - *read, *read);
+            Note(file, static_cast<uint64_t>(end.QuadPart) - *read, *read, took);
     }
     SetLastError(error);
     return ok;
@@ -152,6 +205,7 @@ std::wstring FromUtf8(std::string_view s) {
 
 constexpr uint64_t kPiece = 4 << 20;       // bytes for one read, 30 ms of a hard disk
 constexpr uint64_t kTooLittle = 1ull << 30;  // free memory: the world needs it more
+constexpr ULONGLONG kRoundMs = 2000;       // the least time for going through what is still to come
 
 uint64_t FreeMemory() {
     MEMORYSTATUSEX m{};
@@ -165,22 +219,91 @@ void Rank(HANDLE file, bool hurry) {
     SetFileInformationByHandle(file, FileIoPriorityHintInfo, &info, sizeof(info));
 }
 
-// False when it is time to stop.
-bool ReadPart(ReadJob& job, HANDLE file, const Part& part, std::vector<uint8_t>& to) {
-    int hurried = -1;
-    for (uint64_t at = part.offset, end = part.offset + part.size; at < end;) {
-        if (job.stop || FreeMemory() < kTooLittle) return false;
-        const int hurry = job.hurry ? 1 : 0;
-        if (std::exchange(hurried, hurry) != hurry) Rank(file, hurry == 1);
-        OVERLAPPED o{};
-        o.Offset = static_cast<DWORD>(at);
-        o.OffsetHigh = static_cast<DWORD>(at >> 32);
-        DWORD n = 0;
-        if (!ReadFile(file, to.data(), static_cast<DWORD>(std::min<uint64_t>(kPiece, end - at)), &n, &o) || n == 0) break;
-        at += n;
-        job.read += n;
+// Reads any place of a plan.
+class Reader {
+public:
+    Reader(ReadJob& job, const ReadPlan& plan) : job_(job), plan_(plan), to_(kPiece), files_(plan.files.size()) {
+        uint64_t sum = 0;
+        for (const Part& p : plan.parts) {
+            starts_.push_back(sum);
+            sum += p.size;
+        }
     }
-    return true;
+    ~Reader() {
+        for (const File& f : files_)
+            if (f.handle && f.handle != INVALID_HANDLE_VALUE) CloseHandle(f.handle);
+    }
+    Reader(const Reader&) = delete;
+    Reader& operator=(const Reader&) = delete;
+
+    // One piece from `place` on, in bytes from the start of the plan. Returns
+    // where the next one starts.
+    uint64_t Piece(uint64_t place) {
+        const size_t i = static_cast<size_t>(std::upper_bound(starts_.begin(), starts_.end(), place) - starts_.begin()) - 1;
+        const Part& part = plan_.parts[i];
+        const uint64_t at = part.offset + (place - starts_[i]);
+        const DWORD size = static_cast<DWORD>(std::min<uint64_t>(kPiece, part.offset + part.size - at));
+        File& f = files_[part.file];
+        if (!f.handle)
+            f.handle = CreateFileW(plan_.files[part.file].path.c_str(), GENERIC_READ,
+                                   FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0,
+                                   nullptr);
+        if (f.handle != INVALID_HANDLE_VALUE) {
+            const int hurry = job_.hurry ? 1 : 0;
+            if (std::exchange(f.hurry, hurry) != hurry) Rank(f.handle, hurry == 1);
+            OVERLAPPED o{};
+            o.Offset = static_cast<DWORD>(at);
+            o.OffsetHigh = static_cast<DWORD>(at >> 32);
+            DWORD n = 0;
+            if (ReadFile(f.handle, to_.data(), size, &n, &o)) job_.moved += n;
+        }
+        if (job_.read < place + size) job_.read = place + size;
+        return place + size;
+    }
+
+private:
+    struct File {
+        HANDLE handle = nullptr;
+        int hurry = -1;
+    };
+    ReadJob& job_;
+    const ReadPlan& plan_;
+    std::vector<uint8_t> to_;
+    std::vector<File> files_;
+    std::vector<uint64_t> starts_;  // of the parts, in bytes from the start of the plan
+};
+
+// Bytes this process has read, without the job's own.
+uint64_t EngineHasRead(const ReadJob& job) {
+    IO_COUNTERS io{};
+    const uint64_t own = job.moved;
+    return GetProcessIoCounters(GetCurrentProcess(), &io) && io.ReadTransferCount > own ? io.ReadTransferCount - own : 0;
+}
+
+void ReadInTheMenu(ReadJob& job, Reader& reader, uint64_t leave) {
+    for (uint64_t place = 0; !job.stop && !job.hurry;) {
+        // What the job has read counts as free, because it can go at any time.
+        const uint64_t free = FreeMemory();
+        if (place < job.all && free > kTooLittle && free > leave && place < free - leave) place = reader.Piece(place);
+        else Sleep(20);
+    }
+}
+
+void ReadWhileTheWorldLoads(ReadJob& job, Reader& reader) {
+    const uint64_t before = EngineHasRead(job);
+    while (!job.stop) {
+        const ULONGLONG round = GetTickCount64() + kRoundMs;
+        // The engine keeps to the order of the plan roughly, so some of what it
+        // should have by now is read as well.
+        const auto engine = [&] { return (EngineHasRead(job) - before) / 10 * 9; };
+        for (uint64_t place = engine(); place < job.all && !job.stop; place = std::max(place, engine())) {
+            const uint64_t free = FreeMemory();
+            // Any further, and it would be gone again before it is needed.
+            if (free < kTooLittle || place > engine() + (free - kTooLittle)) break;
+            place = reader.Piece(place);
+        }
+        while (!job.stop && GetTickCount64() < round) Sleep(20);
+    }
 }
 
 void ReadAll(ReadJob& job, const std::wstring& path, uint64_t leave) {
@@ -192,22 +315,15 @@ void ReadAll(ReadJob& job, const std::wstring& path, uint64_t leave) {
                                     : "nothing is known yet about what a world reads: the next one is noted");
         return;
     }
-    const uint64_t wanted = plan->Bytes(), free = FreeMemory();
-    Shorten(&*plan, free > leave ? free - leave : 0);
     job.all = plan->Bytes();
-    LOGI("read_ahead: a world reads %llu MB in %zu parts of %zu files; there is memory for %llu MB of them",
-         wanted >> 20, plan->parts.size(), plan->files.size(), job.all >> 20);
-    std::vector<uint8_t> to(kPiece);
-    std::vector<HANDLE> files(plan->files.size(), nullptr);
-    for (const Part& part : plan->parts) {
-        HANDLE& file = files[part.file];
-        if (!file)
-            file = CreateFileW(plan->files[part.file].path.c_str(), GENERIC_READ,
-                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
-        if (file != INVALID_HANDLE_VALUE && !ReadPart(job, file, part, to)) break;
-    }
-    for (const HANDLE file : files)
-        if (file && file != INVALID_HANDLE_VALUE) CloseHandle(file);
+    const uint64_t free = FreeMemory();
+    LOGI("read_ahead: a world reads %llu MB in %zu parts of %zu files; there is memory for %llu MB of them now",
+         job.all >> 20, plan->parts.size(), plan->files.size(),
+         std::min<uint64_t>(job.all, free > leave ? free - leave : 0) >> 20);
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+    Reader reader(job, *plan);
+    ReadInTheMenu(job, reader, leave);
+    if (job.hurry) ReadWhileTheWorldLoads(job, reader);
 }
 
 const Surroundings* g_surroundings = nullptr;
@@ -263,19 +379,6 @@ ReadPlan MakePlan(std::vector<FileRead> files) {
     for (FileRead& f : files) f.first.clear();
     plan.files = std::move(files);
     return plan;
-}
-
-void Shorten(ReadPlan* plan, uint64_t bytes) {
-    for (size_t i = 0; i < plan->parts.size(); ++i) {
-        Part& p = plan->parts[i];
-        if (p.size <= bytes) {
-            bytes -= p.size;
-            continue;
-        }
-        p.size = bytes;
-        plan->parts.resize(bytes > 0 ? i + 1 : i);
-        return;
-    }
 }
 
 std::string PlanText(const ReadPlan& plan) {
@@ -347,7 +450,10 @@ bool Listen(void* module, const std::wstring& folder, std::string* error) {
     if (e.folder.back() != L'\\') e.folder += L'\\';
     e.known.clear();
     e.files.clear();
-    e.reads = 0;
+    e.bytes.clear();
+    e.reads = e.jumps = 0;
+    e.seconds = 0;
+    e.lastFile = -1;
     void* now = *slot;
     if (now != reinterpret_cast<void*>(&OnReadFile)) {
         e.next = reinterpret_cast<ReadFileFn>(now);
@@ -360,12 +466,13 @@ bool Listen(void* module, const std::wstring& folder, std::string* error) {
 
 bool Listening() { return E().on; }
 
-std::vector<FileRead> StopListening() {
+std::vector<FileRead> StopListening(std::string* summary) {
     Ear& e = E();
     const std::lock_guard hold(e.lock);
     if (!e.on.exchange(false)) return {};
     // When somebody has put another pointer there since, ours stays below it and only passes on.
     Point(e.slot, reinterpret_cast<void*>(&OnReadFile), reinterpret_cast<void*>(e.next.load()));
+    if (summary) *summary = Summary(e);
     e.known.clear();
     return std::move(e.files);
 }

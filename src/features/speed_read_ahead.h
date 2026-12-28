@@ -39,8 +39,6 @@ struct ReadPlan {
 // each of them forwards. A gap shorter than what the disk passes in the time of
 // a jump is read too.
 ReadPlan MakePlan(std::vector<FileRead> files);
-// No more than so many bytes from its start.
-void Shorten(ReadPlan* plan, uint64_t bytes);
 
 // As text, for a file next to the log.
 std::string PlanText(const ReadPlan& plan);
@@ -57,8 +55,9 @@ bool StillTrue(const ReadPlan& plan);
 // reason when there is no such pointer.
 bool Listen(void* module, const std::wstring& folder, std::string* error);
 bool Listening();
-// Puts the pointer back and returns what was read since.
-std::vector<FileRead> StopListening();
+// Puts the pointer back and returns what was read since; summary: the same in
+// numbers, for the log.
+std::vector<FileRead> StopListening(std::string* summary = nullptr);
 
 // Whether the disk this path is on loses time by moving its head.
 bool HasMovingHead(const std::wstring& path);
@@ -69,12 +68,19 @@ bool HasMovingHead(const std::wstring& path);
 struct ReadJob {
     std::atomic<bool> stop = false;
     std::atomic<bool> hurry = false;     // a world loads: no longer after everybody else
-    std::atomic<uint64_t> read = 0, all = 0;  // bytes; all: 0 until the plan is known
+    std::atomic<uint64_t> read = 0, all = 0;  // bytes of the plan; all: 0 until it is known
+    std::atomic<uint64_t> moved = 0;     // bytes, what was read a second time as well
     std::atomic<bool> noPlan = false;    // there is none, or the files are others now
     std::atomic<bool> done = false;
 };
-// Reads everything the plan in `file` names, and throws it away: Windows keeps
-// it. `leave`: bytes of free memory that stay free.
+// Reads what the plan in `file` names, and throws it away: Windows keeps it, but
+// what has not been touched for longest goes first when the game needs memory.
+//
+// In the menu it reads from the start of the plan until only `leave` bytes of
+// memory are free. From `hurry` on it goes through all that the engine has not
+// come to yet, again and again until it is told to stop. What is in memory
+// costs a millisecond for 4 MB and is the newest again, so that what the engine
+// is done with goes first; what has gone comes back in long pieces.
 std::shared_ptr<ReadJob> StartReading(const std::wstring& file, uint64_t leave, bool hurry);
 
 // ---- What read_ahead.cpp works with; tests have their own.

@@ -65,6 +65,7 @@ struct Pilot {
     // Runs until the script has ended, at most so many seconds.
     bool Finish(double seconds = 60, float dt = 0.05f) {
         for (double t = 0; t < seconds; t += dt) {
+            if (sc::settings::Poll(game.frame.now)) sc::runner::SettingsChanged();  // as the host does
             game.Ticks(1, dt);
             if (Logged(" finished: ") || Logged(" STOPPED ")) return Logged(" finished: ");
         }

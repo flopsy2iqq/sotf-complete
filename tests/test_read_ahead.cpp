@@ -71,11 +71,6 @@ TEST(ReadAhead_ThePlanGoesForwardsInTheOrderOfNeed) {
                                       {0, 0, 2 * kMb},     {0, 5 * kMb, kCell}};
     CHECK(plan.parts == wanted);
     CHECK_EQ(plan.Bytes(), 4 * kMb + 5 + kCell);
-    ReadPlan less = plan;
-    Shorten(&less, kMb + kMb / 2);
-    CHECK(less.parts.size() == 2 && less.parts[1].size == kMb / 2);
-    Shorten(&less, 0);
-    CHECK(less.parts.empty());
 }
 
 TEST(ReadAhead_ThePlanSurvivesAsText) {
@@ -109,7 +104,12 @@ TEST(ReadAhead_ListensToWhatThisProgramReads) {
     ReadLikeTheEngine(b, kMb + 10, 300 << 10, true);
     ReadLikeTheEngine(c, 0, 10);
     ReadLikeTheEngine(a, 10, 10);
-    const auto files = StopListening();
+    ReadLikeTheEngine(b, kMb, 512 << 10);
+    std::string summary;
+    const auto files = StopListening(&summary);
+    // 1000 + 300 K + 10 + 512 K, and of b's fifth cell 256 K - 10 came twice.
+    CHECK(summary.starts_with("4 reads of 0 MB, at least 0 MB of that again, 4 times from another place"));
+    CHECK(summary.find("; .assets 0 MB, .resS 0 MB") != summary.npos);
     ReadLikeTheEngine(a, kMb, 10);  // nobody hears it
     CHECK(!Listening());
     REQUIRE(files.size() == 2);
@@ -135,11 +135,27 @@ TEST(ReadAhead_ReadsThePlanAndStopsWhenAsked) {
     const ReadPlan plan = MakePlan(StopListening());
     const auto file = dir.Write(L"plan.txt", PlanText(plan));
     const auto job = StartReading(file.wstring(), 0, false);
+    CHECK(Until([&] { return job->read == 9 * kMb; }));
+    CHECK(job->all == 9 * kMb && job->moved == 9 * kMb && !job->noPlan && !job->done);
+    job->stop = true;
     CHECK(Until([&] { return job->done.load(); }));
-    CHECK(job->read == 9 * kMb && job->all == 9 * kMb && !job->noPlan);
+    // What there was no room for in the menu comes while the world loads, and
+    // what the engine has not asked for by then is kept in memory.
     const auto noRoom = StartReading(file.wstring(), ~0ull, false);
+    CHECK(Until([&] { return noRoom->all == 9 * kMb; }));
+    Sleep(100);
+    CHECK(noRoom->read == 0 && noRoom->moved == 0 && !noRoom->done);
+    noRoom->hurry = true;
+    CHECK(Until([&] { return noRoom->read == 9 * kMb; }));
+    CHECK(Until([&] { return noRoom->moved >= 18 * kMb; }));
+    ReadLikeTheEngine(a, 0, 9 * kMb);  // the engine is through
+    ReadLikeTheEngine(a, 0, 4 * kMb);
+    Sleep(2200);  // a round that had begun
+    const uint64_t moved = noRoom->moved;
+    Sleep(2200);
+    CHECK_EQ(noRoom->moved, moved);
+    noRoom->stop = true;
     CHECK(Until([&] { return noRoom->done.load(); }));
-    CHECK(noRoom->read == 0 && !noRoom->noPlan);
     std::filesystem::remove(a);
     const auto gone = StartReading(file.wstring(), 0, true);
     CHECK(Until([&] { return gone->done.load(); }));

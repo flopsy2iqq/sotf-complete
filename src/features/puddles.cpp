@@ -136,6 +136,9 @@ public:
     void Tick(const Frame& frame) override {
         level_ = Water(frame);
         started_ = true;
+        // Material and pictures take several long ticks: behind the black screen,
+        // not when it begins to rain.
+        if (!ready_ && frame.unseen) Prepare(frame);
         if (level_ <= 0.01f || !frame.inOutsideWorld || frame.inCave) {
             if (!laid_.empty()) Clear();
             return;
@@ -289,8 +292,9 @@ private:
         }
         if (!games_.Get()) {
             if (frame.now < retry_) return false;
-            retry_ = frame.now + 60;
+            retry_ = frame.now + (frame.unseen ? 3 : 60);
             games_.Set(unity::FindAsset(Material, kGamesPuddle));
+            if (!games_.Get() && frame.unseen) return false;  // the world may not be complete yet
             if (!games_.Get()) throw std::runtime_error(std::string("the game has no material ") + kGamesPuddle);
             shape_ = 0;
             return false;

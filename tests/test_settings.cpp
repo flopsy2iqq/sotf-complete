@@ -163,6 +163,49 @@ TEST(Settings_AChangeDuringAWriteIsNotLost) {
     settings::ForgetForTest();
 }
 
+TEST(Settings_WhatCouldNotBeWrittenIsTriedAgain) {
+    settings::ForgetForTest();
+    TempDir dir(L"settings_again");
+    const auto path = dir.Write(L"a.ini", "[test]\r\n").wstring();
+    REQUIRE(settings::Open(path));
+    REQUIRE(CreateDirectoryW((path + L".new").c_str(), nullptr));  // a virus scanner holds it, say
+    settings::SetOption(g_probe.amount, 0.3);
+    settings::SetOption(g_probe.count, 7);
+    settings::Flush();
+    CHECK(settings::LastSaving() == settings::Saving::kProtected);
+    settings::SetOption(g_probe.amount, 0.4);  // the newer value has to win
+    RemoveDirectoryW((path + L".new").c_str());
+    double now = 1;
+    for (int i = 0; i < 300 && ReadAll(path).find("0.4") == std::string::npos; ++i) {
+        settings::Poll(now += 0.1);
+        Sleep(1);
+    }
+    settings::Flush();
+    const std::string text = ReadAll(path);
+    CHECK(text.find("test_probe.amount=0.4") != text.npos);
+    CHECK(text.find("test_probe.count=7") != text.npos);
+    CHECK(settings::LastSaving() == settings::Saving::kFine);
+    settings::ForgetForTest();
+}
+
+// While nothing can be written the player may still change the file by hand.
+TEST(Settings_TheFileIsReadAlsoWhileNothingCanBeWritten) {
+    settings::ForgetForTest();
+    TempDir dir(L"settings_by_hand");
+    const auto path = dir.Write(L"a.ini", "[test]\r\n").wstring();
+    REQUIRE(settings::Open(path));
+    REQUIRE(CreateDirectoryW((path + L".new").c_str(), nullptr));
+    settings::SetOption(g_probe.amount, 0.3);
+    settings::Flush();
+    Rewrite(path, "[test]\r\ntest_probe.amount=0.9\r\n");
+    for (double now = 1; now < 4; now += 0.1) settings::Poll(now);
+    CHECK(g_probe.amount == 0.9f);
+    RemoveDirectoryW((path + L".new").c_str());
+    settings::Flush();
+    CHECK(ReadAll(path).find("0.9") != std::string::npos);  // and is not written over
+    settings::ForgetForTest();
+}
+
 TEST(Settings_AChangeThatCannotBeWrittenIsNotKeptSecret) {
     settings::ForgetForTest();
     TempDir dir(L"settings_protected");

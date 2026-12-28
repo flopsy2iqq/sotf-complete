@@ -117,6 +117,9 @@ private:
     FeatureInfo info_;
 };
 
-#define SC_FEATURE(Class) static Class sc_feature_##Class
+// Never destroyed: when the destructors of a DLL run, the other threads and the
+// game's runtime are gone. A std::future would wait for ever, and the game
+// would stay in memory without a window.
+#define SC_FEATURE(Class) [[maybe_unused]] static Class& sc_feature_##Class = *new Class
 
 }  // namespace sc

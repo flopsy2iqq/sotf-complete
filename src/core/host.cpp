@@ -15,6 +15,7 @@
 #include "runner.h"
 #include "settings.h"
 #include "unity.h"
+#include "warm.h"
 #include "world.h"
 
 namespace sc::host {
@@ -23,6 +24,8 @@ namespace {
 SC_BINDINGS("core: tick");
 SC_CLASS(StudioSystem, "", "FMOD_StudioSystem");
 SC_METHOD(StudioUpdate, StudioSystem, "System.Void Update()", void(Obj*));
+SC_CLASS(Application, "UnityEngine", "Application");
+SC_OPTIONAL_METHOD(ApplicationQuit, Application, "static System.Void Internal_ApplicationQuit()", void());
 
 constexpr DWORD kPollMs = 250;
 constexpr DWORD kGiveUpMs = 15 * 60 * 1000;    // a first start from a slow disk takes minutes
@@ -36,6 +39,7 @@ struct State {
     std::atomic<int> attach{static_cast<int>(Attach::kNotYet)};
     std::atomic<uint64_t> ticks{0};
     InlineHook hook;
+    events::Hook<void()> quit;
     bool started = false;   // the first tick has been
     bool broken = false;    // the core itself failed; pass everything through
     bool inside = false;
@@ -96,6 +100,8 @@ void Frame_() {
         LOGI("entered a world as %s", frame.role == Role::kSingle   ? "a single player"
                                       : frame.role == Role::kServer ? "the host"
                                                                     : "a guest");
+        // Not in the menu: the gigabytes that a world reads would push it out again.
+        warm::Start();
     }
     if (frame.place != Place::kLoading) s.wasInWorld = frame.InWorld();
     frame.tier = quality::Update(frame);
@@ -134,6 +140,13 @@ void DetourUpdate(Obj* self, const void* method) {
     // Before the game's own update: what features tell FMOD goes out with it.
     Tick();
     reinterpret_cast<void (*)(Obj*, const void*)>(S().hook.Original())(self, method);
+}
+
+// The engine calls this once, when it is certain that the game ends, whichever
+// way the player went. No tick comes after it.
+void DetourQuit(const void* method) {
+    S().quit.Original()(method);
+    Guarded([] { settings::Flush(); });
 }
 
 // ---- Getting onto the main thread
@@ -204,13 +217,15 @@ void WaitAndAttach() {
 
 DWORD WINAPI HostThread(void*) {
     try {
-        State& s = S();
         const std::wstring log = ModDir() + L"\\sotf-complete.log";
         LogKeep(log, 5);
         LogOpen(log, LogLevel::Info);
         LOGI("sotf-complete %s, game %s", SC_VERSION, ModuleVersionText(GetModuleHandleW(L"UnityPlayer.dll")).c_str());
+        for (void (*work)() : Early::All()) {
+            const GuardResult r = Guarded(work);
+            if (!r) LOGW("host: %s", r.what.c_str());
+        }
         WaitAndAttach();
-        (void)s;
     } catch (...) {
         // Out of memory, say. The game goes on without the mod.
     }
@@ -228,6 +243,12 @@ void StartWith(const Config& config) {
 }
 
 }  // namespace
+
+Early::Early(void (*work)()) { All().push_back(work); }
+std::vector<void (*)()>& Early::All() {
+    static auto* list = new std::vector<void (*)()>();
+    return *list;
+}
 
 void Start(HMODULE self) {
     DisableThreadLibraryCalls(self);
@@ -251,6 +272,9 @@ Attach TryAttach(HMODULE gameAssembly) {
         LOGI("host: attached at %s%s", ShortAddressText(target).c_str(),
              s.hook.Chained() ? ", chained before another mod" : "");
         result = Attach::kDone;
+        std::string noQuit;
+        if (!s.quit.Place(ApplicationQuit, &DetourQuit, "a setting changed just before has to reach the file", &noQuit))
+            LOGW("host: a setting changed in the last half second before the game quits may be lost: %s", noQuit.c_str());
     });
     if (!r) why = r.what;
     if (result == Attach::kFailed) LOGE("host: cannot attach, the mod stays out: %s", why.c_str());
@@ -266,6 +290,7 @@ void StartForTest(const Config& config) { StartWith(config); }
 void ForgetForTest() {
     State& s = S();
     s.hook.Remove();
+    s.quit.Remove();
     s.attach = static_cast<int>(Attach::kNotYet);
     s.ticks = 0;
     s.started = s.broken = s.inside = s.wasInWorld = false;

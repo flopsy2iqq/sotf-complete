@@ -7,19 +7,27 @@
 //
 // While the first world loads, this feature notes which parts of which files
 // the engine reads (speed_read_ahead.h). Every time after that it reads the same
-// parts while the player is in the main menu, forwards and in long pieces, and
-// Windows keeps them in memory that nobody uses. What it has not reached when
-// the player starts a world it goes on reading, ahead of the engine. Nothing of
-// the game is changed; what is missing is read by the engine as ever.
+// parts while the game starts and the player is in the main menu, forwards and
+// in long pieces, and Windows keeps them in memory that nobody uses. The rest it
+// reads while the world loads, ahead of the engine: there the disk has nothing to
+// do as long as the engine finds everything in memory. Nothing of the game is
+// changed; what is missing is read by the engine as ever.
+//
+// Measured with files that were in no memory: 129 s as the game does it, 74 s
+// with fast_loading.cpp and two thirds of the plan read in the menu, nothing
+// after that.
 //
 // On a disk without moving parts none of this is needed, and none is done.
 #include "feature.h"
 
 #include <thread>
+#include <utility>
 
 #include "guard.h"
+#include "host.h"
 #include "ini.h"
 #include "loading.h"
+#include "settings.h"
 #include "speed_read_ahead.h"
 
 namespace sc {
@@ -46,6 +54,23 @@ void Keep(std::vector<speed::FileRead> files, const std::wstring& path, uint64_t
     }).detach();
 }
 
+// Half a minute passes from the start of the program to the menu, and the disk
+// has little to do in it. Low as this reading ranks, it is no slower for it.
+std::shared_ptr<speed::ReadJob> g_early;  // until the first tick, which comes much later
+
+void ReadEarly() {
+    const auto ini = IniFile::Load(host::ModDir() + L"\\sotf-complete.ini");
+    const auto off = [&](const char* section, const char* key) {
+        const auto value = ini ? ini->Get(section, key) : std::nullopt;
+        Mode mode = Mode::kOn;
+        return value && settings::ParseMode(*value, &mode) && mode == Mode::kOff;
+    };
+    if (off("general", "enabled") || off("speed", "read_ahead")) return;
+    const speed::Surroundings around = speed::LookAround();
+    if (around.movingHead) g_early = speed::StartReading(around.plan, around.leave, false);
+}
+const host::Early g_readEarly{&ReadEarly};
+
 class ReadAhead final : public Feature {
 public:
     ReadAhead()
@@ -64,6 +89,7 @@ public:
         if (!looked_) {
             looked_ = true;
             around_ = speed::LookAround();
+            job_ = std::exchange(g_early, nullptr);
             if (!around_.movingHead) LOGI("read_ahead: the game is not on a hard disk, there is nothing to gain");
         }
         if (!around_.movingHead) return;
@@ -106,12 +132,16 @@ private:
     void Loaded(bool inWorld) {
         loading_ = false;
         if (job_->all > 0)
-            LOGI("read_ahead: %llu of %llu MB were read ahead of the engine", Mb(job_->read), Mb(job_->all));
+            LOGI("read_ahead: %llu of %llu MB were read ahead of the engine; %llu MB with what was read again to keep it",
+                 Mb(job_->read), Mb(job_->all), Mb(job_->moved));
         job_->stop = true;
         job_.reset();  // the next menu starts another one
         if (!speed::Listening()) return;
-        auto files = speed::StopListening();
-        if (inWorld) Keep(std::move(files), around_.plan, around_.least);
+        std::string summary;
+        auto files = speed::StopListening(&summary);
+        if (!inWorld) return;
+        LOGI("read_ahead: the engine did %s", summary.c_str());
+        Keep(std::move(files), around_.plan, around_.least);
     }
 
     speed::Surroundings around_;
