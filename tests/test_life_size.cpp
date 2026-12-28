@@ -200,9 +200,10 @@ TEST(LifeStage_EveryAnimalAppearsBeforeTheCameraWhenAsked) {
     };
     const auto commands = autopilot::LifeCommands();
     REQUIRE(commands.size() == 1 && std::string(commands[0].name) == "animal");
+    // Out of the cave only the first bat is there yet, and its wings may be half shut.
     for (const Case& c : {Case{"sky_birds", "small", kBirds, 0.85f, 10, 0.8f}, Case{"sky_birds", "crows", kBirds, 1.25f, 15, 0.8f},
                           Case{"sky_birds", "geese", kBirds, 2.2f, 20, 0.8f}, Case{"sky_birds", "hawk", kBirds, 2.6f, 16, 1},
-                          Case{"dusk_bats", "bats", kBats, 0.5f, 16, 0.9f}, Case{"dusk_bats", "cave", kBats, 0.5f, 10, 0.5f},
+                          Case{"dusk_bats", "bats", kBats, 0.5f, 16, 0.9f}, Case{"dusk_bats", "cave", kBats, 0.5f, 7, 0.5f},
                           Case{"fish_jump", "", kFish, 2, 20, 1}, Case{"butterflies", "", kButterflies, 0.2f, 12, 0.9f},
                           Case{"dragonflies", "", kDragonflies, 0.25f, 16, 0.9f}}) {
         WingsWorld w(c.feature);
