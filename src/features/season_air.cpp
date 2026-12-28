@@ -45,7 +45,10 @@ const life::Recipe kSeeds{.look = {.name = "sotf-complete seeds",
                           .nearTo = 0.9f,
                           .largest = 0.16f};
 constexpr int kMostLeaves = 165, kFineLeaves = 60;  // at once, and those of them drawn with all their points
-constexpr life::Paint kLeaves{.name = "sotf-complete leaves", .most = kMostLeaves * 2 + kFineLeaves * 11, .thick = 0.15f};
+// The sun shines through them, and they mirror next to nothing of the bright sky,
+// which would take their colour away.
+constexpr life::Paint kLeaves{.name = "sotf-complete leaves", .most = kMostLeaves * 2 + kFineLeaves * 11, .usual = 480,
+                              .thick = 0.15f, .shine = 0.04f, .lean = 0.4f};
 const life::Recipe kDrift{.look = {.name = "sotf-complete drifting snow",
                                    .maxParticles = 110,
                                    .rate = 0,
