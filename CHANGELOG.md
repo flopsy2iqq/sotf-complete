@@ -2,12 +2,27 @@
 
 All notable changes to sotf-complete. The release notes on GitHub are taken from this file.
 
-## [0.1.2] - unreleased
+## [0.1.2] - 2026-12-28
+
+Still a beta. Six new features for playing together and for the caves, 107 in all.
 
 ### Added
 
 - **Playing together:** a line in the corner says when a friend is down, how far away and in which direction (`friend_down`). The distance stands below the names of friends who are far away (`friend_distance`). Who waits in bed learns who is still up, and the others learn that somebody waits (`sleep_news`). Only the one who wants to see it needs the mod.
 - **Caves:** drops fall from the ceiling around you, splash and echo (`cave_drips`), thin mist on the floor shows in the light of your lamp (`cave_mist`), and the rock is damp and shines (`wet_rock`). Without a lamp caves are as dark as before.
+
+All six are on from the start, and each has its own switch on the mod's page in the game's options.
+
+### Install or update
+
+Close the game, unpack the zip and start `sotf-complete-setup.exe`. It puts 0.1.2 over an older version and keeps your settings. On Linux, unpack the `-linux.tar.gz` and start `sotf-complete-setup`. [How to install](https://github.com/flopsy2iqq/sotf-complete/blob/main/docs/INSTALL.md) explains the Windows warning too.
+
+### Before you play this version
+
+- **Copy your saves first:** `%USERPROFILE%\AppData\LocalLow\Endnight\SonsOfTheForest\Saves`
+- **The six new features have passed the automatic tests, but nobody has reported yet how they look and sound in the game.** If one of them bothers you, switch it off and tell us. Still not tried: co-op, slow computers and Linux.
+
+Found something? [Open an issue](https://github.com/flopsy2iqq/sotf-complete/issues/new/choose) and attach the log archive that the setup program makes for you.
 
 ## [0.1.1] - 2026-12-28
 
