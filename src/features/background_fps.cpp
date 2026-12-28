@@ -2,8 +2,10 @@
 //
 // It uses the game's own limiter, which already does this in the menus: a
 // locked rate in FpsLimiter, which no part of the game sets. Not for the host
-// of a game: the others depend on how often it computes the world.
+// of a game: the others depend on how often it computes the world. And not before
+// a world is loaded: until then fast_loading has the lock, for more frames.
 #include "feature.h"
+#include "loading.h"
 
 #include <algorithm>
 
@@ -35,7 +37,8 @@ public:
     Option<int> fps{this, "fps", 30, 10, 120, {"Frames per second", "Кадров в секунду"}, 5};
 
     void Tick(const Frame& frame) override {
-        if (IsFocused() || frame.role == Role::kServer) {
+        const bool loads = frame.unseen || loading::Now() == loading::What::kWorld;
+        if (loads || IsFocused() || frame.role == Role::kServer) {
             awaySince_ = -1;
             locked_.Restore(LockedFps.Get(), [](int32_t v) { LockedFps.Set(v); });
             return;
