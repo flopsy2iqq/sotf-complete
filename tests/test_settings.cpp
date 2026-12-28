@@ -305,6 +305,17 @@ TEST(Borrowed_ASlowChangeDoesNotBecomeTheBase) {
     CHECK_EQ(light, 1000.0f);
 }
 
+TEST(Borrowed_GivesBackExactlyWhatItTook) {
+    float value = 1;
+    Borrowed<float> b;
+    const auto write = [&](float v) { value = v; };
+    b.Update(value, [](float base) { return base * 0.5f; }, write);
+    b.Update(value, [](float base) { return base * 1.00015f; }, write);  // nearly nothing left of the change
+    CHECK(value != 1.0f);
+    b.Restore(value, write);
+    CHECK_EQ(value, 1.0f);
+}
+
 TEST(Borrowed_FollowsWhoeverElseWrites) {
     float light = 10;
     Borrowed<float> b;

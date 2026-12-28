@@ -66,6 +66,7 @@ public:
     // no shader for it (that is logged, and asked again every few seconds).
     bool Make(const char* name, const Shape& shape, int width, int height, Paint paint, double now);
     explicit operator bool() const { return static_cast<bool>(object_); }
+    // color is light, linear: 1 is about white in the finished image, whatever the exposure.
     void Show(Vec3 position, Quat rotation, Vec3 scale, Color color);
     void Hide();
     bool Shown() const { return shown_; }

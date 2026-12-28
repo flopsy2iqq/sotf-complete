@@ -134,6 +134,16 @@ constexpr float MoveTowards(float from, float to, float step) {
 inline float Glide(float from, float to, float seconds, float dt) {
     return seconds <= 0 ? to : to + (from - to) * std::exp(-3.0f * dt / seconds);
 }
+// The engine takes the numbers of a colour as a screen's (sRGB) and turns them
+// into light itself: those of a Light, and those of a material wherever its
+// shader does not say [HDR]. ToLinear is what the engine does, above 1 as well;
+// ToGamma gives the number to write for a wanted light.
+inline float ToLinear(float v) {
+    return v <= 0.04045f ? v / 12.92f : v < 1 ? std::pow((v + 0.055f) / 1.055f, 2.4f) : std::pow(v, 2.2f);
+}
+inline float ToGamma(float v) {
+    return v <= 0.0031308f ? v * 12.92f : v < 1 ? 1.055f * std::pow(v, 1 / 2.4f) - 0.055f : std::pow(v, 1 / 2.2f);
+}
 inline float DbToGain(float db) { return std::pow(10.0f, db / 20.0f); }
 inline float GainToDb(float gain) { return gain > 1e-5f ? 20.0f * std::log10(gain) : -100.0f; }
 

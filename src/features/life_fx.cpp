@@ -134,6 +134,7 @@ constexpr const char* kGlowing = "EmberBillboard";
 constexpr double kAskAgain = 5;
 constexpr int32_t kTransparent = 3000;
 constexpr int kTexture = 64;
+constexpr int kLargeTexture = 128;  // for what is metres wide
 
 // The game's two materials, by their ids: a handle would outlive the Reset of
 // the features.
@@ -167,17 +168,18 @@ void FindBases(Obj* impacts) {
 
 Obj* NewTexture(Shape shape, ManagedRef* keep) {
     const Il2CppApi& api = Il2CppApi::Get();
+    const int size = shape == Shape::kWisp ? kLargeTexture : kTexture;
     ManagedRef pixels;
-    pixels.Set(api.NewArray(ColorClass.Get(), kTexture * kTexture));
+    pixels.Set(api.NewArray(ColorClass.Get(), static_cast<size_t>(size * size)));
     const auto out = unity::ArrayItems<Color>(pixels.Get());
-    for (int row = 0; row < kTexture; ++row)
-        for (int column = 0; column < kTexture; ++column) {
-            const auto at = [](int i) { return (static_cast<float>(i) + 0.5f) * (2.0f / kTexture) - 1; };
+    for (int row = 0; row < size; ++row)
+        for (int column = 0; column < size; ++column) {
+            const auto at = [size](int i) { return (static_cast<float>(i) + 0.5f) * (2.0f / static_cast<float>(size)) - 1; };
             const float v = Draw(shape, at(column), at(row));
-            out[static_cast<size_t>(row * kTexture + column)] = {v, v, v, v};  // the first row is the lowest
+            out[static_cast<size_t>(row * size + column)] = {v, v, v, v};  // the first row is the lowest
         }
     keep->Set(api.NewObject(Texture2D.Get()));
-    TextureCtor(keep->Get(), kTexture, kTexture, kRgba32, true, true);
+    TextureCtor(keep->Get(), size, size, kRgba32, true, true);
     unity::Keep(keep->Get());
     TexturePixels(keep->Get(), pixels.Get());
     TextureWrap(keep->Get(), kClamp);
@@ -194,7 +196,7 @@ void SetUp(Obj* material, Obj* texture, const Recipe& r) {
     unity::SetColor(material, unity::PropertyId("_MultiplyColor"), {r.tint.r, r.tint.g, r.tint.b, 0});
     // The game draws its dust in the half-size pass for soft, large things.
     // Anything small would be gone there.
-    if (r.shape != Shape::kPuff) unity::SetRenderQueue(material, kTransparent);
+    if (r.shape != Shape::kPuff && r.shape != Shape::kWisp) unity::SetRenderQueue(material, kTransparent);
     number("_MultiplyAlpha", r.tint.a);
     number("_RisAlpha", 1);  // the red channel is the opacity, the colour is white
     number("_AlphaCutoff", 0.001f);
@@ -257,6 +259,18 @@ float Draw(Shape shape, float x, float y) {
                             0.18f * Noise(9.1f * x + 3.3f * y + 5, 9.1f * y - 3.3f * x + 2);
             const float body = SmoothStep((0.98f - r) / 0.8f - (0.5f - n) * 1.1f * r);
             return body * (0.55f + 0.45f * n) * SmoothStep((1 - r) * 5);
+        }
+        case Shape::kWisp: {
+            // Drawn out sideways and bent, and torn wherever the noise is thin, so
+            // that it has neither a middle nor an outline.
+            const float bx = x + 0.35f * (Noise(1.7f * x + 3, 2.3f * y + 8) - 0.5f);
+            const float by = y + 0.45f * (Noise(1.9f * x + 11, 1.3f * y + 2) - 0.5f);
+            const float n = 0.52f * Noise(1.6f * bx + 0.9f * by + 4, 4.2f * by - 0.5f * bx + 6) +
+                            0.31f * Noise(3.7f * bx - 1.3f * by + 9, 8.3f * by + 1.1f * bx + 1) +
+                            0.17f * Noise(8.9f * bx + 2.7f * by + 2, 15.1f * by - 2.2f * bx + 7);
+            const float edge = SmoothStep((1 - std::fabs(x)) * 2.2f) * SmoothStep((1 - std::fabs(y)) * 2) *
+                               SmoothStep(1.25f - std::hypot(x * 0.95f, y * 1.25f));
+            return SmoothStep((n - 0.38f) / 0.38f) * edge;
         }
         case Shape::kCrown: {
             // A ring on the ground, a low spray, and drops that have left it.

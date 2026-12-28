@@ -25,7 +25,7 @@ SC_METHOD(SetDiskTint, HdLight, "System.Void set_surfaceTint(UnityEngine.Color)"
 constexpr Color kLow{1, 0.5f, 0.2f, 1};  // the colour right over the horizon
 constexpr float kWhiteFrom = 20;         // degrees
 constexpr float kInner = 20.6f, kEdge = 21.7f, kOuter = 28.5f;  // of the ring, degrees
-constexpr float kRingLight = 0.05f;      // of the finished image, where 1 is about white
+constexpr float kRingLight = 0.022f;     // linear; the clear night sky behind it has about 0.03
 constexpr float kRingFar = 9000;         // metres; behind every mountain
 constexpr float kRingComes = 40;         // seconds
 

@@ -63,7 +63,7 @@ TEST(Moonrise_ARingInSomeNights) {
     w.Seconds(60);
     REQUIRE(w.sky.Shown(kRing));
     const sc::Color light = w.sky.Light(kRing);
-    CHECK(light.g > 0.02f && light.g < 0.1f);  // faint
+    CHECK(light.g > 0.015f && light.g < 0.03f);  // less than the night sky itself
     // Around the moon, which stands in the direction of -z.
     const Vec3 to = Forward(sc::unity::Rotation(sc::unity::TransformOf(w.sky.Picture(kRing))));
     CHECK(std::fabs(to.y - std::sin(35 / 57.29578f)) < 1e-3f && to.z < 0);

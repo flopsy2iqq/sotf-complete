@@ -1,13 +1,13 @@
 // Northern lights in some winter nights.
 //
 // Up to three curtains of light hang one behind the other in the northern sky,
-// from 11 degrees over the horizon upwards. Each is a folded band 7 to 10 km away
+// from 11 degrees over the horizon to 80. Each is a folded band 7 to 10 km away
 // with a picture of its own: thin rays, green below and fading into violet above.
 // They sway a few degrees against each other, and each one brightens and fades at
 // its own pace, so the whole never looks the same twice.
 //
 // Like everything in the sky of this mod it is only something to look at: a few
-// hundredths of white in the image, no light on the ground.
+// times as bright as the sky behind it, and no light on the ground.
 #include "life_fx.h"
 #include "sky_fx.h"
 
@@ -15,7 +15,7 @@ namespace sc {
 namespace {
 
 constexpr int kMostCurtains = 3;
-constexpr float kBrightest = 0.17f;  // of the finished image, where 1 is about white; most of a curtain has a third of it
+constexpr float kBrightest = 0.27f;  // linear, where 1 is about white; most of a curtain has a third of it
 constexpr float kComes = 45;         // seconds
 constexpr float kHalfWidth = 62;     // degrees to either side of the north
 constexpr float kTurn = 6.2831853f;
@@ -27,9 +27,9 @@ struct Curtain {
     Color low, high;
 };
 constexpr Curtain kCurtains[kMostCurtains] = {
-    {"sotf-complete northern lights", 0, 12, 24, 7000, 5, 0.041f, 0, {0.24f, 1, 0.42f, 1}, {0.42f, 0.2f, 0.75f, 1}},
-    {"sotf-complete northern lights 2", 2.1f, 16, 30, 8500, 7, 0.029f, 2, {0.2f, 0.95f, 0.55f, 1}, {0.55f, 0.16f, 0.6f, 1}},
-    {"sotf-complete northern lights 3", 4.4f, 11, 17, 10000, 4, 0.057f, 4.1f, {0.3f, 1, 0.36f, 1}, {0.2f, 0.4f, 0.7f, 1}},
+    {"sotf-complete northern lights", 0, 14, 44, 7000, 5, 0.041f, 0, {0.24f, 1, 0.42f, 1}, {0.42f, 0.2f, 0.75f, 1}},
+    {"sotf-complete northern lights 2", 2.1f, 27, 52, 8500, 7, 0.029f, 2, {0.2f, 0.95f, 0.55f, 1}, {0.55f, 0.16f, 0.6f, 1}},
+    {"sotf-complete northern lights 3", 4.4f, 11, 34, 10000, 4, 0.057f, 4.1f, {0.3f, 1, 0.36f, 1}, {0.2f, 0.4f, 0.7f, 1}},
 };
 
 // One picture: u along the band, v upwards.
@@ -53,7 +53,7 @@ constexpr sky::Picture::Paint kPaints[kMostCurtains] = {Rays<0>, Rays<1>, Rays<2
 
 // A band around the eye, in folds; z is the north.
 sky::Shape Band(const Curtain& c) {
-    constexpr int kColumns = 120, kRows = 4;
+    constexpr int kColumns = 120, kRows = 8;
     sky::Shape s;
     for (int i = 0; i <= kColumns; ++i) {
         const float u = static_cast<float>(i) / kColumns;
@@ -108,7 +108,7 @@ public:
         if (shown_ > 0 || (frame.unseen && chance > 0))
             for (int i = 0; i < count; ++i)
                 if (!curtains_[i]) {
-                    curtains_[i].Make(kCurtains[i].name, Band(kCurtains[i]), 384, 64, kPaints[i], frame.now);
+                    curtains_[i].Make(kCurtains[i].name, Band(kCurtains[i]), 384, 96, kPaints[i], frame.now);
                     break;
                 }
         time_ += frame.gameDt;
@@ -120,7 +120,7 @@ public:
             const Curtain& c = kCurtains[i];
             const float t = static_cast<float>(std::fmod(time_ * c.pace, 1000.0 * kTurn)) + c.phase;
             // A single one must never go out.
-            const float least = count == 1 ? 0.55f : 0.25f;
+            const float least = count == 1 ? 0.5f : 0.16f;
             const float breath = least + (1 - least) * SmoothStep(0.5f + 0.35f * std::sin(t * 1.7f) + 0.25f * std::sin(t * 4.1f));
             const float light = kBrightest * strength * SmoothStep(shown_) * breath;
             const float yaw = c.sway * std::sin(t) * 0.5f / 57.29578f;

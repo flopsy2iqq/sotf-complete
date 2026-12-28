@@ -32,7 +32,9 @@ SC_FIELD(BodyRotator, LocalPlayer, "static SimpleMouseRotator <MainRotator>k__Ba
 SC_CLASS(Rotator, "", "SimpleMouseRotator");
 SC_FIELD(TurnSpeed, Rotator, "System.Single rotationSpeed", float);
 
-constexpr float kAtOnce = 1000;  // degrees per second: what the game itself calls instant
+// No speed: then the game moves the view by 1000 degrees per second, and so
+// keeps up with the zoom. It multiplies a speed by the time of a frame twice.
+constexpr float kAtOnce = 0;
 constexpr float kIn = 0.18f, kOut = 0.14f;  // seconds
 constexpr float kHalf = 3.14159265f / 360;  // a half of an angle in degrees, in radians
 

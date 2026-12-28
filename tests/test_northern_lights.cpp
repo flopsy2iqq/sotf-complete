@@ -42,13 +42,16 @@ TEST(NorthernLights_InAClearWinterNight) {
     w.Seconds(60);
     CHECK_EQ(w.Curtains(), 3);
     CHECK(!w.corners.empty());
+    float highest = 0;
     for (const Vec3 corner : w.corners) {
         const float height = std::asin(corner.y / Length(corner)) * 57.29578f;
-        CHECK(height > 5 && height < 60);
+        CHECK(height > 5 && height < 88);
+        highest = std::max(highest, height);
         CHECK(corner.z > 0);                // in the north
         CHECK(Length(corner) < 24000);      // or the camera does not draw it
     }
-    // They live, and stay faint.
+    CHECK(highest > 70);  // over mountains and trees
+    // They live, and are clearly brighter than the night sky, which has about 0.03.
     float least = 1, most = 0;
     for (int i = 0; i < 300; ++i) {
         w.Seconds(1);
@@ -56,7 +59,7 @@ TEST(NorthernLights_InAClearWinterNight) {
         least = std::min(least, light);
         most = std::max(most, light);
     }
-    CHECK(least > 0.02f && most < 0.2f && most > least * 1.5f);
+    CHECK(least > 0.03f && most > 0.15f && most < 0.3f && most > least * 1.5f);
     w.sky.Sun(-3);  // dawn
     w.Seconds(60);
     CHECK_EQ(w.Curtains(), 0);
@@ -67,18 +70,18 @@ TEST(NorthernLights_ThePicturesAreClearAtTheirEdges) {
     w.Seconds(2);
     for (const char* name : kNames) {
         const auto& image = w.sky.Image(name);
-        REQUIRE(image.size() == size_t{384 * 64});
+        REQUIRE(image.size() == size_t{384 * 96});
         float most = 0, sum = 0;
-        for (size_t row = 0; row < 64; ++row)
+        for (size_t row = 0; row < 96; ++row)
             for (size_t column = 0; column < 384; ++column) {
                 const sc::Color c = image[row * 384 + column];
                 most = std::max({most, c.r, c.g, c.b});
                 sum += c.g;
-                if (row == 63 || column == 0 || column == 383) CHECK(c.g < 0.01f);
+                if (row == 95 || column == 0 || column == 383) CHECK(c.g < 0.01f);
                 if (row == 0) CHECK(c.g < 0.1f);
             }
         CHECK(most > 0.5f && most <= 1);
-        CHECK(sum / (384 * 64) < 0.3f);
+        CHECK(sum / (384 * 96) < 0.3f);
     }
 }
 
