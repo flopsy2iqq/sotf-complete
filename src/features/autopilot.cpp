@@ -1232,7 +1232,8 @@ const std::vector<Autopilot::Entry>& Autopilot::Table() {
         {"equip", 1, 1, 10, true, &A::Equip, "equip ITEM"},
         {"build", 1, 7, 60, true, &A::Build,
          "build list | fire | tarp | RECIPE | prefab NAME, then [METRES]; build at X Y|ground Z YAW NAME; "
-         "build beam|wall X Y|ground Z YAW [LOGS]; build beam|wall here [METRES] [SIDEWAYS] [LOGS]"},
+         "build beam|wall X Y|ground Z YAW [LOGS]; build beam|wall here [METRES] [SIDEWAYS] [LOGS]; "
+         "build gate X Y|ground Z YAW; build gate here [METRES] [SIDEWAYS]"},
         {"find", 1, 2, 10, true, &A::FindNear, "find CLASS [AMOUNT]"},
         {"console", 1, 12, 10, true, &A::ConsoleLine, "console COMMAND [ARGUMENTS]"},
         {"feature", 2, 2, 10, false, &A::SetFeature, "feature ID|all on|off|always|preset"},

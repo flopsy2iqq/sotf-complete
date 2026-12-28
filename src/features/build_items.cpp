@@ -49,6 +49,7 @@ std::string ItemName(int32_t id) {
 
 Obj* Inventory() { return unity::OrNull(PlayersInventory()); }
 
+int32_t InBag(Obj* inventory, int32_t id) { return AmountOf(inventory, id, false, false); }
 int32_t Carried(Obj* inventory, int32_t id) { return AmountOf(inventory, id, true, false); }
 
 bool ArmsFull(double now) {
@@ -64,6 +65,8 @@ std::span<Obj* const> CraftedThings() {
 }
 
 const ClassRef& HolderClass() { return Holder; }
+
+int32_t ItemOf(Obj* holder) { return HolderItem.Get(holder); }
 
 bool Read(Obj* holder, Holding* out) {
     Obj* store = unity::OrNull(HolderStore.Get(holder));

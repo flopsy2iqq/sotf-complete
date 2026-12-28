@@ -5,6 +5,7 @@
 
 #include "bind.h"
 #include "log.h"
+#include "ui_kit.h"
 
 namespace sc::build {
 namespace {
@@ -26,6 +27,10 @@ SC_VIRTUAL(SetColor, TmpText, "System.Void set_color(UnityEngine.Color)", void(O
 SC_METHOD(SetAlignment, TmpText, "System.Void set_alignment(TMPro.TextAlignmentOptions)", void(Obj*, int32_t));
 SC_ENUM(kTop, "TMPro.TextAlignmentOptions.Top", 258);
 SC_METHOD(SetWrapping, TmpText, "System.Void set_enableWordWrapping(System.Boolean)", void(Obj*, bool));
+SC_METHOD(TextWidth, TmpText, "System.Single get_preferredWidth()", float(Obj*));
+SC_METHOD(TextHeight, TmpText, "System.Single get_preferredHeight()", float(Obj*));
+SC_CLASS(Texture2D, "UnityEngine", "Texture2D");
+SC_METHOD(White, Texture2D, "static UnityEngine.Texture2D get_whiteTexture()", Obj*());
 SC_CLASS(Graphic, "UnityEngine.UI", "Graphic");
 SC_VIRTUAL(SetRaycastTarget, Graphic, "System.Void set_raycastTarget(System.Boolean)", void(Obj*, bool));
 SC_CLASS(RectTransform, "UnityEngine", "RectTransform");
@@ -36,18 +41,18 @@ SC_METHOD(SetPosition, RectTransform, "System.Void set_anchoredPosition(UnityEng
 SC_METHOD(SetSize, RectTransform, "System.Void set_sizeDelta(UnityEngine.Vector2)", void(Obj*, Vec2));
 
 constexpr float kBelow = 90;       // units of the interface under the crosshair, clear of the game's key icons
-constexpr float kRow = 34;         // units from one line to the next
+constexpr float kRow = 50;         // units from one line to the next
+constexpr float kSide = 14, kAbove = 4;  // the ground reaches this far beyond the words
+constexpr float kDark = 0.55f;     // the ground, as that of the subtitles
 constexpr double kAgain = 2.0;
 constexpr Color kPaper{0.96f, 0.94f, 0.88f, 1};
-// What stands where, from back to front: two shadows around the words, so that
-// they can be read on bright leaves and on snow.
+// What stands where on the ground, from back to front.
 struct Look {
     const char* name;
     Vec2 aside;
     Color color;
 };
 constexpr Look kLooks[] = {{"sotf-complete reason shadow", {1.6f, -1.6f}, {0, 0, 0, 0.9f}},
-                           {"sotf-complete reason shadow", {-1.0f, 1.0f}, {0, 0, 0, 0.7f}},
                            {"sotf-complete reason", {0, 0}, kPaper}};
 
 // Whose words stand in a row, and when they were last shown.
@@ -60,9 +65,14 @@ constexpr double kStale = 0.5;  // s: a feature that has stopped without a word
 
 }  // namespace
 
-bool TextReady(std::string* error) { return unity::Ready(error) && sc_bindings.Resolve(error); }
+bool TextReady(std::string* error) { return ui::Ready(error) && sc_bindings.Resolve(error); }
+
+bool CrosshairText::Whole() {
+    return std::all_of(std::begin(copies_), std::end(copies_), [](Copy& c) { return unity::Alive(c.label.Get()); });
+}
 
 bool CrosshairText::Create() {
+    Destroy();  // what is left of the last one
     Obj* hud = unity::OrNull(Hud());
     Obj* view = hud ? unity::OrNull(MessageView.Get(hud)) : nullptr;
     Obj* pattern = view ? unity::GetComponentInChildren(view, TmpText, true) : nullptr;
@@ -72,7 +82,14 @@ bool CrosshairText::Create() {
     if (!canvas && hud) canvas = unity::GetComponentInChildren(hud, Canvas);
     if (!pattern || !canvas) return false;
 
-    for (size_t i = 0; i < std::size(kLooks); ++i) {  // the last one is drawn on top
+    // One is drawn over the other in the order they are made. The words can do
+    // without the ground.
+    if (Obj* ground = ui::AddCutout(unity::TransformOf(canvas), "sotf-complete reason ground", White(), {0, 0, 1, 1}, {0, 0, 0, 0})) {
+        ground_.Set(ground);
+        unity::SetActive(ground, false);
+        unity::SetLayer(ground, unity::Layer(canvas));
+    }
+    for (size_t i = 0; i < std::size(kLooks); ++i) {
         Copy& copy = copies_[i];
         Obj* go = copy.object.Create(kLooks[i].name, unity::TransformOf(canvas));
         unity::SetActive(go, false);
@@ -82,7 +99,7 @@ bool CrosshairText::Create() {
         Obj* rect = unity::AddComponent(go, RectTransform);
         Obj* label = unity::AddComponent(go, TmpUgui);
         if (!label || !rect) {
-            for (Copy& c : copies_) c.object.Destroy();
+            Destroy();
             return false;
         }
         copy.label.Set(label);
@@ -97,10 +114,19 @@ bool CrosshairText::Create() {
         SetPivot(rect, {0.5f, 1});
         SetSize(rect, {900, 60});
     }
-    shown_.clear();
-    alpha_ = -1;
-    LeaveRow();
     return true;
+}
+
+void CrosshairText::LayGround() {
+    Obj* ground = unity::OrNull(ground_.Get());
+    if (!ground) return;
+    Obj* words = copies_[std::size(kLooks) - 1].label.Get();
+    ui::Place place;
+    place.anchorMin = place.anchorMax = {0.5f, 0.5f};
+    place.pivot = {0.5f, 1};
+    place.position = {0, kAbove - kBelow - kRow * static_cast<float>(std::max(at_, 0))};
+    place.size = {TextWidth(words) + 2 * kSide, TextHeight(words) + 2 * kAbove};
+    ui::SetPlace(unity::TransformOf(ground), place);
 }
 
 void CrosshairText::TakeRow(double now) {
@@ -123,19 +149,23 @@ void CrosshairText::LeaveRow() {
 }
 
 bool CrosshairText::Show(const std::string& text, float alpha, double now) {
-    if (!std::all_of(std::begin(copies_), std::end(copies_), [](Copy& c) { return unity::Alive(c.label.Get()); })) {
+    if (!Whole()) {
         if (alpha <= 0) return true;
         if (now < next_) return false;
+        const bool made = Create();
         next_ = now + kAgain;
-        if (!Create()) {
+        if (!made) {
             LOG_LIMITED(Warn, 1, "building: the game's interface has no text to copy, no reasons are shown");
             return false;
         }
     }
+    const int before = at_;
     alpha > 0 ? TakeRow(now) : LeaveRow();
+    bool lay = alpha > 0 && (at_ != before || alpha_ <= 0);
     if (alpha > 0 && text != shown_) {
         for (Copy& c : copies_) unity::SetText(c.label.Get(), text);
         shown_ = text;
+        lay = true;
     }
     if (std::fabs(alpha - alpha_) > 0.004f || (alpha <= 0) != (alpha_ <= 0)) {
         for (size_t i = 0; i < std::size(kLooks); ++i) {
@@ -143,8 +173,13 @@ bool CrosshairText::Show(const std::string& text, float alpha, double now) {
             if (alpha > 0) SetColor(copies_[i].label.Get(), {c.r, c.g, c.b, c.a * alpha});
             if ((alpha > 0) != (alpha_ > 0)) unity::SetActive(copies_[i].object.Get(), alpha > 0);
         }
+        if (Obj* ground = unity::OrNull(ground_.Get())) {
+            if (alpha > 0) ui::SetGraphicColor(unity::GetComponent(ground, ui::RawImageClass()), {0, 0, 0, kDark * alpha});
+            if ((alpha > 0) != (alpha_ > 0)) unity::SetActive(ground, alpha > 0);
+        }
         alpha_ = alpha;
     }
+    if (lay) LayGround();  // last: the words are measured once their object is awake
     return true;
 }
 
@@ -153,6 +188,8 @@ void CrosshairText::Destroy() {
         c.object.Destroy();
         c.label.Reset();
     }
+    if (Obj* ground = unity::OrNull(ground_.Get())) unity::Destroy(ground);
+    ground_.Reset();
     LeaveRow();
     shown_.clear();
     alpha_ = -1;
