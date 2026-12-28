@@ -95,6 +95,12 @@ public:
         if (!around_.movingHead) return;
         if (loading::Now() == loading::What::kWorld) return Loading();
         if (loading_) return Loaded(frame.InWorld());
+        if (job_ && frame.InWorld()) {
+            // Nobody has said that a world loads: the loader of this version is
+            // another one. What was begun in the menu ends here all the same.
+            job_->stop = true;
+            job_.reset();
+        }
         if (frame.place != Place::kMenu || loading::Now() != loading::What::kNothing) {
             menuSince_ = -1;
             return;
