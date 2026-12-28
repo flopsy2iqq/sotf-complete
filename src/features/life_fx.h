@@ -47,6 +47,7 @@ private:
 enum class Shape {
     kDot,    // round and soft: drops, embers, motes
     kPuff,   // a ragged little cloud
+    kWisp,   // torn streaks of a thin mist, longer than high
     kCrown,  // water thrown up by a drop, seen from the side
     kChip,   // a splinter with a hard edge
     kLeaf,   // a small leaf with its stem

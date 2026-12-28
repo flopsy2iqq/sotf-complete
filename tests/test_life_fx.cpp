@@ -47,7 +47,7 @@ TEST(LifeFx_AsksAgainWhenTheMaterialIsNotLoadedYet) {
 
 TEST(LifeFx_PicturesAreOpaqueInsideAndClearAtTheEdge) {
     for (const life::Shape shape :
-         {life::Shape::kDot, life::Shape::kPuff, life::Shape::kCrown, life::Shape::kChip, life::Shape::kLeaf,
+         {life::Shape::kDot, life::Shape::kPuff, life::Shape::kWisp, life::Shape::kCrown, life::Shape::kChip, life::Shape::kLeaf,
           life::Shape::kSeed, life::Shape::kMoth}) {
         float most = 0, sum = 0;
         for (int y = 0; y < 64; ++y)
@@ -61,6 +61,32 @@ TEST(LifeFx_PicturesAreOpaqueInsideAndClearAtTheEdge) {
         CHECK(most > 0.4f);
         CHECK(sum > 64 * 64 * 0.02f && sum < 64 * 64 * 0.6f);
     }
+}
+
+// The puff is a ball, and one alone looks like cotton. The wisp must not: it is
+// torn in its middle and no brighter there than around it.
+TEST(LifeFx_AWispIsNoBall) {
+    const auto mean = [](life::Shape shape, float from, float to, float* thin) {
+        float sum = 0, clear = 0, n = 0;
+        for (int row = 0; row < 128; ++row)
+            for (int column = 0; column < 128; ++column) {
+                const float x = (static_cast<float>(column) + 0.5f) / 64 - 1, y = (static_cast<float>(row) + 0.5f) / 64 - 1;
+                const float r = std::hypot(x, y);
+                if (r < from || r >= to) continue;
+                const float v = life::Draw(shape, x, y);
+                sum += v;
+                clear += v < 0.12f;
+                ++n;
+            }
+        *thin = clear / n;
+        return sum / n;
+    };
+    float thin = 0, unused = 0;
+    CHECK(mean(life::Shape::kPuff, 0, 0.3f, &thin) > 1.25f * mean(life::Shape::kPuff, 0.3f, 0.6f, &unused));
+    CHECK(thin < 0.02f);
+    CHECK(mean(life::Shape::kWisp, 0, 0.3f, &unused) < 1.1f * mean(life::Shape::kWisp, 0.3f, 0.6f, &unused));
+    mean(life::Shape::kWisp, 0, 0.5f, &thin);
+    CHECK(thin > 0.25f);
 }
 
 TEST(LifeFx_TheUndersideOfABox) {

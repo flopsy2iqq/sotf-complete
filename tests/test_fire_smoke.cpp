@@ -37,8 +37,8 @@ struct Camp : LifeWorld {
 TEST(FireSmoke_StandsHighInCalmAirAndLeansWithTheWind) {
     Camp w;
     w.Build("FireElement(Clone)", {0, 0, 30});
-    CHECK(w.In(30) > 25);
-    CHECK(w.emitted.size() < 40);
+    CHECK(w.In(30) > 50);
+    CHECK(w.emitted.size() < 75);
     float calm = 0, leans = 0;
     for (const Emitted& e : w.emitted) {
         CHECK(std::hypot(e.position.x, e.position.z - 30) < 0.4f);
@@ -46,7 +46,7 @@ TEST(FireSmoke_StandsHighInCalmAirAndLeansWithTheWind) {
         CHECK(std::fabs(e.velocity.x) < 0.2f);
         calm += e.velocity.y * e.lifetime / static_cast<float>(w.emitted.size());
     }
-    CHECK(calm > 35 && calm < 55);
+    CHECK(calm > 42 && calm < 60);
     w.sky.Wind(0.6f);
     CHECK(w.In(30) > 0);
     float high = 0;
@@ -56,6 +56,24 @@ TEST(FireSmoke_StandsHighInCalmAirAndLeansWithTheWind) {
         leans += e.velocity.x * e.lifetime / static_cast<float>(w.emitted.size());
     }
     CHECK(high < calm * 0.75f && leans > 20);
+}
+
+// A landmark from afar, and next to the fire not much more than the game's own.
+TEST(FireSmoke_ThickFromAfarAndThinFromNear) {
+    Camp w;
+    w.Build("FireElement(Clone)", {0, 0, 6});
+    const auto thick = [&](float z) {
+        w.game.frame.cameraPos = {0, 1.7f, z};
+        w.In(3);
+        float sum = 0;
+        CHECK(w.In(20) > 0);
+        for (const Emitted& e : w.emitted) sum += static_cast<float>(e.alpha) / 255 / static_cast<float>(w.emitted.size());
+        return sum;
+    };
+    const float close = thick(0), away = thick(-60), farther = thick(-300);
+    CHECK(close < away * 0.4f);
+    CHECK(std::fabs(away - farther) < 0.08f);
+    CHECK(away > 0.5f);
 }
 
 TEST(FireSmoke_NotFromTorchesAndBurningGround) {
