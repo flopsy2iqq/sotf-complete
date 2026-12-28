@@ -97,9 +97,9 @@ struct FakeSky {
     // How much light it adds at its brightest, of any colour.
     sc::Color Light(const char* name) const {
         Obj* r = Picture(name);
-        return r && sc::unity::IsActive(r)
-                   ? sc::unity::GetColor(sc::unity::SharedMaterial(r), sc::unity::PropertyId("_UnlitColor"))
-                   : sc::Color{0, 0, 0, 0};
+        if (!r || !sc::unity::IsActive(r)) return {0, 0, 0, 0};
+        const sc::Color c = sc::unity::GetColor(sc::unity::SharedMaterial(r), sc::unity::PropertyId("_UnlitColor"));
+        return {sc::ToLinear(c.r), sc::ToLinear(c.g), sc::ToLinear(c.b), c.a};  // as the engine does
     }
     const std::vector<sc::Color>& Image(const char* name) {
         return images[sc::unity::GetTexture(sc::unity::SharedMaterial(Picture(name)), sc::unity::PropertyId("_UnlitColorMap"))];

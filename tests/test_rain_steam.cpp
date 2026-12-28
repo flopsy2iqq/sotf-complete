@@ -36,9 +36,12 @@ TEST(RainSteam_RisesWhenTheSunComesOut) {
     const size_t full = w.In(20);
     CHECK(full > 250 && full < 450);  // 20 a second
     for (const Emitted& e : w.emitted) {
-        CHECK(e.position.y > 0 && e.position.y < 0.2f);
-        CHECK(e.velocity.y > 0.1f);
-        CHECK(std::hypot(e.position.x, e.position.z) < 31);
+        CHECK(e.position.y > 0 && e.position.y < 0.5f);  // at the ground
+        CHECK(e.velocity.y > 0.04f && e.velocity.y < 0.3f);
+        const float away = std::hypot(e.position.x, e.position.z);
+        CHECK(away > 6.5f && away < 41);  // nothing next to the eye
+        // Large and thin: no single one may be seen as a thing.
+        CHECK(e.size > 2);
     }
     CHECK(w.In(6 * 60) > 0);
     CHECK_EQ(w.In(10), size_t{0});

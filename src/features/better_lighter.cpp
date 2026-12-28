@@ -3,19 +3,33 @@
 // The game cuts these lights off at a fixed range: 15 m for the lighter, 50 m
 // for the flashlight. HDRP fades a light to nothing at its range, so a short
 // range makes the light end early and in a visible edge. A longer one lets it
-// run out by itself. The lighter's light is pure violet without any green, in
-// which rock and plants have no colours: a part of white gives them back.
+// run out by itself.
+//
+// The lighter is a plasma lighter, and the game paints it so: its light is
+// (0.42, 0, 1) and its arc (0.73, 0, 1) in linear colours, without any green, by
+// day as well as by night. The night's grading has no part in that: a campfire's
+// or a torch's orange comes out of it as orange. But the arc is so bright that
+// red and blue both end at the top of the screen's range, which is pure magenta,
+// and rock and plants have no colours in such a light. So the light and the arc
+// get the colours of a flame, and nothing else is touched: no volume, no other
+// light. The light stays as bright to the eye as it was.
 //
 // The game writes the intensity of the flashlight every frame (the battery) and
 // that of the torch as well (the flicker), so the strength goes into the
 // dimmer, a separate factor nobody else uses.
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 #include "feature.h"
 #include "hdrp.h"
 
 namespace sc {
+
+static bool SameValue(Color a, Color b) {
+    return SameValue(a.r, b.r) && SameValue(a.g, b.g) && SameValue(a.b, b.b) && SameValue(a.a, b.a);
+}
+
 namespace {
 
 SC_BINDINGS("better_lighter");
@@ -27,12 +41,36 @@ SC_CLASS(Item, "Sons.Inventory", "ItemInstance");
 SC_FIELD(HeldObject, Item, "UnityEngine.GameObject <ItemObject>k__BackingField", Obj*);
 SC_CLASS(Lighter, "Sons.Item", "PlasmaLighterController");
 SC_FIELD(LighterLight, Lighter, "UnityEngine.Light _localPlayerLight", Obj*);
+SC_FIELD(FriendsLighterLight, Lighter, "UnityEngine.Light _remotePlayerLight", Obj*);
+SC_FIELD(LighterArcs, Lighter, "UnityEngine.GameObject _lightGroup", Obj*);
 SC_CLASS(Flashlight, "Sons.Weapon", "FlashlightController");
 SC_FIELD(FlashlightLight, Flashlight, "UnityEngine.Rendering.HighDefinition.HDAdditionalLightData _light", Obj*);
 SC_CLASS(Torch, "Sons.Weapon", "TorchWeaponController");
 SC_CLASS(Flicker, "Sons.Lighting", "LightFlicker");
 SC_FIELD(FlickerLight, Flicker, "UnityEngine.Light _light", Obj*);
 SC_CLASS(Light, "UnityEngine", "Light");
+SC_METHOD(UsesTemperature, Light, "System.Boolean get_useColorTemperature()", bool(Obj*));
+SC_METHOD(Temperature, Light, "System.Single get_colorTemperature()", float(Obj*));
+SC_CLASS(MeshRenderer, "UnityEngine", "MeshRenderer");
+SC_CLASS(Mathf, "UnityEngine", "Mathf");
+SC_METHOD(ColorOfTemperature, Mathf, "static UnityEngine.Color CorrelatedColorTemperatureToRGB(System.Single)", Color(float));
+
+// What the lighter's light is to send out, linear. Its luminance, 0.21, is that
+// of the violet with the third of white the mod used to mix in.
+constexpr Color kFlame{0.448f, 0.161f, 0.022f, 1};
+// The arc against its own brightest channel. It is thousands of times brighter
+// than white, so any blue worth the name would make it white by day.
+constexpr Color kArc{0.24f, 0.072f, 0.00015f, 1};
+constexpr Color kArcBase{1, 0.55f, 0.1f, 1};  // its colour without the glow, sRGB
+
+int32_t GlowId() {
+    static const int32_t id = unity::PropertyId("_EmissiveColor");
+    return id;
+}
+int32_t PlainId() {
+    static const int32_t id = unity::PropertyId("_UnlitColor");
+    return id;
+}
 
 class BetterLighter final : public Feature {
 public:
@@ -40,16 +78,16 @@ public:
         : Feature({.id = "better_lighter",
                    .section = "light",
                    .title = {"Better lighter, torch and flashlight", "Лучше зажигалка, факел и фонарик"},
-                   .help = {"Lights in your hand reach further and end softly; the lighter shows colours again.",
-                            "Свет в руке достаёт дальше и гаснет мягко; при зажигалке снова видны цвета."},
+                   .help = {"Lights in your hand reach further and end softly; the lighter burns like fire, not violet.",
+                            "Свет в руке достаёт дальше и гаснет мягко; зажигалка горит огнём, а не лиловым."},
                    .interval = 0.2f,
                    .bindings = &sc_bindings,
                    .needs = {hdrp::Ready}}) {}
 
     Option<float> reach{this, "reach", 1.5f, 1, 2.5f, {"How much further the light reaches", "Во сколько раз дальше"}, 0.1f};
     Option<float> strength{this, "strength", 1.15f, 0.5f, 2, {"Strength of the light", "Сила света"}, 0.05f};
-    Option<float> white{this, "lighter_white", 0.35f, 0, 1,
-                        {"Share of white in the lighter's light", "Доля белого в свете зажигалки"}, 0.05f};
+    Option<float> flame{this, "lighter_flame", 1, 0, 1,
+                        {"Colour of the lighter: 0 the game's violet, 1 fire", "Цвет зажигалки: 0 — лиловый, как в игре, 1 — огонь"}, 0.05f};
 
     void Tick(const Frame& frame) override {
         LookInHands();
@@ -67,8 +105,18 @@ public:
                            [&](float v) { hdrp::SetRange(data, v); });
             h.dimmer.Update(hdrp::Dimmer(data), [&](float base) { return base * strength; },
                             [&](float v) { hdrp::SetDimmers(data, v, hdrp::VolumetricDimmer(data)); });
-            if (h.lighter) Whiten(h, light);
+            if (h.lighter) Warm(h, light);
             ++i;
+        }
+        std::erase_if(arcs_, [](Arc& a) { return !unity::Alive(a.material.Get()); });
+        for (Arc& a : arcs_) {
+            Obj* m = a.material.Get();
+            a.glow.Update(unity::GetColor(m, GlowId()), [&](Color base) {
+                const float top = std::max({base.r, base.g, base.b});
+                return Lerp(base, Color{kArc.r * top, kArc.g * top, kArc.b * top, base.a}, flame);
+            }, [&](Color v) { unity::SetColor(m, GlowId(), v); });
+            a.plain.Update(unity::GetColor(m, PlainId()), [&](Color base) { return Lerp(base, kArcBase, flame); },
+                           [&](Color v) { unity::SetColor(m, PlainId(), v); });
         }
     }
 
@@ -80,9 +128,16 @@ public:
             h.range.Restore(hdrp::Range(light), [&](float v) { hdrp::SetRange(data, v); });
             h.dimmer.Restore(hdrp::Dimmer(data),
                              [&](float v) { hdrp::SetDimmers(data, v, hdrp::VolumetricDimmer(data)); });
-            if (h.painted && Same(hdrp::LightColor(light), h.wrote)) hdrp::SetLightColor(light, h.color);
+            h.color.Restore(hdrp::LightColor(light), [&](Color v) { hdrp::SetLightColor(light, v); });
         }
         held_.clear();
+        for (Arc& a : arcs_) {
+            Obj* m = a.material.Get();
+            if (!unity::Alive(m)) continue;
+            a.glow.Restore(unity::GetColor(m, GlowId()), [&](Color v) { unity::SetColor(m, GlowId(), v); });
+            a.plain.Restore(unity::GetColor(m, PlainId()), [&](Color v) { unity::SetColor(m, PlainId(), v); });
+        }
+        arcs_.clear();
         lights_.Restart();
     }
 
@@ -92,20 +147,48 @@ private:
         int32_t id;
         bool lighter;
         Borrowed<float> range, dimmer;
-        bool painted = false;
-        Color color{}, wrote{};
+        Borrowed<Color> color;
+    };
+    // The material of the arc: one asset, which every lighter in the game shares.
+    struct Arc {
+        ManagedRef material;
+        int32_t id;
+        Borrowed<Color> glow, plain;
     };
 
-    static bool Same(Color a, Color b) {
-        return std::fabs(a.r - b.r) + std::fabs(a.g - b.g) + std::fabs(a.b - b.b) < 0.004f;
+    // The engine multiplies the light's colour by that of its temperature, so the
+    // colour that is written has to make up for it.
+    void Warm(Held& h, Obj* light) {
+        const Color filter = UsesTemperature(light) ? ColorOfTemperature(Temperature(light)) : Color{1, 1, 1, 1};
+        const auto mix = [&](float base, float wanted, float through) {
+            return ToGamma(Lerp(ToLinear(base), std::min(wanted / std::max(through, 0.05f), 1.0f), flame));
+        };
+        h.color.Update(hdrp::LightColor(light), [&](Color base) {
+            return Color{mix(base.r, kFlame.r, filter.r), mix(base.g, kFlame.g, filter.g), mix(base.b, kFlame.b, filter.b), base.a};
+        }, [&](Color v) { hdrp::SetLightColor(light, v); });
     }
 
-    void Whiten(Held& h, Obj* light) {
-        const Color now = hdrp::LightColor(light);
-        if (!h.painted || !Same(now, h.wrote)) h.color = now;
-        h.painted = true;
-        h.wrote = Lerp(h.color, Color{1, 1, 1, h.color.a}, white);
-        if (!Same(now, h.wrote)) hdrp::SetLightColor(light, h.wrote);
+    void TakeLighter(Obj* lighter, Obj* light) {
+        if (!unity::Alive(light) || Known(light)) return;
+        Take(light, nullptr, true);
+        Obj* group = unity::OrNull(LighterArcs.Get(lighter));
+        if (!group) return;
+        for (Obj* renderer : unity::GetComponentsInChildren(group, MeshRenderer, true)) {
+            Obj* m = unity::OrNull(unity::SharedMaterial(renderer));
+            if (!m || !unity::HasProperty(m, GlowId()) || !unity::HasProperty(m, PlainId())) continue;
+            const int32_t id = unity::InstanceId(m);
+            if (std::any_of(arcs_.begin(), arcs_.end(), [&](const Arc& a) { return a.id == id; })) continue;
+            Arc a;
+            a.material.Set(m);
+            a.id = id;
+            arcs_.push_back(std::move(a));
+        }
+        if (!toldOfFlame_) {
+            toldOfFlame_ = true;
+            const Color c = hdrp::LightColor(light);
+            LOGI("better_lighter: the lighter's light is (%.2f %.2f %.2f) at %.0f K, it gets the colour of a flame, and so do %zu materials of its arc",
+                 c.r, c.g, c.b, Temperature(light), arcs_.size());
+        }
     }
 
     // What this player holds: the inventory knows the objects in both hands, and
@@ -116,7 +199,7 @@ private:
         for (Obj* item : unity::ArrayItems(HandsOf.Get(inventory))) {
             Obj* object = item ? unity::OrNull(HeldObject.Get(item)) : nullptr;
             if (!object) continue;
-            if (Obj* c = unity::GetComponent(object, Lighter)) Take(LighterLight.Get(c), nullptr, true);
+            if (Obj* c = unity::GetComponent(object, Lighter)) TakeLighter(c, LighterLight.Get(c));
             else if (Obj* f = unity::GetComponent(object, Flashlight)) Take(nullptr, FlashlightLight.Get(f), false);
             else if (Obj* torch = unity::GetComponent(object, Torch)) TakeTorch(torch);
         }
@@ -136,7 +219,8 @@ private:
     // What the others hold is on their bodies; every light says whose it is.
     void TakeOfOthers(Obj* light) {
         if (Obj* c = unity::GetComponentInParent(light, Lighter)) {
-            if (LighterLight.Get(c) == light) Take(light, nullptr, true);
+            // The game lights a second light in the hand of a friend, not this player's.
+            if (FriendsLighterLight.Get(c) == light) TakeLighter(c, light);
         } else if (Obj* f = unity::GetComponentInParent(light, Flashlight)) {
             if (Obj* data = FlashlightLight.Get(f); data && data == hdrp::LightData(light)) Take(light, data, false);
         } else if (unity::GetComponentInParent(light, Torch) && unity::GetComponent(light, Flicker)) {
@@ -164,7 +248,8 @@ private:
 
     unity::Scan lights_{Light, 4};
     std::vector<Held> held_;
-    bool told_ = false;
+    std::vector<Arc> arcs_;
+    bool told_ = false, toldOfFlame_ = false;
 };
 SC_FEATURE(BetterLighter);
 

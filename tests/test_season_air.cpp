@@ -9,7 +9,7 @@ namespace {
 struct Hill : LifeWorld {
     struct One {
         Vec3 position;
-        float rotation, alpha;
+        float rotation, alpha, size;
     };
     FakeSky sky;
     std::vector<One> shown;  // what SetParticles has last been given
@@ -33,7 +33,7 @@ struct Hill : LifeWorld {
                     return v;
                 };
                 CHECK(at(0x6C) > 0);  // or the engine takes it for dead
-                shown.push_back({{at(0), at(4), at(8)}, at(0x44), static_cast<float>(p[0x63]) / 255});
+                shown.push_back({{at(0), at(4), at(8)}, at(0x44), static_cast<float>(p[0x63]) / 255, at(0x54)});
             }
         });
     }
@@ -64,14 +64,15 @@ TEST(SeasonAir_PollenAndSeedsInTheSummerSun) {
     Hill w(sc::Season::kSummer);
     w.In(3);
     const size_t n = w.In(10);
-    CHECK(n > 280 && n < 420);
+    CHECK(n > 300 && n < 450);
     size_t large = 0;
     for (const Emitted& e : w.emitted) {
-        CHECK(Length(e.position - w.game.frame.cameraPos) < 12);
+        CHECK(Length(e.position - w.game.frame.cameraPos) < 14);
         CHECK(e.velocity.x > 0);  // with the wind
-        large += e.size > 0.025f;
+        CHECK(e.size > 0.0115f);  // or it is lost between the pixels
+        large += e.size > 0.05f;
     }
-    CHECK(large > 5 && large < n / 5);
+    CHECK(large > 25 && large < n / 4);
     CHECK_EQ(w.game.Living("UnityEngine.ParticleSystem") - 3, 2);
 }
 
@@ -91,35 +92,80 @@ TEST(SeasonAir_NoPollenAtNightInTheRainOrInAHouse) {
     CHECK_EQ(w.In(5), size_t{0});
 }
 
-TEST(SeasonAir_GustsDriveLeavesOverTheAutumnGround) {
+TEST(SeasonAir_LeavesComeDownAllAutumn) {
     Hill w(sc::Season::kAutumn);
-    size_t frames = 0, most = 0, airborne = 0;
+    w.Leaves(12);
+    size_t frames = 0, few = 999, high = 0, all = 0;
     for (int i = 0; i < 60 * 30; ++i) {
         w.game.Ticks(1, 1.0f / 30);
-        frames += !w.shown.empty();
-        most = std::max(most, w.shown.size());
+        ++frames;
+        few = std::min(few, w.shown.size());
         for (const Hill::One& leaf : w.shown) {
-            CHECK(leaf.position.y > 50 && leaf.position.y < 51.5f);
-            airborne += leaf.position.y > 50.2f;
+            CHECK(leaf.position.y > 50 && leaf.position.y < 58);
+            CHECK(leaf.size > 0.085f && leaf.size < 0.24f);
+            high += leaf.position.y > 50.5f;
+            ++all;
         }
     }
-    CHECK(most >= 8 && most <= 58);
-    CHECK(airborne > 100);
-    CHECK(frames > 300 && frames < 60 * 30);  // there are pauses
+    CHECK(few >= 25);                                        // at every moment
+    CHECK(high / frames >= 15);                              // most of them in the air
+    CHECK(all / frames <= 125);
 }
 
-TEST(SeasonAir_LeavesGoWithTheWindAndComeToRest) {
-    Hill w(sc::Season::kAutumn, 0.5f);
-    while (w.shown.empty() && w.game.frame.now < 300) w.game.Ticks(1, 1.0f / 30);
-    REQUIRE(!w.shown.empty());
-    const Vec3 from = w.shown[0].position;
-    w.game.Ticks(60, 1.0f / 30);
-    REQUIRE(!w.shown.empty());
-    CHECK(w.shown[0].position.x > from.x + 2);
-    // Rain: no more of them.
-    w.game.frame.rain = sc::Rain::kMedium;
+// One that has come down lies still for a while, unless a gust takes it along.
+TEST(SeasonAir_LeavesComeToRest) {
+    Hill w(sc::Season::kAutumn, 0.2f);
     w.Leaves(12);
-    CHECK_EQ(w.Leaves(30), size_t{0});
+    size_t still = 0;
+    for (int i = 0; i < 200; ++i) {
+        const std::vector<Hill::One> before = w.shown;
+        w.game.Ticks(1, 1.0f / 30);
+        for (const Hill::One& leaf : w.shown)
+            still += std::any_of(before.begin(), before.end(), [&](const Hill::One& was) {
+                return Distance(leaf.position, was.position) < 1e-5f && leaf.rotation == was.rotation;
+            });
+    }
+    CHECK(still > 200 * 5);
+}
+
+TEST(SeasonAir_LeavesLandOnTheGroundThatIsThere) {
+    Hill w(sc::Season::kAutumn, 0.5f);
+    // A cliff of 4 m a few steps downwind.
+    w.roofs.assign(1, {-900, 900, -900, 900, 45.9f, 0});
+    w.roofs.push_back({-900, 3, -900, 900, 49.9f, 0});
+    w.Leaves(12);
+    size_t above = 0, below = 0, wrong = 0;
+    for (int i = 0; i < 900; ++i) {
+        const std::vector<Hill::One> before = w.shown;
+        w.game.Ticks(1, 1.0f / 30);
+        for (const Hill::One& leaf : w.shown) {
+            const bool still = std::any_of(before.begin(), before.end(), [&](const Hill::One& was) {
+                return Distance(leaf.position, was.position) < 1e-5f && leaf.rotation == was.rotation;
+            });
+            if (!still) continue;
+            if (std::fabs(leaf.position.y - 46.03f) < 0.02f && leaf.position.x > 2.9f) ++below;
+            else if (std::fabs(leaf.position.y - 50.03f) < 0.02f && leaf.position.x < 3.1f) ++above;
+            else ++wrong;
+        }
+    }
+    CHECK(above > 100 && below > 100);
+    CHECK_EQ(wrong, size_t{0});
+}
+
+TEST(SeasonAir_GustsDriveLeavesOverTheAutumnGround) {
+    // Wet leaves fall as well, but stick to the ground; dry ones hop with the gusts.
+    const auto hopping = [](sc::Rain rain) {
+        Hill w(sc::Season::kAutumn, 0.5f);
+        w.game.frame.rain = rain;
+        size_t low = 0;
+        for (int i = 0; i < 90 * 30; ++i) {
+            w.game.Ticks(1, 1.0f / 30);
+            for (const Hill::One& leaf : w.shown) low += leaf.position.y > 50.05f && leaf.position.y < 50.7f;
+        }
+        return low;
+    };
+    const size_t dry = hopping(sc::Rain::kNone), wet = hopping(sc::Rain::kMedium);
+    CHECK(wet > 0 && dry > wet * 2);
 }
 
 TEST(SeasonAir_NoLeavesOnTheBeach) {

@@ -45,6 +45,9 @@ TEST(ShootingStars_CrossTheSkyThePlayerLooksAt) {
         const Vec3 to = Normalized(way);
         CHECK(to.y > 0.05f);   // never below the horizon, where a mountain top would see it over the sea
         CHECK(to.z > 0.1f);    // ahead
+        // White after the night's grading, which takes the more from red, then from green.
+        const sc::Color light = w.sky.Light(kStar);
+        CHECK(light.r == 0 || (light.r > light.g && light.g > light.b));
         // Flat against the sky, and longer than wide or just begun.
         CHECK(Dot(Forward(sc::unity::Rotation(sc::unity::TransformOf(star))), to) > 0.999f);
         CHECK(sc::unity::LocalScale(sc::unity::TransformOf(star)).x < 2600 * 0.7f);

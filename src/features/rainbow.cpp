@@ -29,7 +29,7 @@ SC_METHOD(EnableRenderer, Renderer, "System.Void set_enabled(System.Boolean)", v
 
 // Degrees from the point opposite the sun.
 constexpr float kInside = 36.5f, kPrimary = 42.9f, kSecondary = 49.6f, kOutside = 54.4f;
-constexpr float kBrightest = 0.3f;    // of the finished image, where 1 is about white
+constexpr float kBrightest = 0.55f;   // linear; the bright clouds of an evening have 0.4 to 1.4
 constexpr float kComes = 14;          // seconds
 constexpr float kInTheRain = 0.55f;   // of its strength while it still rains
 
@@ -47,11 +47,11 @@ Color Bows(float u, float) {
     const float angle = Lerp(kInside, kOutside, u);
     const Color first = Spectrum((42.4f - angle) / 1.9f), second = Spectrum((angle - 50.2f) / 3.1f);
     // All colours together inside the first bow, less and less towards its middle.
-    const float white = 0.1f * SmoothStep(InverseLerp(kInside, 40.6f, angle)) * SmoothStep(InverseLerp(42.3f, 41, angle));
+    const float white = 0.07f * SmoothStep(InverseLerp(kInside, 40.6f, angle)) * SmoothStep(InverseLerp(42.3f, 41, angle));
     // Clear at every edge of the mesh, so that none can be seen.
     const float edge = SmoothStep(InverseLerp(kInside, kInside + 1, angle)) *
                        SmoothStep(InverseLerp(kOutside, kOutside - 0.6f, angle));
-    const auto mix = [&](float a, float b) { return Clamp01((a + 0.34f * b + white) * edge); };
+    const auto mix = [&](float a, float b) { return Clamp01((a + 0.3f * b + white) * edge); };
     return {mix(first.r, second.r), mix(first.g, second.g), mix(first.b, second.b), 1};
 }
 
