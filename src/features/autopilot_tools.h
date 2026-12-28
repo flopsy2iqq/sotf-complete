@@ -4,6 +4,7 @@
 //   autopilot_build.cpp   build beam, build wall, build gate, plan
 //   autopilot_lab.cpp     global, volume, stack, field
 //   autopilot_life.cpp    animal
+//   autopilot_friends.cpp friend
 //   autopilot_film.cpp    canvas, and the pictures of "record" while there is one
 #include <cstdint>
 #include <string>
@@ -61,6 +62,11 @@ void ForgetLab();  // what the game writes itself comes back with its next write
 
 // ---- autopilot_life.cpp
 std::vector<MoreCommand> LifeCommands();
+
+// ---- autopilot_friends.cpp
+bool FriendsReady(std::string* error);
+std::vector<MoreCommand> FriendCommands();
+void ForgetFriends();
 
 // ---- autopilot_film.cpp
 bool FilmReady(std::string* error);

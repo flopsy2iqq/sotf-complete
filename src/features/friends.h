@@ -34,6 +34,13 @@ struct Party {
 const Party& Now(const Frame& frame);
 void Forget();  // tests
 
+// For the autopilot, which plays alone: friends who are not there, each with an
+// object of the world as the entity. While there are any the features take the
+// game for a co-op game. Gone with the world.
+std::vector<Friend>& Pretended();
+// The player's own state, also when nobody else is there. False without one.
+bool ReadOwn(const Frame& frame, Friend* me);
+
 // Whether a straight line between the two means anything: a friend in a cave
 // may be right below one's feet and a long way off.
 bool SameArea(const Friend& a, const Friend& b);

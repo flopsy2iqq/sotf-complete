@@ -39,8 +39,12 @@ public:
                    .needs = {handy::KeysReady, friends::Ready}}) {}
 
     void Tick(const Frame& frame) override {
-        if (frame.unseen || frame.role == Role::kSingle) return;
+        if (frame.unseen) return;
         const friends::Party& party = friends::Now(frame);
+        if (!party.known) {
+            falls_.clear();
+            return;
+        }
         std::erase_if(falls_, [&](const Fall& fall) {
             return std::none_of(party.others.begin(), party.others.end(),
                                 [&](const friends::Friend& f) { return f.id == fall.id && !f.dead; });

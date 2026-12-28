@@ -51,8 +51,9 @@ public:
     Option<int> from{this, "from_m", 25, 10, 200, {"From how many metres", "Начиная со скольких метров"}, 5};
 
     void Tick(const Frame& frame) override {
-        if (frame.unseen || frame.role == Role::kSingle) return;
+        if (frame.unseen) return;
         const friends::Party& party = friends::Now(frame);
+        if (!party.known && numbers_.empty()) return;
         ui::FollowGameLanguage(frame.now);
         for (Number& n : numbers_) n.wanted = false;
         for (const friends::Friend& who : party.others) {

@@ -100,6 +100,9 @@ quit
 | `expect usable NAME\|nothing` | Fails when the key E would not take a thing with this in its name, or would take one. |
 | `console LINE` | A line for the game's own debug console. |
 | `animal FEATURE [KIND]` | Lets an animal of the mod appear in front of the camera now, whatever the hour, the season and the weather, and logs how far away and how many pixels wide it is: `sky_birds` (`small`, `crows`, `geese`, `hawk`), `startled_crows`, `dusk_bats` (`bats`, `cave`), `fish_jump` (needs a lake in front, 5 to 20 m away; ends when the fish is at its highest), `butterflies`, `dragonflies`, `distant_calls` (`loon`, `woodpecker`, `crows`). The feature has to be on. |
+| `friend me` | What the game sends to the others about the player: name, down, in bed, in which cave. |
+| `friend NAME METRES [SIDEWAYS]` | A friend who is not there, with the sign the game hangs over a real one, in front of the player. The features for co-op take them for one. |
+| `friend NAME down\|up\|asleep\|awake\|cave\|surface\|gone` | What becomes of them. |
 | `feature ID\|all on\|off\|always\|preset` | One feature of the mod, or all but the camera. |
 | `option ID NAME VALUE` | One option of a feature, as in the ini. |
 | `mod on\|off` | The whole mod at once, for before and after. |

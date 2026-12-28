@@ -38,7 +38,7 @@ public:
                    .needs = {handy::KeysReady, friends::Ready}}) {}
 
     void Tick(const Frame& frame) override {
-        if (frame.unseen || frame.role == Role::kSingle) return;
+        if (frame.unseen) return;
         const friends::Party& party = friends::Now(frame);
         const auto waiting = [](const friends::Friend& f) { return f.waitsToSleep; };
         const bool me = party.me.waitsToSleep;

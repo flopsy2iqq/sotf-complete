@@ -44,6 +44,7 @@ struct KnownName {
 
 Party g_party;
 std::vector<KnownName> g_names;
+std::vector<Friend> g_pretended;
 uint32_t g_world = 0;
 double g_next = 0;
 
@@ -100,8 +101,16 @@ bool Ready(std::string* error) { return unity::Ready(error) && sc_bindings.Resol
 void Forget() {
     g_party = {};
     g_names.clear();
+    g_pretended.clear();
     g_world = 0;
     g_next = 0;
+}
+
+std::vector<Friend>& Pretended() { return g_pretended; }
+
+bool ReadOwn(const Frame& frame, Friend* me) {
+    Obj* own = frame.player ? unity::GetComponentInParent(frame.player, Entity) : nullptr;
+    return own && Read(own, frame.now, me);
 }
 
 const Party& Now(const Frame& frame) {
@@ -114,11 +123,18 @@ const Party& Now(const Frame& frame) {
     g_party.known = false;
     g_party.me = {};
     g_party.others.clear();
-    if (frame.role == Role::kSingle) return g_party;
+    if (frame.role == Role::kSingle && g_pretended.empty()) return g_party;
     Obj* tracker = unity::OrNull(TrackerInstance.Get());
-    Obj* own = frame.player ? unity::GetComponentInParent(frame.player, Entity) : nullptr;
-    if (own) Read(own, frame.now, &g_party.me);
-    if (!tracker) return g_party;
+    if (!ReadOwn(frame, &g_party.me)) g_party.me = {};
+    Obj* own = g_party.me.entity;
+    for (Friend one : g_pretended) {
+        if (!unity::Alive(one.entity)) continue;
+        one.id = unity::InstanceId(one.entity);
+        one.position = unity::Position(unity::TransformOf(one.entity));
+        g_party.others.push_back(std::move(one));
+    }
+    g_party.known = !g_party.others.empty();
+    if (!tracker || frame.role == Role::kSingle) return g_party;
     // The host's list has the host in it, a guest's list has only the others.
     for (Obj* entity : unity::ListItems(Entities.Get(tracker))) {
         Friend one;

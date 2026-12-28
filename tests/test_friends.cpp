@@ -325,3 +325,24 @@ TEST(FriendDistance_LeavesNothing) {
     s.Seconds(1);
     CHECK(s.State() == sc::runner::State::kRunning);
 }
+
+TEST(Friends_PretendedOnesDoWhenAlone) {
+    Company c("friend_down", sc::Role::kSingle);
+    sc::friends::Friend alex;
+    alex.name = "Alex";
+    alex.entity = c.game.NewGameObject("Alex");
+    c.game.Set(sc::unity::TransformOf(alex.entity), "position", sc::Vec3{0, 0, 85});
+    sc::friends::Pretended().push_back(alex);
+    c.Seconds(1);
+    CHECK(sc::friends::Now(c.game.frame).known);
+    sc::friends::Pretended()[0].down = true;
+    c.Seconds(1);
+    CHECK_EQ(c.told.size(), 1u);
+    CHECK_EQ(c.told.back(), "Alex is down: 85 m, ahead");
+    sc::friends::Friend me;
+    CHECK(sc::friends::ReadOwn(c.game.frame, &me));
+    CHECK_EQ(me.name, "Me");
+    ++c.game.frame.world;
+    c.Seconds(5);
+    CHECK(!sc::friends::Now(c.game.frame).known);
+}
