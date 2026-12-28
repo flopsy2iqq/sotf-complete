@@ -369,7 +369,13 @@ bool Emitter::Make(const Recipe& recipe, double now) {
 
 bool Emitter::WarmUp(const Recipe& recipe, const Frame& frame) {
     // Without the manager the world is not complete yet: no reason for a warning.
-    if (!frame.unseen || system_ || !unity::OrNull(ImpactsInstance.Get()) || !Make(recipe, frame.now)) return false;
+    if (system_ || !(frame.unseen || frame.paused) || !unity::OrNull(ImpactsInstance.Get())) return false;
+    // Whoever switches the mod on in the middle of a game is in the menu. There
+    // a long frame is no harm, but all systems in one would look like a crash.
+    static double last = -1e9;
+    if (!frame.unseen && std::fabs(frame.now - last) < 0.1) return false;
+    if (!Make(recipe, frame.now)) return false;
+    last = frame.now;
     // In the picture, or it would not be drawn; clear, should the screen be bright already.
     Put({.position = frame.cameraPos + frame.cameraForward * 1.5f,
          .velocity = {0, 0, 0},

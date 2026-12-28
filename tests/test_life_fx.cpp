@@ -141,3 +141,18 @@ TEST(LifeFx_NothingIsWarmedUpDuringPlay) {
     w.game.Ticks(5, 0.1f);
     CHECK_EQ(w.game.Living("UnityEngine.ParticleSystem"), 3);
 }
+
+// Where the player switches the mod on: two systems, and not in one frame.
+TEST(LifeFx_InThePauseMenuTheyAreWarmedUpOneAfterTheOther) {
+    LifeWorld w("roof_drips");
+    w.Switch(false);
+    w.game.Ticks(30, 0.1f);
+    w.Switch(true);
+    w.game.frame.paused = true;
+    w.game.Ticks(1, 0.02f);
+    CHECK_EQ(w.game.Living("UnityEngine.ParticleSystem") - 3, 1);
+    w.game.Ticks(2, 0.02f);
+    CHECK_EQ(w.game.Living("UnityEngine.ParticleSystem") - 3, 1);
+    w.game.Ticks(8, 0.02f);
+    CHECK_EQ(w.game.Living("UnityEngine.ParticleSystem") - 3, 2);
+}

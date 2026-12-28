@@ -117,6 +117,29 @@ TEST(Puddles_FillInTheRainAndDryUpAfterwards) {
     CHECK_EQ(w.Count(), 0);
 }
 
+// The pictures and the search for the material took ticks of 14 ms when it
+// began to rain.
+TEST(Puddles_AreMadeReadyBehindTheBlackScreen) {
+    RainyWorld w;
+    w.game.frame.rain = sc::Rain::kNone;
+    w.game.frame.wetness = 0;
+    for (int i = 0; i < 180 && w.pictures < 6; ++i) {  // less than the two seconds of a world
+        w.game.Ticks(1, 0.01f);
+        Sleep(20);
+    }
+    REQUIRE(w.game.frame.unseen);
+    CHECK_EQ(w.pictures, 6);
+    CHECK_EQ(w.Count(), 0);
+    const int searches = w.game.scriptSearches;
+    w.game.Ticks(30, 0.1f);
+    w.game.frame.rain = sc::Rain::kHeavy;
+    w.game.frame.wetness = 0.9f;
+    w.game.Ticks(400, 0.05f);
+    CHECK(w.Count() > 5);
+    CHECK_EQ(w.pictures, 6);
+    CHECK_EQ(w.game.scriptSearches, searches);
+}
+
 TEST(Puddles_FewerOnASlowComputerAndNoneInWinter) {
     RainyWorld w;
     w.game.frame.tier = sc::Tier::kLow;
