@@ -36,6 +36,7 @@ SC_METHOD(SetPosition, RectTransform, "System.Void set_anchoredPosition(UnityEng
 SC_METHOD(SetSize, RectTransform, "System.Void set_sizeDelta(UnityEngine.Vector2)", void(Obj*, Vec2));
 
 constexpr float kBelow = 90;       // units of the interface under the crosshair, clear of the game's key icons
+constexpr float kRow = 34;         // units from one line to the next
 constexpr double kAgain = 2.0;
 constexpr Color kPaper{0.96f, 0.94f, 0.88f, 1};
 // What stands where, from back to front: two shadows around the words, so that
@@ -87,7 +88,7 @@ bool CrosshairText::Create() {
         SetAnchorMax(rect, {0.5f, 0.5f});
         SetPivot(rect, {0.5f, 1});
         SetSize(rect, {900, 60});
-        SetPosition(rect, {kLooks[i].aside.x, kLooks[i].aside.y - kBelow});
+        SetPosition(rect, {kLooks[i].aside.x, kLooks[i].aside.y - kBelow - kRow * static_cast<float>(row_)});
     }
     shown_.clear();
     alpha_ = -1;

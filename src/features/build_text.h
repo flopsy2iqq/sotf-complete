@@ -11,6 +11,9 @@ bool TextReady(std::string* error);  // for FeatureInfo::needs
 
 class CrosshairText {
 public:
+    // row 0 is right below the crosshair, row 1 under it: two features that may
+    // speak at the same time take different ones.
+    explicit CrosshairText(int row = 0) : row_(row) {}
     // alpha 0 hides it. The text is only laid out again when it changes. Makes
     // the object when the game's interface is there, and tries again later
     // when it is not; false then.
@@ -24,6 +27,7 @@ private:
         ManagedRef label;
     };
     bool Create();
+    int row_;
     Copy copies_[3];
     std::string shown_;
     float alpha_ = -1;
