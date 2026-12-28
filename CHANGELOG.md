@@ -6,6 +6,15 @@ All notable changes to sotf-complete. The release notes on GitHub are taken from
 
 ### Added
 
+**45 new features, most of them on from the start.** [docs/FEATURES.md](https://github.com/flopsy2iqq/sotf-complete/blob/main/docs/FEATURES.md) describes each one and says how far it has been tried in the game.
+
+- **Sky and weather:** a rainbow after the rain (`rainbow`), shooting stars (`shooting_stars`), northern lights in clear winter nights (`northern_lights`), an orange moon low over the horizon and sometimes a ring around it (`moonrise`), steam over wet ground when the sun comes out (`rain_steam`).
+- **Light:** fires, lamps, the flashlight and the sun in a doorway light up what is around the place they shine on (`light_bounce`). Built lamps cast shadows, and small things get shadows in their light (`lamp_shadows`). Corners, roots and bushes have more depth by day (`deep_corners`). With clouds on LOW there are more of them, and their shadows wander over the land (`cloud_shadows`). Lakes and streams are clear near the shore (`clear_water`).
+- **Life:** flocks, geese in a V and a circling bird of prey (`sky_birds`), crows that rise from the trees at a shot (`startled_crows`), bats at dusk (`dusk_bats`), jumping fish (`fish_jump`), butterflies, dragonflies, moths around fires and lamps. Pollen in spring, falling leaves in autumn, blown snow in winter (`season_air`). The smoke of your fires can be seen from afar (`fire_smoke`), and powder smoke hangs in the air after a shot (`gun_smoke`).
+- **Sound:** hills and cliffs around you answer shots, explosions, falling trees and the axe (`valley_echo`). Far bangs arrive after their flash, dull, and carry farther (`far_sounds`). An explosion nearby dulls your hearing for a few seconds (`stunned_ears`). You hear your heart when your health is low (`heartbeat`), hits have weight (`hit_weight`), and a loon, a woodpecker or crows call from afar (`distant_calls`).
+- **Building:** hold a key to fill or empty a holder (`hold_store`), read what is in it from a few metres (`storage_look`), bring back the last plan with K (`last_plan`), turn plans in fine steps (`fine_turn`), see what a building or a repair still needs (`plan_needs`, `repair_info`), and hear about fires that went out and gates left open (`home_fires`, `open_gate`).
+- **Handling:** hold F to look closer (`zoom`), press H to run on by yourself (`auto_run`), press N to mark a place on the GPS map (`way_mark`). The line after a pick-up says how many you carry (`pickup_count`), a look at a fire how long it burns (`look_info`). Day and time stand above the inventory (`inventory_clock`), and a line reminds you when you have not saved for long (`save_reminder`).
+- **Speed:** on a hard disk the game reads what a world needs while you are still in the menu, from the second world on (`read_ahead`). The logo before the menu stays 1.5 seconds instead of 5 (`quick_start`). With `high` and `ultra` bushes and stones reach farther (`far_plants`).
 - COMPLETE also stands over the title on the loading screen, and fills with it as the world loads.
 - The logs of the last five starts are kept as `sotf-complete.1.log` and so on, so that a crash is still on record after the game was started again.
 - A fourth quality preset, `ultra`: the shadows of sun and moon reach twice as far, textures are filtered 16-fold, and there is more dust, rain and snow in the air.
@@ -20,6 +29,11 @@ All notable changes to sotf-complete. The release notes on GitHub are taken from
 
 ### Fixed
 
+- `handful` took raw meat from fires and drying racks along with what lay beside it.
+- Fires grew darker over hours of play.
+- The free camera did not give the view back to the game when the player was knocked down.
+- Changing an option made the game stutter for a moment: the settings file is written beside the game now.
+- No cloud of breath in front of the free camera.
 - After the free camera had been used, the prompt with the key E showed only right beside a thing, and after several uses not at all, until the game was started again.
 
 ## [0.1.0] - 2026-12-27
