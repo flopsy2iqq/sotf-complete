@@ -11,7 +11,13 @@
 // While a world loads the slices become 50 and 20 ms, the buffer 96 MB, and the
 // frame rate is one at which no short step waits for the next frame. Nobody
 // plays then, so nobody misses the frames. Everything goes back when the world
-// is seen. What the disk is slow at is read_ahead.cpp's.
+// is seen.
+//
+// None of this makes a disk faster. Measured on a hard disk with files that were
+// in no memory: 129 s as the game does it and 136 s with this feature alone,
+// which is no difference between two runs. The slices can only count where the
+// files come quickly: from an SSD, or out of memory because of read_ahead.cpp.
+// loading.cpp logs how long the main thread worked.
 #include "feature.h"
 
 #include "loading.h"
@@ -50,10 +56,11 @@ public:
                    .section = "speed",
                    .kind = Kind::kLocal,
                    .title = {"Faster loading", "Быстрая загрузка"},
-                   .help = {"While a world loads the game spends nearly all of its time on that; by itself it is an "
-                            "eighth. The picture on the loading screen moves less smoothly",
-                            "Пока грузится мир, игра тратит на это почти всё время, а не восьмую его часть. "
-                            "Картинка на экране загрузки движется не так плавно"},
+                   .help = {"What is read becomes the world at once and not in small slices of every frame. Meant for an "
+                            "SSD, or for a hard disk together with \"Read the world in the menu\". A hard disk alone "
+                            "gains nothing",
+                            "Прочитанное сразу становится миром, а не малыми долями каждого кадра. Для SSD или для "
+                            "жёсткого диска вместе с «Читать мир ещё в меню». Одному жёсткому диску это ничего не даёт"},
                    .inMenu = true,
                    .bindings = &sc_bindings}) {}
 
