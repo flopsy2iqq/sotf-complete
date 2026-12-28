@@ -280,6 +280,7 @@ def frame(lang, page, title, description, body, data, extra=""):
       <li><a href="{REPO}">[[Source code||Исходный код]]</a></li>
       <li><a href="https://youtu.be/{TRAILER}">[[Trailer||Трейлер]]</a></li>
       <li><a href="https://github.com/flopsy2iqq/sotf-dlssg">sotf-dlssg</a></li>
+      <li><a href="https://flopsy2iqq.github.io/ac-dlssg/{"ru/" if lang == "ru" else ""}">[[For Assetto Corsa: ac-dlssg||Для Assetto Corsa: ac-dlssg]]</a></li>
     </ul>
     <p>[[sotf-complete is free, and every feature stays free. If you want to say thank you: <a href="https://ko-fi.com/flopsy2iq">Ko-fi</a> or <a href="https://www.patreon.com/c/flopsy2iq">Patreon</a>. It is optional.||sotf-complete бесплатный, и все функции останутся бесплатными. Если хочется сказать спасибо: <a href="https://ko-fi.com/flopsy2iq">Ko-fi</a> или <a href="https://www.patreon.com/c/flopsy2iq">Patreon</a>. Это по желанию.]]</p>
     <p>[[An unofficial fan project, not affiliated with, endorsed or supported by Endnight Games. Sons Of The Forest is a trademark of its owner. In the comparisons both sides are the running game, filmed by the mod's own camera.||Неофициальный проект фанатов: он не связан с Endnight Games, не одобрен и не поддерживается ими. Sons Of The Forest является товарным знаком своего владельца. В сравнениях с обеих сторон работающая игра, снятая камерой самого мода.]]</p>
