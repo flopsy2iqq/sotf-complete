@@ -170,6 +170,65 @@ TEST(ValleyEcho_AnswersAlsoWhenTimeIsShort) {
         CHECK(Feature::Find(id)->Info().everyFrame);
 }
 
+// The first echo of all took 20 ms in the game, in the frame of the shot. Its
+// effects are made behind the black screen now, where nobody sees or hears it.
+TEST(ValleyEcho_TheFirstEchoIsNoHitch) {
+    for (const char* id : {"valley_echo", "far_sounds"}) {
+        Valley v;
+        if (!v.Start(id, {kPistol})) return;
+        v.cliffs = {{{0, 0, 1}, 170}};
+        const auto copies = [&] { return v.Instances(kPistol); };
+        const auto tick = [&] {  // ms
+            const auto start = std::chrono::steady_clock::now();
+            v.game.Ticks(1, 0.04f);
+            const auto took = std::chrono::steady_clock::now() - start;
+            v.bench.Update(2);
+            return std::chrono::duration<double, std::milli>(took).count();
+        };
+        v.game.LeaveWorld();
+        v.Run(1.5f);
+        v.game.EnterWorld();
+        v.game.frame.cameraPos = {0, 0, 0};
+        const unsigned long long from = v.Now();
+        int most = 0, begun = 0, before = 0;
+        double rehearsal = 0;
+        while (true) {
+            rehearsal = std::max(rehearsal, tick());
+            if (!v.game.frame.unseen) break;
+            most = std::max(most, copies());
+            begun += copies() > before;
+            before = copies();
+        }
+        std::printf("  %s: %d copy behind the black screen, %d left\n", id, most, copies());
+        CHECK_EQ(begun, 1);
+        CHECK_EQ(copies(), 0);
+        CHECK(v.Measure(from, v.Now()).all < -100);
+        v.Run(3);
+        CHECK_EQ(copies(), 0);
+        CHECK(v.Runs(id));
+        const Vec3 at = std::string(id) == "far_sounds" ? Vec3{0, 0, 100} : kHand;
+        const fmod::Instance shot = fmod::PlayOnce(fmod::Find(kPistol), at);
+        const double first = tick();
+        std::printf("  %.2f ms for the rehearsal, %.2f ms for the first shot\n", rehearsal, first);
+        CHECK_EQ(copies(), 2);
+        shot.Stop(false);
+        v.Run(9);
+        // The same in the pause menu, for a mod that is switched on in a game.
+        v.Switch(id, false);
+        v.Run(1.5f);
+        v.Switch(id, true);
+        v.Run(0.5f);
+        CHECK_EQ(copies(), 0);
+        v.game.frame.paused = true;
+        v.Run(0.06f);
+        CHECK_EQ(copies(), 1);
+        // Switched off in the middle of it.
+        v.Switch(id, false);
+        v.Run(0.1f);
+        CHECK_EQ(copies(), 0);
+    }
+}
+
 TEST(ValleyEcho_AndItsNeighboursCostLittle) {
     Valley v;
     if (!v.Start("valley_echo", {kPistol})) return;

@@ -16,6 +16,8 @@ SC_CLASS(LocalPlayer, "TheForest.Utils", "LocalPlayer");
 SC_METHOD(PlayerItems, LocalPlayer, "static TheForest.Items.Inventory.PlayerInventory get_Inventory()", Obj*());
 SC_CLASS(Inventory, "TheForest.Items.Inventory", "PlayerInventory");
 SC_METHOD(RightHandItem, Inventory, "Sons.Inventory.ItemInstance get_RightHandItem()", Obj*(Obj*));
+// Made when the inventory wakes up. Without them the method above throws.
+SC_FIELD(HandSlots, Inventory, "Sons.Inventory.ItemInstance[] _equipmentSlots", Obj*);
 SC_CLASS(ItemInstance, "Sons.Inventory", "ItemInstance");
 SC_FIELD(ItemObject, ItemInstance, "UnityEngine.GameObject <ItemObject>k__BackingField", Obj*);
 SC_CLASS(RangedWeapon, "Sons.Weapon", "RangedWeapon");
@@ -59,7 +61,7 @@ public:
     Option<float> amount{this, "amount", 1, 0.25f, 2, {"How much smoke", "Сколько дыма"}, 0.25f};
 
     void Tick(const Frame& frame) override {
-        smoke_.WarmUp(kSmoke, frame);
+        if (smoke_.WarmUp(kSmoke, frame)) Rehearse(frame);
         sound::Loud& loud = sound::Loud::Get();
         loud.Update(frame);
         bool shot = false, quiet = false;
@@ -75,7 +77,7 @@ public:
         const bool held = FindMuzzle(frame, &at);
         if (shot) {
             heat_ = std::min(heat_ + 0.17f, 1.0f);
-            Fire(at, way, quiet ? 0.45f : 1.0f, frame);
+            Fire(at, way, quiet ? 0.45f : 1.0f, amount, frame);
             barrelUntil_ = held && heat_ > 0.3f ? frame.now + kBarrelSeconds : 0;
             if (!told_) LOGI("gun_smoke: the first shot%s", held ? "" : ", the barrel was not found: from the camera");
             told_ = true;
@@ -98,7 +100,7 @@ private:
     static bool FindMuzzle(const Frame& frame, Vec3* at) {
         *at = frame.cameraPos + frame.cameraForward * 0.75f + Rotate(frame.cameraRot, {0.06f, -0.08f, 0});
         Obj* items = PlayerItems();
-        Obj* item = unity::Alive(items) ? RightHandItem(items) : nullptr;
+        Obj* item = unity::Alive(items) && HandSlots.Get(items) ? RightHandItem(items) : nullptr;
         Obj* object = item ? ItemObject.Get(item) : nullptr;
         if (!unity::Alive(object)) return false;
         Obj* gun = unity::GetComponentInChildren(object, RangedWeapon, true);
@@ -114,11 +116,22 @@ private:
         return true;
     }
 
+    // The first shot took 15 ms. Behind the black screen or in the pause menu
+    // everything it does is done once, with puffs that cannot be seen.
+    void Rehearse(const Frame& frame) {
+        Vec3 at{};
+        // With empty hands the search for a gun has nothing to go through but the player.
+        if (!FindMuzzle(frame, &at) && unity::Alive(frame.player))
+            unity::GetComponentInChildren(frame.player, RangedWeapon, true);
+        Fire(at, frame.cameraForward, 1, 0, frame);
+    }
+
     Vec3 Drift(const Frame& frame) const {
         return frame.inCave || frame.room >= Room::kWalls ? Vec3{0, 0, 0} : life::Wind(frame) * 0.35f;
     }
 
-    void Fire(Vec3 at, Vec3 way, float strength, const Frame& frame) {
+    // thick 0: puffs that cannot be seen.
+    void Fire(Vec3 at, Vec3 way, float strength, float thick, const Frame& frame) {
         const int puffs = static_cast<int>(std::lround(9 * strength * std::sqrt(static_cast<float>(amount))));
         for (int i = 0; i < puffs; ++i) {
             // A jet: the first ones fly far, the last stay at the barrel.
@@ -129,7 +142,7 @@ private:
                         .size = dice_.In(0.12f, 0.2f),
                         .lifetime = dice_.In(1.1f, 2.4f),
                         .rotation = dice_.In(0, 6.28f),
-                        .color = {0.82f, 0.83f, 0.85f, Clamp01(0.27f * amount * dice_.In(0.6f, 1))}});
+                        .color = {0.82f, 0.83f, 0.85f, Clamp01(0.27f * thick * dice_.In(0.6f, 1))}});
         }
     }
 

@@ -122,6 +122,16 @@ public:
     // A copy the mod has made: it is no new sound of the world.
     void Ours(const fmod::Instance& copy) { known_.push_back({copy, true, true}); }
 
+    // True once in every world: a sound to rehearse with, see Rehearsal.
+    bool TakeRehearsal(Sound* sound) {
+        if (rehearsed_ || events_.empty()) return false;
+        rehearsed_ = true;
+        *sound = {};
+        sound->event = events_.front().event;
+        sound->what = events_.front().what;
+        return true;
+    }
+
     // far_sounds is on, so the sound itself takes its time as well, and is carried on.
     void DirectIsLate(double now, bool carried) {
         lateAt_ = now;
@@ -173,7 +183,7 @@ private:
 
     uint64_t number_ = 0;
     double now_ = 0, lateAt_ = -1e9;
-    bool carried_ = false;
+    bool carried_ = false, rehearsed_ = false;
     void* system_ = nullptr;
     std::vector<Source> events_;
     std::vector<Known> known_;
@@ -258,6 +268,36 @@ private:
     Vec3 from_{};
     float wait_ = 0;
     bool smeared_ = false, going_ = false;
+};
+
+// The first copy of all took 20 ms, in the frame of the shot: FMOD makes a
+// reverberation, and its code comes from the disk. So a copy that nobody can hear
+// is made and dropped behind the black screen, or in the pause menu when the mod
+// was switched on in a game. Once in every world for all features together.
+class Rehearsal {
+public:
+    // On every tick, after Loud::Update.
+    void Tick(const Frame& frame) {
+        if (left_ > 0) {
+            if (--left_ == 0 || !copy_.Tick(frame)) Stop();
+            return;
+        }
+        Loud::Sound sound;
+        if (!(frame.unseen || frame.paused) || !Loud::Get().TakeRehearsal(&sound)) return;
+        copy_ = Distant();
+        // It stays paused: its time would come in some days.
+        const Distant::Way way{frame.cameraPos + frame.cameraForward * 5.0f, 1e6f, -200, 2000, -7};
+        if (copy_.Start(sound, way, frame)) left_ = kTicks;
+    }
+    void Stop() {
+        copy_.Stop();
+        left_ = 0;
+    }
+
+private:
+    static constexpr int kTicks = 8;  // the effects are in the signal path after two or three
+    Distant copy_;
+    int left_ = 0;
 };
 
 // Steps them all and drops those that have ended.
