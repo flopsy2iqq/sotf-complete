@@ -54,6 +54,15 @@ constexpr float kBallsApart = 1.5f;  // metres from the fire
 constexpr float kBallsEnd = 11;      // metres from each of them
 constexpr float kRoom = 6;           // lumen of a floor or ceiling per candela of its lamp, but per square metre
 constexpr float kBrightest = 2.4f;   // not more than this part of the lux there: it stands for the walls, too
+// A fire lights the floor and leaves the rest of the room black: here the ceiling
+// has to do more than a floor under a bulb.
+constexpr float kFireInRoom = 2.5f;
+// The eyes of the game follow the average of the picture, so light in the dark
+// corners of a room darkens all the rest, and nothing is gained. These are the
+// steps they take for it (measured in a cabin of the game): the player's room is
+// brighter by so much, and what is lit by the lamp alone looks as it did before.
+constexpr float kEyesFire = 0.75f, kEyesLamp = 0.3f;
+constexpr float kSameRoom = 6;       // metres from the player to the lamp
 constexpr float kBeam = 0.4f;        // the same for the end of a beam
 constexpr float kInHand = 0.9f;      // and in front of a lighter or torch
 constexpr float kSun = 0.35f;        // what a floor gives back of the sun
@@ -239,6 +248,7 @@ public:
             Dark(spots_[i]);
             spots_.erase(spots_.begin() + static_cast<ptrdiff_t>(i));
         }
+        Eyes(frame, inHouse);
         sunny_.Tick(frame, sun ? strength : 0.0f, ByTier<size_t>(frame.tier, 2, 3, 4, 6));
         if (!toldSun_ && sunny_.Count() > 0) {
             toldSun_ = true;
@@ -251,7 +261,9 @@ public:
         spots_.clear();
         sunny_.Reset();
         lamps_.Reset();
-        chooseAt_ = 0;
+        eyes_.Destroy();
+        steps_ = 0;
+        chooseAt_ = eyesAt_ = 0;
         outside_ = 1;
     }
 
@@ -379,8 +391,9 @@ private:
             const float high = p.room ? std::min(p.above, 5.0f) + std::min(p.below, 5.0f) : 5.0f;
             const float side = p.room ? std::clamp(1.8f * p.wall, 0.8f, 3.0f) : 3.0f;
             const float lux = s.candela / std::max(Dot(p.surface, p.surface), 0.25f);
+            const float more = p.room && s.kind == look::LampKind::kFire ? kFireInRoom : 1;
             *a = {Glow::Shape::kSheet, s.lampAt + p.surface + p.normal * kOff, p.normal, side,
-                  std::clamp(high + 1.25f, 3.0f, 8.0f), std::min(kRoom * s.candela, kBrightest * lux * side * side)};
+                  std::clamp(high + 1.25f, 3.0f, 8.0f), more * std::min(kRoom * s.candela, kBrightest * lux * side * side)};
             return true;
         }
         // Half way up under a tarp, and beside a wall one light in the free space.
@@ -440,8 +453,33 @@ private:
         return true;
     }
 
+    // Only in a room with a lamp: outside, the night has to stay as dark as it is.
+    void Eyes(const Frame& frame, bool inHouse) {
+        float steps = 0;
+        for (const Spot& s : spots_)
+            if (s.lights && !s.held && !s.beam && s.space.room && Distance(s.lampAt, frame.playerPos) < kSameRoom)
+                steps = std::max(steps, (s.kind == look::LampKind::kFire ? kEyesFire : kEyesLamp) * s.shown);
+        // The inventory lies in front of the camera and has its own lamp.
+        steps = inHouse && !frame.inInventory ? std::min(steps * strength, 1.0f) : 0.0f;
+        steps_ = MoveTowards(steps_, steps, frame.dt / 1.5f);
+        if (steps_ <= 0) {
+            if (eyes_) eyes_.Destroy();
+            return;
+        }
+        if (!eyes_) {
+            if (frame.now < eyesAt_) return;
+            eyesAt_ = frame.now + 5;  // when it fails, not every frame
+            if (!eyes_.Create("sotf-complete lit room", kEyesPriority, frame.camera)) return;
+        }
+        eyes_.Set(eyes_.GameFloor(), steps_);
+    }
+
+    static constexpr float kEyesPriority = 2.3f;  // below night_mood: what the player has chosen there counts
     look::Lamps lamps_;
     std::vector<Spot> spots_;
+    light::ExposureFloor eyes_;
+    float steps_ = 0;
+    double eyesAt_ = 0;
     SunInTheHouse sunny_;
     float outside_ = 1;  // of the balls under the open sky: 0 while the player is in a house
     size_t turn_ = 0;

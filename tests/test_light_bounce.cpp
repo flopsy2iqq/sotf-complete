@@ -51,6 +51,8 @@ struct BounceWorld : LampWorld {
         game.Field<Obj*>(manager, "_tempTreeList") = game.List(trees);
         game.On(cls + "::GetTreeCountInSphere", [this](Call& c) { c.Return(static_cast<int32_t>(trees.size())); });
     }
+    // Steps by which the picture is made brighter.
+    float Steps() { return Overrides("Exposure", "compensation") ? Value("Exposure", "compensation") : 0; }
     std::vector<Obj*> trees;
 };
 
@@ -419,6 +421,44 @@ TEST(LightBounce_WithoutLightsThatHaveASize) {
     LampWorld w("light_bounce", {kHd + "HDAdditionalLightData::SetAreaLightSize"});
     w.game.Ticks(5, 0.1f);
     CHECK(!w.Runs());
+}
+
+// The eyes of the game follow the average of the picture: light in the dark corners
+// of a room would make all the rest of it darker, and nothing would be gained.
+TEST(LightBounce_ARoomDoesNotGetDarkerForIt) {
+    BounceWorld w;
+    w.House({1, 0, -2}, {5, 2.6f, 2});
+    w.Campfire({3, 0.7f, 0});
+    w.game.frame.playerPos = {2, 0, 0};
+    w.Indoors();
+    w.game.Ticks(60, 0.1f);
+    const float steps = w.Steps();
+    CHECK(steps > 0.4f && steps < 1);
+    w.Option("strength", "0.5");
+    w.game.Ticks(60, 0.1f);
+    CHECK(About(w.Steps(), steps / 2, 0.02f));
+    w.Indoors(1);  // the player steps out of the door
+    w.game.frame.room = sc::Room::kNone;
+    w.game.Ticks(60, 0.1f);
+    CHECK_EQ(w.Steps(), 0.0f);
+}
+
+TEST(LightBounce_TheNightStaysAsDarkBesideAFireInTheOpen) {
+    BounceWorld w;
+    w.Campfire({3, kFlames, 0});
+    w.game.Ticks(60, 0.1f);
+    CHECK(!w.Bounces().empty());
+    CHECK_EQ(w.Steps(), 0.0f);
+}
+
+// A dark room with a fire in the house next door.
+TEST(LightBounce_ADarkRoomStaysDark) {
+    BounceWorld w;
+    w.House({11, 0, -2}, {15, 2.6f, 2});
+    w.Campfire({13, 0.7f, 0});
+    w.Indoors();
+    w.game.Ticks(60, 0.1f);
+    CHECK_EQ(w.Steps(), 0.0f);
 }
 
 TEST(LightBounce_LeavesNothing) {
