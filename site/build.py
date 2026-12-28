@@ -172,10 +172,10 @@ def scene(name, lang, release):
     hero = name == "dawn"; lazy = ' fetchpriority="high"' if hero else ' loading="lazy"'
     def picture(kind, alt):
         src = f"%root%media/page/{name}-{kind}"
-        return (f'<img class="{kind}"{lazy} src="{src}-2400.webp" srcset="{src}-1200.webp 1200w, {src}-2400.webp 2400w" '
-                f'sizes="max(100vw, 140vh)" width="2400" height="1350" alt="{esc(alt)}">')
+        return (f'<div class="{kind}"><img{lazy} src="{src}-2400.webp" srcset="{src}-1200.webp 1200w, {src}-2400.webp 2400w" '
+                f'sizes="max(100vw, 140vh)" width="2400" height="1350" alt="{esc(alt)}"></div>')
     words = f"<h2>{title}</h2>\n      <p>{text}</p>" if not hero else say(
-        "<h1>[[The overhaul mod for Sons Of The Forest||Большой мод для Sons Of The Forest]]</h1>\n"
+        "<h1><span>SOTF Complete</span> [[the overhaul mod for||большой мод для]] <b>Sons Of The Forest</b></h1>\n"
         "      <p>[[Mist and storms that change the island. Rain that stays outside when you step in. Building that tells you what is wrong. Free, without a mod loader, and your friends do not need it.||"
         "Туман и грозы, которые меняют остров. Дождь, который остаётся за дверью. Строительство, которое говорит, что не так. Бесплатно, без загрузчика модов, и друзьям ставить ничего не нужно.]]</p>\n"
         f'      <p class="buttons">{buttons(release, lang)}</p>', lang)
@@ -186,7 +186,7 @@ def scene(name, lang, release):
       {words}
     </div>
     <div class="line"></div><span class="side left">[[With the mod||С модом]]</span><span class="side right">[[Without||Без мода]]</span>
-    <div class="handle" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-label="{esc(title)}: [[how much of the picture shows the mod||какая часть кадра показывает мод]]">{ARROWS}</div>
+    <div class="handle" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{56 if hero else 50}" aria-label="{esc(title)}: [[how much of the picture shows the mod||какая часть кадра показывает мод]]">{ARROWS}</div>
   </section>""", lang)
 
 
@@ -204,6 +204,14 @@ def tapes(lang):
 def fps(lang):
     row = lambda name, *v: f'      <tr><th scope="row">{pair(name, lang)}</th>' + "".join(f'<td class="{k}" style="--v:{n / 1.3:.0f}">{n}</td>' for k, n in zip(("without", "low", "medium", "high"), v)) + "</tr>"
     return "\n".join(row(*r) for r in FPS)
+
+
+DLSSG = [("GeForce RTX 3080", "3X", 76, 228), ("RTX 3050 Ti Laptop, 4 GB||RTX 3050 Ti Laptop, 4 ГБ", "2X", 31, 62), ("RTX 3050 Ti Laptop, 4 GB||RTX 3050 Ti Laptop, 4 ГБ", "4X", 32, 130)]
+
+
+def frames(lang):
+    """What sotf-dlssg measured: real frames and all that reach the screen"""
+    return "\n".join(f'      <tr><th scope="row">{pair(c, lang) if "||" in c else c}</th><td>{m}</td><td>{a}</td><td class="shown"><b>{b}</b><i style="--a:{a / 2.4:.0f}%;--b:{b / 2.4:.0f}%"></i></td></tr>' for c, m, a, b in DLSSG)
 
 
 def questions(lang):
@@ -228,6 +236,7 @@ def frame(lang, page, title, description, body, data, extra=""):
     home = link(lang, page, "home")
     alternates = "\n".join(f'<link rel="alternate" hreflang="{h}" href="{url(l)}">' for h, l in (("en", "en"), ("ru", "ru"), ("x-default", "en")))
     current = lambda p: ' aria-current="page"' if p == page else ""
+    here = lambda p: '<i class="here"></i>' if p == page else ""
     return say(f"""<!DOCTYPE html>
 <html lang="{lang}">
 <head>
@@ -239,7 +248,7 @@ def frame(lang, page, title, description, body, data, extra=""):
 {alternates}
 <meta name="theme-color" content="#0a1119">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="sotf-complete">
+<meta property="og:site_name" content="SOTF Complete">
 <meta property="og:locale" content="[[en_US||ru_RU]]">
 <meta property="og:url" content="{url(lang)}">
 <meta property="og:title" content="{esc(title)}">
@@ -250,30 +259,32 @@ def frame(lang, page, title, description, body, data, extra=""):
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="{root}logo/sotf-complete-mark.svg">
 <link rel="icon" type="image/png" href="{root}logo/sotf-complete-mark-512.png">
+<style>@media (prefers-reduced-motion: no-preference) {{ @view-transition {{ navigation: auto; }} }}</style>
 <link rel="stylesheet" href="{root}site.css?v={style}">
 <script src="{root}site.js?v={script}" defer></script>
-{extra}<script type="application/ld+json">
+{extra}<script type="speculationrules">{{"prefetch":[{{"where":{{"href_matches":"{urlsplit(BASE).path}*"}},"eagerness":"moderate"}}]}}</script>
+<script type="application/ld+json">
 {json.dumps({"@context": "https://schema.org", "@graph": data}, ensure_ascii=False, indent=1).replace("</", "<" + chr(92) + "/")}
 </script>
 </head>
 <body>
 <a class="skip" href="#top">[[To the content||К содержанию]]</a>
 <header class="bar">
-  <a class="brand" href="{home}"><img src="{root}logo/sotf-complete-mark.svg" width="32" height="32" alt="">sotf-complete</a>
+  <a class="brand" href="{home}"><img src="{root}logo/sotf-complete-mark.svg" width="32" height="32" alt="">SOTF Complete</a>
   <nav aria-label="[[Pages||Страницы]]">
-    <a href="{link(lang, page, "features")}"{current("features")}>[[Features||Функции]]</a>
-    <a href="{link(lang, page, "install")}"{current("install")}>[[Install||Установка]]</a>
+    <a href="{link(lang, page, "features")}"{current("features")}>[[Features||Функции]]{here("features")}</a>
+    <a href="{link(lang, page, "install")}"{current("install")}>[[Install||Установка]]{here("install")}</a>
     <a href="{home if page != "home" else ""}#questions">[[Questions||Вопросы]]</a>
     <a href="{REPO}">GitHub</a>
   </nav>
   <a class="language" href="{root + path_of(other, page) or "./"}" hreflang="{other}" lang="{other}">{"Русский" if other == "ru" else "English"}</a>
   <a class="get" href="{home if page != "home" else ""}#download">[[Download||Скачать]]</a>
-</header>
+<i class="read" aria-hidden="true"></i></header>
 """, lang) + body + say(f"""
 <footer class="foot">
   <div class="wide">
     <ul>
-      <li><a href="{home}">sotf-complete</a></li>
+      <li><a href="{home}">SOTF Complete</a></li>
       <li><a href="{link(lang, page, "features")}">[[All features||Все функции]]</a></li>
       <li><a href="{link(lang, page, "install")}">[[How to install||Как установить]]</a></li>
       <li><a href="{REPO}/releases">[[All versions||Все версии]]</a></li>
@@ -282,7 +293,7 @@ def frame(lang, page, title, description, body, data, extra=""):
       <li><a href="https://github.com/flopsy2iqq/sotf-dlssg">sotf-dlssg</a></li>
       <li><a href="https://flopsy2iqq.github.io/ac-dlssg/{"ru/" if lang == "ru" else ""}">[[For Assetto Corsa: ac-dlssg||Для Assetto Corsa: ac-dlssg]]</a></li>
     </ul>
-    <p>[[sotf-complete is free, and every feature stays free. If you want to say thank you: <a href="https://ko-fi.com/flopsy2iq">Ko-fi</a> or <a href="https://www.patreon.com/c/flopsy2iq">Patreon</a>. It is optional.||sotf-complete бесплатный, и все функции останутся бесплатными. Если хочется сказать спасибо: <a href="https://ko-fi.com/flopsy2iq">Ko-fi</a> или <a href="https://www.patreon.com/c/flopsy2iq">Patreon</a>. Это по желанию.]]</p>
+    <p>[[SOTF Complete is free, and every feature stays free. If you want to say thank you: <a href="https://ko-fi.com/flopsy2iq">Ko-fi</a> or <a href="https://www.patreon.com/c/flopsy2iq">Patreon</a>. It is optional.||SOTF Complete бесплатный, и все функции останутся бесплатными. Если хочется сказать спасибо: <a href="https://ko-fi.com/flopsy2iq">Ko-fi</a> или <a href="https://www.patreon.com/c/flopsy2iq">Patreon</a>. Это по желанию.]]</p>
     <p>[[An unofficial fan project, not affiliated with, endorsed or supported by Endnight Games. Sons Of The Forest is a trademark of its owner. In the comparisons both sides are the running game, filmed by the mod's own camera.||Неофициальный проект фанатов: он не связан с Endnight Games, не одобрен и не поддерживается ими. Sons Of The Forest является товарным знаком своего владельца. В сравнениях с обеих сторон работающая игра, снятая камерой самого мода.]]</p>
   </div>
 </footer>
@@ -293,12 +304,12 @@ def frame(lang, page, title, description, body, data, extra=""):
 
 def crumbs(lang, page, name):
     return {"@type": "BreadcrumbList", "itemListElement": [
-        {"@type": "ListItem", "position": 1, "name": "sotf-complete", "item": BASE + path_of(lang, "home")},
+        {"@type": "ListItem", "position": 1, "name": "SOTF Complete", "item": BASE + path_of(lang, "home")},
         {"@type": "ListItem", "position": 2, "name": name, "item": BASE + path_of(lang, page)}]}
 
 
 def software(lang, release, description, count):
-    return {"@type": "SoftwareApplication", "@id": BASE + "#mod", "name": "sotf-complete", "alternateName": ["SOTF Complete", "Sons Of The Forest Complete"],
+    return {"@type": "SoftwareApplication", "@id": BASE + "#mod", "name": "SOTF Complete", "alternateName": ["sotf-complete", "Sons Of The Forest Complete"],
             "description": description, "url": BASE + path_of(lang, "home"), "applicationCategory": "GameApplication", "applicationSubCategory": pair("Game mod||Мод для игры", lang),
             "operatingSystem": "Windows 10, Windows 11, Linux", "softwareVersion": release["version"], "datePublished": "2026-12-27", "dateModified": release["published"],
             "downloadUrl": f"{REPO}/releases/download/v{release['version']}/{release['files']['windows']['name']}", "fileSize": f"{release['files']['windows']['size'] / 1e6:.1f} MB",
@@ -319,15 +330,15 @@ def build():
         common = dict(release=release, version=release["version"], repo=REPO, count=count, count_word=many(count, "функция", "функции", "функций"), **n)
 
         # The first page
-        values = dict(common, root=root_of(lang, "home"), features=link(lang, "home", "features"), install=link(lang, "home", "install"), fps=fps(lang), tapes=tapes(lang), buttons=buttons(release, lang))
+        values = dict(common, root=root_of(lang, "home"), features=link(lang, "home", "features"), install=link(lang, "home", "install"), fps=fps(lang), frames=frames(lang), tapes=tapes(lang), buttons=buttons(release, lang))
         asked = questions(lang)
         values["faq"] = "\n".join(f"  <details><summary>{q}</summary><p>{a}</p></details>" for q, a in asked)
-        title = pair("sotf-complete: graphics, sound and FPS mod for Sons Of The Forest||sotf-complete: мод на графику, звук и FPS для Sons Of The Forest", lang)
-        text = pair("Free overhaul mod for Sons Of The Forest: mist, storms, quiet indoors, easier building and a fast preset for slow PCs. No mod loader, friends don't need it.||"
-                    "Бесплатный мод для Sons Of The Forest: туман, грозы, тишина в доме, удобное строительство, быстрый пресет для слабых ПК. Без загрузчика модов.", lang)
+        title = pair("SOTF Complete: the overhaul mod for Sons Of The Forest||SOTF Complete: большой мод для Sons Of The Forest", lang)
+        text = pair("SOTF Complete is a free overhaul mod for Sons Of The Forest: mist, storms, quiet indoors, easier building, a fast preset for slow PCs. No mod loader.||"
+                    "SOTF Complete: бесплатный мод для Sons Of The Forest. Туман, грозы, тишина в доме, удобное строительство, быстрый пресет для слабых ПК.", lang)
         data = [software(lang, release, text, count),
-                {"@type": "WebSite", "name": "sotf-complete", "alternateName": "SOTF Complete", "url": BASE + path_of(lang, "home"), "inLanguage": lang},
-                {"@type": "VideoObject", "name": pair("sotf-complete: trailer of the Sons Of The Forest overhaul mod||sotf-complete: трейлер большого мода для Sons Of The Forest", lang),
+                {"@type": "WebSite", "name": "SOTF Complete", "alternateName": ["sotf-complete", "Sons Of The Forest Complete"], "url": BASE + path_of(lang, "home"), "inLanguage": lang},
+                {"@type": "VideoObject", "name": pair("SOTF Complete: trailer of the Sons Of The Forest overhaul mod||SOTF Complete: трейлер большого мода для Sons Of The Forest", lang),
                  "description": pair("Scenes of Sons Of The Forest with the mod and without it: mist, storms, indoor sound, stars, building and snow.||Сцены Sons Of The Forest с модом и без него: туман, грозы, звук в доме, звёзды, строительство и снег.", lang),
                  "thumbnailUrl": BASE + "media/page/trailer-1920.webp", "uploadDate": "2026-12-27", "duration": "PT1M41S", "embedUrl": f"https://www.youtube.com/embed/{TRAILER}", "url": f"https://youtu.be/{TRAILER}"},
                 {"@type": "FAQPage", "inLanguage": lang, "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": plain(a)}} for q, a in asked]}]
@@ -337,16 +348,16 @@ def build():
         # The features
         who = {False: pair("Changes only your game||Меняет только вашу игру", lang), True: pair("Runs on the host, for everybody||Работает у хоста, для всех", lang)}
         state = {"works": pair("Seen at work in the game||Проверено в игре", lang), "runs": pair("Runs, not looked at closely yet||Запускается, ещё не рассмотрено", lang), "written": pair("Not tried in the game yet||В игре ещё не пробовали", lang)}
-        title = pair(f"All {count} features of sotf-complete, a Sons Of The Forest mod||Все {count} {common['count_word']} sotf-complete, мода для Sons Of The Forest", lang)
-        text = pair(f"Every feature of the Sons Of The Forest mod sotf-complete: sound, light, weather, wildlife, building, interface, co-op and speed, and how far each one is.||"
-                    f"Каждая функция мода sotf-complete для Sons Of The Forest: звук, свет, погода, живность, строительство, интерфейс, кооператив, скорость и готовность.", lang)
+        title = pair(f"All {count} features of SOTF Complete for Sons Of The Forest||Все {count} {common['count_word']} SOTF Complete, мода для Sons Of The Forest", lang)
+        text = pair(f"Every feature of the Sons Of The Forest mod SOTF Complete: sound, light, weather, wildlife, building, interface, co-op and speed, and how far each one is.||"
+                    f"Каждая функция мода SOTF Complete для Sons Of The Forest: звук, свет, погода, живность, строительство, интерфейс, кооператив, скорость и готовность.", lang)
         blocks = "\n".join(f'<section class="group" aria-labelledby="{esc(slug(t))}">\n<h2 id="{esc(slug(t))}">{esc(t)}</h2>\n<ul class="list">\n' + "\n".join(
             f'<li id="{name}"><h3><code>{name}</code></h3><p>{inline(d, lang, "features")}</p><p class="state {s}">{who[h]}<br>{state[s]}</p></li>' for name, d, h, s in p) + "\n</ul>\n</section>" for t, p in parts)
         contents = "\n".join(f'<li><a href="#{esc(slug(t))}">{esc(t)}</a> <span>{len(p)}</span></li>' for t, p in parts)
         body = say(f"""<main id="top" class="doc">
 <header class="wide">
 <h1>[[All {count} features||Все {count} {common['count_word']}]]</h1>
-<p class="lead">[[What sotf-complete changes in Sons Of The Forest, one by one. The names are the switches in <code>sotf-complete.ini</code>; you find the same switches in the game, under Options, on the tab SOTF-COMPLETE.||Что sotf-complete меняет в Sons Of The Forest, по порядку. Имена это переключатели в <code>sotf-complete.ini</code>; те же переключатели есть в игре: Настройки, вкладка SOTF-COMPLETE.]]</p>
+<p class="lead">[[What SOTF Complete changes in Sons Of The Forest, one by one. The names are the switches in <code>sotf-complete.ini</code>; you find the same switches in the game, under Options, on the tab SOTF-COMPLETE.||Что SOTF Complete меняет в Sons Of The Forest, по порядку. Имена это переключатели в <code>sotf-complete.ini</code>; те же переключатели есть в игре: Настройки, вкладка SOTF-COMPLETE.]]</p>
 <p class="find"><label for="find">[[Find a feature||Найти функцию]]</label><input type="search" id="find" autocomplete="off" placeholder="[[rain, fire, log||дождь, костёр, бревно]]"><output for="find" id="found" data-none="[[Nothing found. Try another word.||Ничего не нашлось. Попробуйте другое слово.]]"></output></p>
 </header>
 <div class="wide columns">
@@ -366,12 +377,12 @@ def build():
         guide = guide[guide.index("\n", guide.index("\n# ") + 1):]
         intro, rest = guide.split("\n## ", 1); rest = "## " + rest
         contents = "\n".join(f'<li><a href="#{esc(slug(h))}">{esc(re.sub("[`*]", "", h))}</a></li>' for h in re.findall(r"^## (.+)$", rest, flags=re.M))
-        title = pair("How to install sotf-complete, a Sons Of The Forest mod||Как установить sotf-complete, мод для Sons Of The Forest", lang)
-        text = pair("Install the Sons Of The Forest mod sotf-complete on Windows or Linux in a few steps, copy your saves, check the download, update it or remove it.||"
-                    "Как поставить мод sotf-complete для Sons Of The Forest на Windows или Linux, скопировать сохранения, проверить файл, обновить мод и удалить.", lang)
+        title = pair("How to install SOTF Complete, a Sons Of The Forest mod||Как установить SOTF Complete, мод для Sons Of The Forest", lang)
+        text = pair("Install the Sons Of The Forest mod SOTF Complete on Windows or Linux in a few steps, copy your saves, check the download, update it or remove it.||"
+                    "Как поставить мод SOTF Complete для Sons Of The Forest на Windows или Linux, скопировать сохранения, проверить файл, обновить мод и удалить.", lang)
         body = say(f"""<main id="top" class="doc">
 <header class="wide">
-<h1>[[How to install sotf-complete||Как установить sotf-complete]]</h1>
+<h1>[[How to install SOTF Complete||Как установить SOTF Complete]]</h1>
 <div class="lead">{markdown(intro, lang, "install")}</div>
 <p class="buttons">{buttons(release, lang)}</p>
 </header>
@@ -384,7 +395,7 @@ def build():
         out[path_of(lang, "install") + "index.html"] = frame(lang, "install", title, text, body, [crumbs(lang, "install", pair("How to install||Установка", lang))])
 
     # Wrong addresses, and the list of pages for the search engines
-    lost = frame("en", "home", "Page not found: sotf-complete", "This page of sotf-complete does not exist.", '<main id="top" class="doc"><header class="wide"><h1>There is no such page</h1>'
+    lost = frame("en", "home", "Page not found: SOTF Complete", "This page of SOTF Complete does not exist.", '<main id="top" class="doc"><header class="wide"><h1>There is no such page</h1>'
                  '<p class="lead">The address may be old. Go to <a href="./">the first page</a>, <a href="features/">all features</a> or <a href="install/">how to install</a>.</p>'
                  '<p class="lead" lang="ru">Такой страницы нет. Вот <a href="ru/">главная</a>, <a href="ru/features/">все функции</a> и <a href="ru/install/">установка</a>.</p></header></main>', [])
     lost = re.sub(r'<link rel="(?:canonical|alternate)"[^>]*>\n|<meta property="og:[^>]*>\n|<script type="application/ld\+json">.*?</script>\n', "", lost, flags=re.S)

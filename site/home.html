@@ -6,7 +6,7 @@
   <h2>[[What it does||Что он делает]]</h2>
   <div class="lead">
     <p>[[Sons Of The Forest has a great island and many loose ends. Rain sounds the same in the house as outside. A log comes off the wall, and it is not the one you looked at. A plan does not fit, and nothing tells you why.||В Sons Of The Forest прекрасный остров и много недоделок. Дождь в доме звучит так же, как на улице. Со стены снимается бревно, но не то, на которое вы смотрели. Постройка не встаёт, а почему, не сказано.]]</p>
-    <p>[[sotf-complete goes through them one after another: %count% features for light, weather, sound, building, interface and speed. Nearly every one has its own switch, on a page in the game's options.||sotf-complete берётся за них по очереди: %count% %count_word% для света, погоды, звука, строительства, интерфейса и скорости. Почти у каждой свой переключатель на странице в настройках игры.]]</p>
+    <p>[[SOTF Complete goes through them one after another: %count% features for light, weather, sound, building, interface and speed. Nearly every one has its own switch, on a page in the game's options.||SOTF Complete берётся за них по очереди: %count% %count_word% для света, погоды, звука, строительства, интерфейса и скорости. Почти у каждой свой переключатель на странице в настройках игры.]]</p>
   </div>
   <dl class="facts">
     <div><dt>[[Free and open source||Бесплатный и открытый]]</dt><dd>[[All of it, for good. GitHub builds every download from <a href="%repo%">the public code</a>.||Весь и навсегда. Каждую сборку делает GitHub из <a href="%repo%">открытого кода</a>.]]</dd></div>
@@ -139,8 +139,26 @@
   <ul class="points small">
     <li><h3>[[Worlds load sooner||Миры грузятся быстрее]]</h3><p>[[44 seconds instead of 66 from a hard disk, measured on the same PC with nothing of the game in memory yet.||44 секунды вместо 66 с жёсткого диска, на том же ПК, пока в памяти ещё ничего нет от игры.]]</p></li>
     <li><h3>[[Fewer dips||Меньше провалов]]</h3><p>[[The game's memory clean-up takes smaller steps.||Уборка памяти в игре идёт меньшими шагами.]]</p></li>
-    <li><h3>[[More frames still||Ещё больше кадров]]</h3><p>[[<a href="https://github.com/flopsy2iqq/sotf-dlssg">sotf-dlssg</a>, by the same author, adds DLSS Frame Generation and runs beside it.||<a href="https://github.com/flopsy2iqq/sotf-dlssg">sotf-dlssg</a> того же автора добавляет генерацию кадров DLSS и работает рядом.]]</p></li>
   </ul>
+</section>
+
+<section class="wide frames" id="sotf-dlssg">
+  <div class="about">
+    <h2><img src="%root%media/sotf-dlssg-mark.svg" width="64" height="64" loading="lazy" alt="">[[More frames with sotf-dlssg||Больше кадров с sotf-dlssg]]</h2>
+    <p>[[The game has no frame generation of its own. The second mod of the same author adds it: <strong>sotf-dlssg</strong> puts NVIDIA DLSS frames between the real ones, 2X, 3X or 4X, on RTX 20, 30, 40 and 50 and on laptops with these cards.||Своей генерации кадров в игре нет. Её добавляет второй мод того же автора: <strong>sotf-dlssg</strong> вставляет между настоящими кадрами кадры NVIDIA DLSS, 2X, 3X или 4X, на RTX 20, 30, 40 и 50 и на ноутбуках с этими картами.]]</p>
+    <p>[[Both run side by side, and neither needs the other. The switch is a new row, Frame Generation, on the game's graphics page, and Ctrl+F10 turns it on and off while you play. Friends in co-op need nothing here either.||Оба работают рядом, и ни один не требует другого. Включается он в новой строке Frame Generation на странице графики в игре, а Ctrl+F10 включает и выключает его на ходу. Друзьям в кооперативе и тут ничего не нужно.]]</p>
+    <p class="buttons"><a class="button" href="https://github.com/flopsy2iqq/sotf-dlssg/releases/latest">[[Get sotf-dlssg||Скачать sotf-dlssg]]</a> <a class="second" href="https://github.com/flopsy2iqq/sotf-dlssg[[||/blob/main/README.ru.md]]">[[Cards and how it works||Карты и как он работает]]</a></p>
+  </div>
+  <div class="proof">
+  <table class="made">
+    <caption>[[Frames per second at 1920×1080||Кадров в секунду, 1920×1080]]</caption>
+    <thead><tr><th scope="col">[[Graphics card||Видеокарта]]</th><th scope="col">[[Mode||Режим]]</th><th scope="col">[[Real||Настоящих]]</th><th scope="col">[[On screen||На экране]]</th></tr></thead>
+    <tbody>
+%frames%
+    </tbody>
+  </table>
+  <p class="note">[[The picture gets smoother, but the controls answer at the pace of the real frames. RTX 20, 40 and 50 have not been tested in this game yet. For RTX 20 and 30, and for 3X and 4X on RTX 40, the installer fetches an unofficial tool; the page of sotf-dlssg says which.||Картинка становится плавнее, но управление отвечает в темпе настоящих кадров. RTX 20, 40 и 50 в этой игре ещё не проверены. Для RTX 20 и 30, а также для 3X и 4X на RTX 40 установщик скачивает неофициальный инструмент; какой именно, написано на странице sotf-dlssg.]]</p>
+  </div>
 </section>
 
 <section class="wide coop" id="co-op">
@@ -155,7 +173,7 @@
 <section class="get-it" id="download">
   <img src="%root%media/wide-night.jpg" width="2400" height="800" loading="lazy" alt="">
   <div class="wide">
-    <h2>[[Download sotf-complete %version%||Скачать sotf-complete %version%]]</h2>
+    <h2>[[Download SOTF Complete %version%||Скачать SOTF Complete %version%]]</h2>
     <p class="buttons">%buttons%</p>
     <ol class="steps">
       <li>[[Close the game and unpack the archive.||Закройте игру и распакуйте архив.]]</li>

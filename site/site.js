@@ -13,7 +13,8 @@
   const steps = { ArrowLeft: -2, ArrowDown: -2, ArrowRight: 2, ArrowUp: 2, PageDown: -10, PageUp: 10, Home: -100, End: 100 };
   function giveLine(scene) {
     const handle = scene.querySelector(".handle");
-    let x = 50, pressed = false, gliding = 0;
+    let x = scene.matches(".hero") ? 56 : 50, pressed = false, gliding = 0;
+    const stop = () => { cancelAnimationFrame(gliding); for (const running of scene.getAnimations()) running.cancel(); };
 
     function place(value) {
       x = Math.min(100, Math.max(0, value));
@@ -21,7 +22,7 @@
       handle.setAttribute("aria-valuenow", Math.round(x));
     }
     function follow(event) {
-      cancelAnimationFrame(gliding);
+      stop();
       const box = scene.getBoundingClientRect();
       place((event.clientX - box.left) / box.width * 100);
     }
@@ -43,7 +44,7 @@
     handle.addEventListener("keydown", (event) => {
       if (!(event.key in steps)) return;
       event.preventDefault();
-      cancelAnimationFrame(gliding);
+      stop();
       place(x + steps[event.key]);
     });
 
@@ -60,9 +61,81 @@
       gliding = requestAnimationFrame(step);
     };
   }
-  const glides = all(".scene").map(giveLine);
-  // Once, in the first picture, so that it is plain what a line does.
-  if (glides.length && !calm) glides[0](90, 56, 1600);
+  const scenes = all(".scene"), glides = scenes.map(giveLine);
+
+  // ---- What comes into sight arrives once, out of the mist. Every text is on the page from
+  // the start and only moves when it is seen, so that nothing is lost without this script.
+  const out = "cubic-bezier(.22, .8, .26, 1)";
+  const arrive = (what, delay, far) => what.animate(
+    [{ opacity: 0, transform: `translateY(${far || 22}px)`, filter: "blur(6px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }],
+    { duration: 750, delay, easing: out, fill: "backwards" });
+  const grow = (bar, delay) => bar.animate([{ clipPath: "inset(-1px 100% -1px 0)" }, { clipPath: "inset(-1px 0 -1px 0)" }], { duration: 900, delay, easing: out, fill: "backwards" });
+  if (!calm && "animate" in Element.prototype) {
+    // In the first picture the mod moves in at once (site.css), in the others when they are nearly half in sight.
+    if (glides.length) {
+      const near = new IntersectionObserver((seen) => {
+        for (const { target, isIntersecting } of seen) if (isIntersecting) {
+          near.unobserve(target);
+          glides[scenes.indexOf(target)](0, 50, 1500);
+          all(".words > *", target).forEach((words, i) => arrive(words, i * 90));
+        }
+      }, { threshold: 0.3 });
+      scenes.slice(1).forEach((scene) => { scene.style.setProperty("--x", "0%"); near.observe(scene); });
+    }
+    let first = true;
+    const sight = new IntersectionObserver((seen) => {
+      let place = 0;
+      for (const { target, isIntersecting } of seen) if (isIntersecting) {
+        sight.unobserve(target);
+        if (first) continue;  // in sight from the start
+        const delay = 40 + 70 * place++;
+        if (target.matches("tr")) all("td", target).forEach((cell, i) => {
+          if (target.closest(".fps")) cell.animate([{ backgroundSize: "0% 5px" }, {}], { duration: 900, delay: delay + i * 70, easing: out, fill: "backwards" });
+          for (const bar of all("i", cell)) grow(bar, delay + 100);
+        });
+        else arrive(target, delay);
+      }
+      first = false;
+    });
+    all(".wide > h2, .about > *, .wide > .lead, .points > li, .facts > div, .clips > li, .film, .listen > h2, .listen > p, .tape, .steps > li, .get-it .buttons, .questions details, .guide > h2, .group > h2, .fps tbody tr, .made tbody tr").forEach((what) => sight.observe(what));
+  }
+
+  // ---- The list of contents shows where you are
+  const contents = document.querySelector(".contents");
+  if (contents) {
+    const links = all("a", contents), heads = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+    const mark = document.createElement("i");
+    mark.className = "mark";
+    contents.querySelector("ul").append(mark);
+    let now = null, waiting = false;
+    const find = () => {
+      waiting = false;
+      if (getComputedStyle(contents).position !== "sticky") { contents.classList.remove("marked"); mark.hidden = true; return; }
+      contents.classList.add("marked"); mark.hidden = false;
+      let at = 0;
+      heads.forEach((head, i) => { if (head && head.offsetParent && head.getBoundingClientRect().top < innerHeight * 0.35) at = i; });
+      if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) at = links.length - 1;
+      if (links[at] !== now) {
+        if (now) now.removeAttribute("aria-current");
+        now = links[at];
+        now.setAttribute("aria-current", "location");
+      }
+      const line = now.closest("li");
+      contents.style.setProperty("--at", line.offsetTop + "px");
+      contents.style.setProperty("--tall", line.offsetHeight + "px");
+    };
+    const soon = () => { if (!waiting) { waiting = true; requestAnimationFrame(find); } };
+    addEventListener("scroll", soon, { passive: true });
+    addEventListener("resize", soon);
+    find();
+  }
+
+  // ---- The other language opens at the same place
+  const language = document.querySelector(".language"), places = all("main > section[id], main .chapter > section[id]");
+  if (language && places.length) language.addEventListener("click", () => {
+    const at = places.filter((place) => place.getBoundingClientRect().top < innerHeight * 0.4).pop();
+    language.hash = at && at !== places[0] ? at.id : "";
+  });
 
   // ---- The rain, heard from three places. All three run at once, and one is let through.
   const shelf = document.getElementById("tapes");

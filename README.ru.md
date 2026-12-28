@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="docs/media/hero.jpg" alt="sotf-complete: большой мод для Sons Of The Forest. Солнце над соснами в золотом утреннем тумане" width="100%">
+<img src="docs/media/hero.jpg" alt="SOTF Complete: большой мод для Sons Of The Forest. Солнце над соснами в золотом утреннем тумане" width="100%">
 
 [![English](https://img.shields.io/badge/English-1F1F24?style=for-the-badge)](README.md) [![Русский](https://img.shields.io/badge/Русский-1F1F24?style=for-the-badge)](README.ru.md) [![Сайт](https://img.shields.io/badge/Сайт-14212B?style=for-the-badge)](https://flopsy2iqq.github.io/sotf-complete/ru/) [![Скачать](https://img.shields.io/badge/Скачать-FFC233?style=for-the-badge&logo=github&logoColor=black)](https://github.com/flopsy2iqq/sotf-complete/releases) [![Установка](https://img.shields.io/badge/Установка-3B607A?style=for-the-badge&logo=windows&logoColor=white)](docs/INSTALL.ru.md) [![Поддержать на Ko-fi](https://img.shields.io/badge/Поддержать-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/flopsy2iq) [![Поддержать на Patreon](https://img.shields.io/badge/Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/c/flopsy2iq)
 
 ![Статус: бета](https://img.shields.io/badge/статус-бета-FFC233) [![Build](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml/badge.svg)](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml) ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-3B607A) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-**Один мод, который доделывает то, что в игре осталось сырым: свет, погоду, звук, строительство, интерфейс и скорость.**<br>
+**SOTF Complete: один мод, который доделывает то, что в Sons Of The Forest осталось сырым: свет, погоду, звук, строительство, интерфейс и скорость.**<br>
 Один файл и одна папка, без загрузчика модов. Сделан так, чтобы другим игрокам он был не нужен.
 
 <a href="https://youtu.be/8uecoH932PU"><img src="docs/media/trailer.webp" alt="Смотреть трейлер на YouTube: сцены игры с модом, от туманного утра до звёздной ночи" width="100%"></a>
