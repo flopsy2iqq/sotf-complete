@@ -15,7 +15,7 @@ One file and one folder, no mod loader. Made so that the other players do not ne
 </div>
 
 > [!IMPORTANT]
-> **This is a beta: [download 0.1.1](https://github.com/flopsy2iqq/sotf-complete/releases).** Copy your saves before you play with it: [here is how](docs/INSTALL.md#copy-your-saves). Of its 101 features, 67 have been seen, heard or measured at work in the real game, 33 run there without errors but still need a close look, and one has not been tried. Co-op has not been tried yet either. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
+> **This is a beta: [download 0.1.1](https://github.com/flopsy2iqq/sotf-complete/releases).** Copy your saves before you play with it: [here is how](docs/INSTALL.md#copy-your-saves). Of its 101 features, 71 have been seen, heard or measured at work in the real game, 29 run there without errors but still need a close look, and one has not been tried. Co-op has not been tried yet either. [docs/FEATURES.md](docs/FEATURES.md) shows how far each one is.
 
 ## See the difference
 
@@ -33,6 +33,8 @@ One file and one folder, no mod loader. Made so that the other players do not ne
 <td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/?lang=en#stars"><img src="docs/media/compare-stars.webp" alt="A clear night: with the mod the Milky Way stands over a ground that is as dark as before" width="100%"></a></td>
 </tr>
 </table>
+
+<a href="https://flopsy2iqq.github.io/sotf-complete/?lang=en#water"><img src="docs/media/compare-water.webp" alt="A lake by the shore: with the mod the bottom and the stems of the water lilies are clear" width="100%"></a>
 
 <sub>The line moves over the same place at the same moment. Both sides are the running game, filmed by the mod's own camera; the picture of the night is brightened on both sides, so that it can be seen on a screen by day.</sub>
 

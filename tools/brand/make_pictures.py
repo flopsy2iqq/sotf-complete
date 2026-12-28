@@ -2,7 +2,8 @@
 
 The films are taken with the autopilot (docs/AUTOPILOT.md, "A film in 4K") and
 are not part of the repository: 3840 x 2160, one file per take, and for every
-comparison a second take of the same flight without the mod, NAME_stock.
+comparison a second take of the same flight without the mod, NAME_stock. A
+picture of the autopilot (screenshot NAME 2) will do as well.
 
   docs/media/hero.jpg            2400 x 1000, the head of the README
   docs/media/compare-*.webp      1280 x 720, animated: a line runs across one
@@ -36,6 +37,7 @@ COMPARE = {
     'forest': ('k_forest', 3.0),
     'stars': ('n_stars', 2.5),
     'snow': ('s_lake', 2.5),
+    'water': ('x_water', 0),
 }
 # name: take, second, part of the picture (left, top, width as shares), lift of the dark parts
 CARDS = {
@@ -67,7 +69,7 @@ class Films:
         self.ffmpeg, self.folder = ffmpeg, folder
 
     def path(self, take):
-        for ending in ('.mkv', '.mp4'):
+        for ending in ('.mkv', '.mp4', '.png'):
             p = os.path.join(self.folder, take + ending)
             if os.path.exists(p):
                 return p

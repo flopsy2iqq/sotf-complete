@@ -62,7 +62,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 
 | Feature | What it does | In co-op | Cost | Status |
 |---|---|---|---|---|
-| `roof_drips` | Water drips from the edges of roofs in the rain and for a while after it. | you | under 0.01 ms | runs |
+| `roof_drips` | Water drips from the edges of roofs in the rain and for a while after it. | you | under 0.01 ms | works |
 | `rain_splash` | Drops splash where rain hits the ground, logs and roofs. | you | 0.03 ms | runs |
 | `fire_embers` | Embers rise from a fire and drift with the wind. | you | under 0.01 ms | works |
 | `breath_cold` | Breath is visible in cold air, thicker the colder it is. | you | under 0.01 ms | works |
@@ -71,13 +71,13 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `fireflies` | Fireflies on warm nights. The game has them already, with light of their own, in 186 places. | you | none | dropped |
 | `hit_dust` | A log, plank or stone set into a building raises a little dust. Tool hits already raise dust in the game. | you | under 0.01 ms | runs |
 | `log_weight` | A falling log raises dust and chips, and a log or tree that lands near you is felt. | you | 0.07 ms | runs |
-| `thick_snow` | Many more snowflakes, more the harder it snows, driven by the wind. They end on roofs and on the ground. From the `medium` preset up. | you | 0.05 ms | runs |
+| `thick_snow` | Many more snowflakes, more the harder it snows, driven by the wind. They end on roofs and on the ground. From the `medium` preset up. | you | 0.05 ms | works |
 | `puddles` | Rain leaves puddles on flat ground under the open sky. They mirror what is around them and dry up afterwards. | you | under 0.01 ms | works |
 | `rainbow` | A rainbow with a faint second one opposite a low sun, in light rain and for some minutes after it. Replaces the game's own, which is smaller and gone in a minute and a half. | you | under 0.01 ms | works |
 | `shooting_stars` | In a clear night a shooting star crosses the sky every minute or two, now and then a bright one. | you | under 0.01 ms | works |
 | `moonrise` | The moon is orange low over the horizon, and in some nights a faint ring surrounds it. The ground stays as dark as it is. | you | under 0.01 ms | works |
 | `northern_lights` | In some clear winter nights green and violet curtains of light rise high in the north, rarely also in spring and autumn. | you | under 0.01 ms | works |
-| `rain_steam` | When the sun comes out after the rain, thin steam rises from wet ground; a thin veil, for a few minutes. | you | under 0.01 ms | runs |
+| `rain_steam` | When the sun comes out after the rain, thin steam rises from wet ground; a thin veil, for a few minutes. | you | under 0.01 ms | works |
 | `season_air` | Pollen and seeds in the spring and summer sun, leaves that come down all autumn and are driven on by gusts, snow blown along it by strong winter wind. | you | under 0.01 ms | works |
 | `fire_smoke` | A tall column of smoke over the campfires you have built. Thin beside the fire, it leans with the wind and can be seen from 300 m away. | you | under 0.01 ms | works |
 | `moths` | In mild, dry nights moths circle around lamps and fires near you. | you | under 0.01 ms | runs |
@@ -138,7 +138,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `look_info` | Look at a fire, food on it, a drying rack or a growing plant, and a few words under the crosshair say how far it is. As a guest you see fires and plants only. | you | under 0.01 ms | works |
 | `way_mark` | N marks the place where you stand on the map of the GPS, and takes the mark away again. Up to 12 in each world, kept in the mod's folder and not in the save. | you | under 0.01 ms | works |
 | `inventory_clock` | The day and the time stand above the open inventory. | you | under 0.01 ms | works |
-| `save_reminder` | A line in the corner when you have not saved for 30 minutes, in a quiet moment. | you | under 0.01 ms | runs |
+| `save_reminder` | A line in the corner when you have not saved for 30 minutes, in a quiet moment. | you | under 0.01 ms | works |
 
 ## Speed
 
@@ -156,7 +156,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `load_smooth` | Loading while you walk causes fewer hitches. The game already gives textures 2 ms per frame and keeps their buffer; more would lengthen the hitch, less would show blurred textures for longer. | you | none | dropped |
 | `physics_smooth` | Physics are spread more evenly over the frames. The game already allows three steps at most after a hitch and fits the length of a step to the frame rate. | you | none | dropped |
 | `fast_loading` | While a world loads, the game spends nearly all its time on that. Measured on a hard disk: 53 s instead of 66. | you | under 0.01 ms | works |
-| `read_ahead` | On a hard disk, what a world needs is read while you are in the menu, from the second world on. Together with `fast_loading`: 44 s instead of 66 after a fresh start of the computer, 63 instead of 67 when its memory is full of other things. Rests while `fast_loading` is off. | you | under 0.01 ms | works |
+| `read_ahead` | On a hard disk, what a world needs is read while you are in the menu, from the second world on. Together with `fast_loading`: 44 s instead of 66 with nothing of the game in the computer's memory yet, 63 instead of 67 with much of it there. Rests while `fast_loading` is off. | you | under 0.01 ms | works |
 | `quick_start` | The logo before the menu stays 1.5 s instead of 5. | you | under 0.01 ms | works |
 | `far_plants` | Bushes, plants and stones fade in from further away: 1.4 times with `high`, 1.8 with `ultra`. | you | under 0.01 ms | runs |
 
