@@ -19,6 +19,7 @@ hud on
 mark storage_look
 clearing 8
 build 29 3
+wait 1
 goto Sons.Inventory.InWorldLayoutItemGroup 1 6
 look at Sons.Inventory.InWorldLayoutItemGroup
 wait 1.5
@@ -105,6 +106,7 @@ screenshot life_needs_log_nearby
 mark repair_info
 clearing
 build wall here 1.8 0 3
+wait 1
 try give repair
 try equip repair             # the repair tool
 wait 2
@@ -131,6 +133,7 @@ screenshot life_gate_left      # "You left a gate open" in the corner
 mark home_fires
 clearing
 build fire 2
+wait 1
 look at Construction.FireStructure
 key e 1.5
 wait 4

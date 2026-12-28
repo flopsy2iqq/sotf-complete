@@ -112,13 +112,13 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `build_reason` | A few words under the crosshair say why something cannot be placed, and a red line shows what is in the way. | you | under 0.01 ms | works |
 | `build_help` | Bushes, small stones and dropped things no longer block a building, and what barely does not fit moves up to 25 cm aside. Slopes, supports and forbidden zones keep their rules. Materials are not taken from nearby storage: a host without the mod could not carry that out. | you | under 0.01 ms | works |
 | `hold_store` | Hold the key that puts one thing into a holder, and all you have of its kind goes in. Hold the key that takes one out, and they come to you until your bag is full. Never more goes in than you have. Logs and stones still go one by one. | you | under 0.01 ms | works |
-| `storage_look` | What is in a rack or on a shelf can be read from up to 7 m away: "Stick 14 of 40". | you | under 0.01 ms | runs |
+| `storage_look` | What is in a rack or on a shelf can be read from up to 7 m away: "Stick 14 of 40". | you | under 0.01 ms | works |
 | `last_plan` | The key K brings back the plan you last took from the book, turned the way you had turned it. | you | under 0.01 ms | works |
 | `fine_turn` | A tap turns a plan by a degree or two. Held, the turning gathers speed and ends up faster than in the plain game. | you | under 0.01 ms | works |
-| `plan_needs` | At a building you have started, a line says what you still have to get beyond what you carry, and how much of it is nearby: "Still to get: Log 12 (7 nearby)". Silent when nothing is missing. | you | under 0.01 ms | runs |
-| `repair_info` | With the repair tool in hand you see how strong a piece is and how many blows it needs, or how many pieces nearby are damaged. A guest is told only how many are visibly bent. | you | under 0.01 ms | runs |
-| `home_fires` | When you come home, a line in the corner says whether a fire you left burning is out, burned down completely or will not last long. A guest is told only that it is out. | you | under 0.01 ms | runs |
-| `open_gate` | Walk away from a palisade gate you left open, and a line in the corner says so, once. | you | under 0.01 ms | runs |
+| `plan_needs` | At a building you have started, a line says what you still have to get beyond what you carry, and how much of it is nearby: "Still to get: Log 12 (7 nearby)". Silent when nothing is missing. | you | under 0.01 ms | works |
+| `repair_info` | With the repair tool in hand you see how strong a piece is and how many blows it needs, or how many pieces nearby are damaged. A guest is told only how many are visibly bent. | you | under 0.01 ms | works |
+| `home_fires` | When you come home, a line in the corner says whether a fire you left burning is out, burned down completely or will not last long. A guest is told only that it is out. | you | under 0.01 ms | works |
+| `open_gate` | Walk away from a palisade gate you left open, and a line in the corner says so, once. | you | under 0.01 ms | works |
 
 ## Interface
 
@@ -137,7 +137,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `pickup_count` | The game's line after a pick-up also says how many you carry and how many fit: 14/20. | you | under 0.01 ms | runs |
 | `look_info` | Look at a fire, food on it, a drying rack or a growing plant, and a few words under the crosshair say how far it is. As a guest you see fires and plants only. | you | under 0.01 ms | works |
 | `way_mark` | N marks the place where you stand on the map of the GPS, and takes the mark away again. Up to 12 in each world, kept in the mod's folder and not in the save. | you | under 0.01 ms | works |
-| `inventory_clock` | The day and the time stand above the open inventory. | you | under 0.01 ms | written |
+| `inventory_clock` | The day and the time stand above the open inventory. | you | under 0.01 ms | works |
 | `save_reminder` | A line in the corner when you have not saved for 30 minutes, in a quiet moment. | you | under 0.01 ms | runs |
 
 ## Speed
