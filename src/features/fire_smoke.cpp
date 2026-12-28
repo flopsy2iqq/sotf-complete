@@ -37,13 +37,18 @@ const life::Recipe kColumn{.look = {.name = "sotf-complete fire smoke",
                                     .fade = 0.08f,
                                     .fadeOut = 0.62f},
                            .shape = life::Shape::kPuff,
-                           .tint = {1, 1, 1, 0.62f},
                            .soft = 1.2f,
                            .nearFrom = 2,
                            .nearTo = 9,
-                           .growFrom = 0.8f,
-                           .growTo = 5,
-                           .largest = 0.6f};
+                           .growFrom = 0.7f,
+                           .growTo = 4.6f,
+                           .largest = 0.6f,
+                           .landmark = true};
+
+// How much of the light it throws back. In the morning sun the wood under it does
+// 0.12 of that, and the haze over the sea is as bright as something that throws
+// back all: between the two it can be told from either.
+constexpr float kDarkest = 0.42f, kLightest = 0.58f;
 
 class FireSmoke final : public Feature {
 public:
@@ -73,17 +78,17 @@ public:
         const size_t most = ByTier<size_t>(frame.tier, 1, 2, 4, 6);
         for (size_t i = 0; i < std::min(columns_.size(), most); ++i) {
             Column& c = columns_[i];
-            const float thick = Lerp(0.28f, 1, SmoothStep(InverseLerp(12, 50, c.distance))) * amount;
+            const float thick = Lerp(0.17f, 1, SmoothStep(InverseLerp(12, 50, c.distance))) * amount;
             c.owed = std::min(c.owed + rate * frame.gameDt, 2.0f);
             for (; c.owed >= 1; c.owed -= 1) {
-                const float shade = dice_.In(0.62f, 0.8f), big = c.big ? 1.5f : 1.0f;
+                const float shade = ToGamma(dice_.In(kDarkest, kLightest)), big = c.big ? 1.5f : 1.0f;
                 smoke_.Put({.position = c.top + dice_.Sideways() * dice_.In(0, 0.3f),
                             .velocity = wind * dice_.In(0.75f, 1.0f) + dice_.Sideways() * 0.12f +
                                         Vec3{0, dice_.In(1.45f, 1.95f), 0},
-                            .size = dice_.In(1.2f, 1.9f) * big,
+                            .size = dice_.In(2.2f, 3.2f) * big,
                             .lifetime = Lerp(16, 30, calm) * dice_.In(0.85f, 1.05f),
                             .rotation = dice_.In(0, 6.28f),
-                            .color = {shade, shade, shade * 1.03f, std::min(dice_.In(0.45f, 0.8f) * thick, 1.0f)}});
+                            .color = {shade, shade, shade * 1.015f, std::min(dice_.In(0.45f, 0.8f) * thick, 1.0f)}});
             }
         }
         if (!told_) LOGI("fire_smoke: over %zu fires, the next is %.0f m away", columns_.size(), columns_[0].distance);

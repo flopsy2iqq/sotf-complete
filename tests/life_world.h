@@ -21,7 +21,7 @@ struct Emitted {
     Obj* system;
     Vec3 position, velocity;
     float rotation, size, lifetime;
-    uint8_t alpha;
+    uint8_t alpha, red;
 };
 
 struct LifeWorld {
@@ -65,7 +65,7 @@ struct LifeWorld {
             CHECK(raw[0x84] && raw[0x85] && raw[0x87] && raw[0x89] && raw[0x8A] && raw[0x8C]);
             auto& list = game.frame.unseen && raw[0x63] == 0 ? warmed : emitted;
             list.push_back({c.self, {at(0), at(4), at(8)}, {at(0xC), at(0x10), at(0x14)}, at(0x44), at(0x54), at(0x70),
-                            raw[0x63]});
+                            raw[0x63], raw[0x60]});
         });
         game.ray = [this](Vec3 from, Vec3 direction, float distance, sc::RaycastHit* hit) {
             ++rays;

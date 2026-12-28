@@ -135,6 +135,7 @@ constexpr double kAskAgain = 5;
 constexpr int32_t kTransparent = 3000;
 constexpr int kTexture = 64;
 constexpr int kLargeTexture = 128;  // for what is metres wide
+constexpr int32_t kNeverTooFar = 13;  // the layer "CullingNone", as for the pictures of sky_fx.h
 
 // The game's two materials, by their ids: a handle would outlive the Reset of
 // the features.
@@ -353,6 +354,7 @@ bool Emitter::Make(const Recipe& recipe, double now) {
     }
     most_ = look.maxParticles;
     LifeModule module{system_.System()};
+    if (recipe.landmark) unity::SetLayer(module.system, kNeverTooFar);
     // Out of sight a system pauses; its particles would still be there, minutes
     // old, when the player turns round.
     SetCulling(&module, kAlwaysSimulate);
