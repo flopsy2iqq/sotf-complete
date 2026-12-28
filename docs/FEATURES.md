@@ -43,7 +43,7 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 |---|---|---|---|---|
 | `cave_eyes` | Eyes adapt in caves within seconds: what is close can be made out without a lamp, and caves stay dark. Off by default: caves are meant to be dark. | you | not measured | written |
 | `night_mood` | Moonlit nights in which trees, water and the ground around you can be made out; darker without a moon or in a storm. Off by default: the nights of the game are dark, and they stay so. | you | under 0.01 ms | works |
-| `better_lighter` | Lighter, torch and flashlight reach further and end softly; the violet arc of the lighter can burn like fire instead. | you | under 0.01 ms | runs |
+| `better_lighter` | Lighter, torch and flashlight reach further and end softly; the violet arc of the lighter can burn like fire instead. | you | under 0.01 ms | works |
 | `living_fire` | Fires duck and sway in the wind, and campfires light more of the ground around them. From the `high` preset up the nearest fire casts shadows in the dark. | you | 0.02 ms | works |
 | `soft_shadows` | The shadows of sun and moon reach 1.5 times further with the `high` preset and twice as far with `ultra`, and close ones stay as sharp. | you | under 0.01 ms | works |
 | `ground_fog` | A layer of mist that lies on the bottom of the valley at dawn, thins out in the sun and comes back in the evening and after rain. The low sun draws light shafts through it. Hardly any at noon and at the coast, none at night. | you | under 0.01 ms | works |
@@ -78,8 +78,8 @@ Everything sotf-complete is meant to do, and how far it is. The names in `code` 
 | `moonrise` | The moon is orange low over the horizon, and in some nights a faint ring surrounds it. The ground stays as dark as it is. | you | under 0.01 ms | works |
 | `northern_lights` | In some clear winter nights green and violet curtains of light rise high in the north, rarely also in spring and autumn. | you | under 0.01 ms | works |
 | `rain_steam` | When the sun comes out after the rain, thin steam rises from wet ground; a thin veil, for a few minutes. | you | under 0.01 ms | runs |
-| `season_air` | Pollen and seeds in the spring and summer sun, leaves that come down all autumn and are driven on by gusts, snow blown along it by strong winter wind. | you | under 0.01 ms | runs |
-| `fire_smoke` | A tall column of smoke over the campfires you have built. Thin beside the fire, it leans with the wind and can be seen from 300 m away. | you | under 0.01 ms | runs |
+| `season_air` | Pollen and seeds in the spring and summer sun, leaves that come down all autumn and are driven on by gusts, snow blown along it by strong winter wind. | you | under 0.01 ms | works |
+| `fire_smoke` | A tall column of smoke over the campfires you have built. Thin beside the fire, it leans with the wind and can be seen from 300 m away. | you | under 0.01 ms | works |
 | `moths` | In mild, dry nights moths circle around lamps and fires near you. | you | under 0.01 ms | runs |
 | `gun_smoke` | Smoke hangs in front of a gun for a moment after a shot and drifts with the wind; after several shots it curls from the barrel. | you | under 0.01 ms | works |
 | `sky_birds` | Flocks cross the sky, most of them in the morning and evening; geese in a V in autumn, some in spring; around noon a bird of prey circles over a hill. | you | 0.03 ms | works |

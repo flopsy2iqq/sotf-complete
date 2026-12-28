@@ -32,6 +32,8 @@ All notable changes to sotf-complete. The release notes on GitHub are taken from
 - `handful` took raw meat from fires and drying racks along with what lay beside it.
 - Fires grew darker over hours of play.
 - The free camera did not give the view back to the game when the player was knocked down.
+- With a gun or the lighter in the hand the free camera fell under the ground.
+- `better_lighter` did nothing for the lighter in a single-player world. It reaches 22.5 m now instead of 15, and with `lighter_flame` its violet arc burns like fire.
 - Changing an option made the game stutter for a moment: the settings file is written beside the game now.
 - No cloud of breath in front of the free camera.
 - After the free camera had been used, the prompt with the key E showed only right beside a thing, and after several uses not at all, until the game was started again.
