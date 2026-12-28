@@ -165,7 +165,7 @@ TEST(BetterLighter_TheVioletOfTheGameStays) {
     CHECK(w.ArcIsTheGames());
     w.Option("lighter_flame", "1");
     w.game.Ticks(10, 0.1f);
-    CHECK(IsFire(w.ColorOf(w.lighterLight)));
+    CHECK(IsFire(w.Sent(w.lighterLight)));
     w.Option("lighter_flame", "0");
     w.game.Ticks(10, 0.1f);
     CHECK(About(w.ColorOf(w.lighterLight).r, kViolet.r, 0.001f));
