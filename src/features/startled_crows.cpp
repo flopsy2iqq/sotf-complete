@@ -34,6 +34,7 @@ public:
                    .title = {"Startled crows", "Вспугнутые вороны"},
                    .help = {"A shot, an explosion or a falling tree sends up the crows that sat in the trees near by",
                             "Выстрел, взрыв или упавшее дерево поднимают в воздух ворон, сидевших на деревьях рядом"},
+                   .everyFrame = true,
                    .bindings = &sc_bindings,
                    .needs = {life::WingsReady, life::PlacesReady, fmod::Ready}}) {}
 
