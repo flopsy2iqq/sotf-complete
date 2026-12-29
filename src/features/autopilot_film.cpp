@@ -116,7 +116,9 @@ bool HasCanvas() { return static_cast<bool>(F().canvas.Get()); }
 
 void StartFilm(const std::string& name, float rate) {
     Film& film = F();
-    film.pipe = CreateFileW(L"\\\\.\\pipe\\sotf-complete-film", GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    // The program on the other end may see who we are, but not act in our name.
+    film.pipe = CreateFileW(L"\\\\.\\pipe\\sotf-complete-film", GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+                            SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
     if (film.pipe == INVALID_HANDLE_VALUE) Fail("nobody takes the pictures: start tools/film_server.py");
     const std::string line = name + " " + std::to_string(film.width) + " " + std::to_string(film.height) + " " +
                              std::to_string(static_cast<int>(rate)) + "\n";
