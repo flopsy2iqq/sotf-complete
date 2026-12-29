@@ -9,13 +9,15 @@ guide come from docs/FEATURES*.md and docs/INSTALL*.md, so they are changed ther
 nothing but Python.
 """
 import argparse, hashlib, html, json, re, subprocess, sys
+import base64
+import datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote, unquote, urljoin, urlsplit
 
 SITE = Path(__file__).resolve().parent
 DOCS = SITE.parent / "docs"
-BASE = "https://flopsy2iqq.github.io/sotf-complete/"
+BASE = "https://sotf-complete.flopsy2iq.love/"
 REPO = "https://github.com/flopsy2iqq/sotf-complete"
 TRAILER = "8uecoH932PU"
 INDEXNOW = "5b0f7a1de6c94c2f9d3e8a47b1c6f02e"  # public by design: proves to Bing and Yandex that this site sent the addresses
@@ -308,7 +310,7 @@ def frame(lang, page, title, description, body, data, extra=""):
       <li><a href="{REPO}">[[Source code||Исходный код]]</a></li>
       <li><a href="https://youtu.be/{TRAILER}">[[Trailer||Трейлер]]</a></li>
       <li><a href="https://github.com/flopsy2iqq/sotf-dlssg">sotf-dlssg</a></li>
-      <li><a href="https://flopsy2iqq.github.io/ac-dlssg/{"ru/" if lang == "ru" else ""}">[[For Assetto Corsa: ac-dlssg||Для Assetto Corsa: ac-dlssg]]</a></li>
+      <li><a href="https://ac-dlssg.flopsy2iq.love/{"ru/" if lang == "ru" else ""}">[[For Assetto Corsa: ac-dlssg||Для Assetto Corsa: ac-dlssg]]</a></li>
     </ul>
     <p>[[An unofficial fan project, not affiliated with, endorsed or supported by Endnight Games. Sons Of The Forest is a trademark of its owner. In the comparisons both sides are the running game, filmed by the mod's own camera.||Неофициальный проект фанатов: он не связан с Endnight Games, не одобрен и не поддерживается ими. Sons Of The Forest является товарным знаком своего владельца. В сравнениях с обеих сторон работающая игра, снятая камерой самого мода.]]</p>
   </div>
@@ -336,10 +338,53 @@ def software(lang, release, description, count):
             "about": {"@type": "VideoGame", "name": "Sons Of The Forest", "url": "https://store.steampowered.com/app/1326470/Sons_Of_The_Forest/"}}
 
 
+# How to report a weakness (RFC 9116). Renew the date once a year: --check complains a month before.
+EXPIRES = "2027-12-01T00:00:00Z"
+SECURITY_TXT = f"""Contact: {REPO}/security/advisories/new
+Expires: {EXPIRES}
+Preferred-Languages: en, ru
+Canonical: {BASE}.well-known/security.txt
+Policy: {REPO}/blob/main/SECURITY.md
+"""
+
+
+def style_hashes(out):
+    blocks = {b for name, text in out.items() if name.endswith(".html") for b in re.findall(r"<style>(.*?)</style>", text, re.S)}
+    return sorted("'sha256-" + base64.b64encode(hashlib.sha256(b.encode()).digest()).decode() + "'" for b in blocks)
+
+
+def headers(out):
+    """What Cloudflare sends with every answer, after the OWASP Secure Headers Project. The pages load
+    nothing from elsewhere; the one exception is the YouTube player, after a click."""
+    policy = "; ".join(("default-src 'none'", "script-src 'self' 'inline-speculation-rules'", "style-src 'self' 'unsafe-inline'",
+                        "style-src-elem 'self' " + " ".join(style_hashes(out)), "style-src-attr 'unsafe-inline'", "img-src 'self'", "media-src 'self'",
+                        "font-src 'self'", "connect-src 'self'", "manifest-src 'self'", "frame-src https://www.youtube-nocookie.com", "object-src 'none'",
+                        "base-uri 'self'", "form-action 'none'", "frame-ancestors 'none'", "upgrade-insecure-requests"))
+    return f"""/*
+  Content-Security-Policy: {policy}
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  ! Access-Control-Allow-Origin
+
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex
+"""
+
+
 def build():
     release, out = json.loads(read(SITE / "release.json")), {}
     out["site.css"], out["site.js"] = read(SITE / "site.css"), read(SITE / "site.js")
     out[f"{INDEXNOW}.txt"] = INDEXNOW
+    out["robots.txt"] = f"User-agent: *\nAllow: /\n\nSitemap: {BASE}sitemap.xml\n"
+    out[".well-known/security.txt"] = SECURITY_TXT
+    out["CNAME"] = urlsplit(BASE).hostname + "\n"  # GitHub Pages sends the old address on to this one
     for lang in LANGS:
         parts = features(lang); every = [f for _, p in parts for f in p]; count = len(every)
         n = {s: sum(f[3] == s for f in every) for s in ("works", "runs", "written")}
@@ -416,7 +461,7 @@ def build():
                  '<p class="lead">The address may be old. Go to <a href="./">the first page</a>, <a href="features/">all features</a> or <a href="install/">how to install</a>.</p>'
                  '<p class="lead" lang="ru">Такой страницы нет. Вот <a href="ru/">главная</a>, <a href="ru/features/">все функции</a> и <a href="ru/install/">установка</a>.</p></header></main>', [])
     lost = re.sub(r'<link rel="(?:canonical|alternate)"[^>]*>\n|<meta property="og:[^>]*>\n|<script type="application/ld\+json">.*?</script>\n', "", lost, flags=re.S)
-    lost = lost.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="/sotf-complete/">\n<meta name="robots" content="noindex">').replace('href="#', 'href="./#')
+    lost = lost.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="/">\n<meta name="robots" content="noindex">').replace('href="#', 'href="./#')
     out["404.html"] = lost
     urls = []
     for page in PAGES:
@@ -426,6 +471,7 @@ def build():
             urls.append(f"  <url>\n    <loc>{BASE + path_of(lang, page)}</loc>\n    <lastmod>{release['updated']}</lastmod>{alternates}{images}\n  </url>")
     out["sitemap.xml"] = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" '
                           'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' + "\n".join(urls) + "\n</urlset>\n")
+    out["_headers"] = headers(out)
     return out
 
 
@@ -461,6 +507,15 @@ class Page(HTMLParser):
 
 def look_over(out):
     wrong, pages = [], {name: Page(text) for name, text in out.items() if name.endswith(".html")}
+    # What the security headers would block, and the date in security.txt
+    for name, text in out.items():
+        if name.endswith(".html"):
+            if re.search(r"<[a-z][^>]*\son[a-z]+=", text): wrong.append(f"{name}: a script in an attribute")
+            for attrs, body in re.findall(r"<script([^>]*)>(.*?)</script>", text, re.S):
+                if body.strip() and not re.search(r'type="(?:application/ld\+json|speculationrules)"', attrs): wrong.append(f"{name}: a script inside of the page")
+            wrong += [f"{name}: loads {u}" for u in re.findall(r'<(?:script|img|source|video|audio|iframe|link rel="stylesheet")[^>]*\s(?:src|href)="(https?:[^"]+)"', text)]
+    left = (datetime.datetime.fromisoformat(EXPIRES.replace("Z", "+00:00")) - datetime.datetime.now(datetime.timezone.utc)).days
+    if not 30 < left <= 366: wrong.append(f"security.txt: {left} days until it expires, it must be between 30 and 366")
     address = lambda name: BASE + ("" if name == "404.html" else name[:-len("index.html")])
     by_address = {address(n): p for n, p in pages.items() if n != "404.html"}
     for name, page in pages.items():

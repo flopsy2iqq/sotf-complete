@@ -1,0 +1,5 @@
+Contact: https://github.com/flopsy2iqq/sotf-complete/security/advisories/new
+Expires: 2027-12-01T00:00:00Z
+Preferred-Languages: en, ru
+Canonical: https://sotf-complete.flopsy2iq.love/.well-known/security.txt
+Policy: https://github.com/flopsy2iqq/sotf-complete/blob/main/SECURITY.md

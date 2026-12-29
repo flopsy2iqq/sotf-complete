@@ -1,6 +1,11 @@
 // The site of sotf-complete. Copied to docs/ by build.py; change it here.
 (function () {
   "use strict";
+  // The site has moved. GitHub still serves the old address, for the links that are out there.
+  if (location.hostname === "flopsy2iqq.github.io") {
+    location.replace("https://sotf-complete.flopsy2iq.love/" + location.pathname.replace(/^\/sotf-complete\/?/, "") + location.search + location.hash);
+    return;
+  }
   const all = (what, where) => [...(where || document).querySelectorAll(what)];
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
