@@ -2,6 +2,25 @@
 
 All notable changes to sotf-complete. The release notes on GitHub are taken from this file.
 
+## [1.0.1] - 2026-12-29
+
+The setup program updates the mod by itself. The mod is the same as in 1.0.0.
+
+### Added
+
+- **An update button:** start `sotf-complete-setup.exe` in the folder `sotf-complete` of the game folder. When there is a newer version, the menu says so, and Enter fetches it from GitHub, checks it and installs it. Your settings are kept. It works on Linux too.
+- `--update` does the same from the command line, and `--offline` opens the menu without asking GitHub.
+
+### Install or update
+
+Close the game, unpack the zip and start `sotf-complete-setup.exe`. It puts 1.0.1 over an older version and keeps your settings. On Linux, unpack the `-linux.tar.gz` and start `sotf-complete-setup`. This is the last time you have to do it by hand. [How to install](https://github.com/flopsy2iqq/sotf-complete/blob/main/docs/INSTALL.md)
+
+### Before you play this version
+
+- **Copy your saves first:** `%USERPROFILE%\AppData\LocalLow\Endnight\SonsOfTheForest\Saves`
+
+Found something? [Open an issue](https://github.com/flopsy2iqq/sotf-complete/issues/new/choose) and attach the log archive that the setup program makes for you.
+
 ## [1.0.0] - 2026-12-29
 
 The first full release: one mod instead of dozens. 110 features fix what the game gets wrong, make it faster, easier to build in and better to look at and listen to, and nearly every one has its own switch in the game's options.

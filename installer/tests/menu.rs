@@ -12,7 +12,7 @@ use setup::ui::Lang;
 use setup::{ini, logs};
 use support::*;
 
-const MENU: Args = Args { action: Action::Menu, game: None, quality: None, yes: false };
+const MENU: Args = Args { action: Action::Menu, game: None, quality: None, yes: false, offline: false, updating: false };
 
 fn at(game: &Path) -> Args {
     Args { game: Some(game.to_path_buf()), ..MENU }

@@ -78,12 +78,12 @@
 <div class="wide columns">
 <nav class="contents" aria-label="On this page"><ul>
 <li><a href="#install">Install</a></li>
+<li><a href="#update">Update</a></li>
 <li><a href="#linux">Linux</a></li>
 <li><a href="#copy-your-saves">Copy your saves</a></li>
 <li><a href="#what-the-program-does">What the program does</a></li>
 <li><a href="#windows-warns-about-the-program">Windows warns about the program</a></li>
 <li><a href="#install-by-hand">Install by hand</a></li>
-<li><a href="#update">Update</a></li>
 <li><a href="#uninstall">Uninstall</a></li>
 <li><a href="#something-is-wrong">Something is wrong?</a></li>
 <li><a href="#command-line">Command line</a></li>
@@ -101,6 +101,14 @@
 <li>Start the game as usual.</li>
 </ol>
 <p><strong>Co-op:</strong> the other players install nothing. World features work when the host has the mod, everything else for whoever has it.</p>
+<h2 id="update">Update</h2>
+<ol>
+<li>Close the game.</li>
+<li>Open the game folder (in Steam, right-click the game, <strong>Manage</strong>, <strong>Browse local files</strong>), then the folder <code>sotf-complete</code>, and double-click <code>sotf-complete-setup.exe</code>.</li>
+<li>When there is a newer version, the menu says so. <strong>Press Enter:</strong> the program fetches it from GitHub, checks it and installs it. Your settings are kept.</li>
+</ol>
+<p>This works from version 1.0.1 on. From an older version, or without internet, install the new version as described above: it goes over the old one and keeps your settings too. Options that are new in it are added.</p>
+<p>The package on Nexus Mods has no such button, because Nexus Mods does not allow programs that update themselves. Take the new version from there, or from <a href="https://github.com/flopsy2iqq/sotf-complete/releases">Releases</a>.</p>
 <h2 id="linux">Linux</h2>
 <p>The game itself is a Windows program, and Steam runs it with Proton. Proton loads the mod by itself: you type no launch options and change nothing in Wine.</p>
 <ol>
@@ -111,7 +119,7 @@
 <li>Start the game as usual.</li>
 </ol>
 <p>If the double click opens nothing, right-click an empty place in the unpacked folder, open a terminal there, type <code>./sotf-complete-setup</code> and press Enter. Do not use <code>sudo</code>.</p>
-<p><strong>To update,</strong> do the same with the new archive. <strong>To uninstall or to collect logs,</strong> open the game folder (in Steam, right-click the game, <strong>Manage</strong>, <strong>Browse local files</strong>), then the folder <code>sotf-complete</code>, and double-click <code>sotf-complete-setup</code>: <strong>3</strong> uninstalls, <strong>4</strong> collects logs.</p>
+<p><strong>To update, to uninstall or to collect logs,</strong> open the game folder (in Steam, right-click the game, <strong>Manage</strong>, <strong>Browse local files</strong>), then the folder <code>sotf-complete</code>, and double-click <code>sotf-complete-setup</code>: <strong>Enter</strong> updates when there is a newer version (this needs <code>curl</code>, which nearly every distribution has), <strong>3</strong> uninstalls, <strong>4</strong> collects logs.</p>
 <p><strong>By hand:</strong> copy everything inside the folder <code>files</code> into the game folder.</p>
 <p><strong>The mod does not start?</strong> Look whether you once told Wine yourself how to load <code>hid</code>, in <code>winecfg</code> or in the game's launch options: such a setting wins. Then right-click the game in Steam, choose <strong>Properties</strong>, and put this into the launch options: <code>WINEDLLOVERRIDES=&quot;hid=n,b&quot; %command%</code></p>
 <h2 id="copy-your-saves">Copy your saves</h2>
@@ -128,7 +136,9 @@
 <li>It puts <code>hid.dll</code> and the folder <code>sotf-complete</code> into the game folder, and a copy of itself into that folder for later. It changes none of the game's own files.</li>
 <li>It notes every file it installed with its checksum. Uninstalling goes by that list, and a file you changed stays.</li>
 <li>If something fails half way, it puts everything back as it was.</li>
-<li>It writes nothing into the registry, downloads nothing and does not start with Windows.</li>
+<li>When its menu opens, it asks GitHub for the number of the newest version. GitHub sees the same as when you open the release page in a browser: your network address, and no more. Start it with <code>--offline</code> if you do not want that.</li>
+<li>It downloads only when you choose the update, only from the release page of this project, and it starts nothing whose SHA-256 differs from the one the release names.</li>
+<li>It writes nothing into the registry and does not start with Windows.</li>
 <li>It asks for administrator rights only when Windows does not let you write into the game folder. The game itself runs without them, so in such a folder what you change on the mod's settings page lasts only until the game closes, and the mod writes no log. To change a setting for good, edit <code>sotf-complete\sotf-complete.ini</code> in a text editor started as administrator.</li>
 </ul>
 <h2 id="windows-warns-about-the-program">Windows warns about the program</h2>
@@ -150,8 +160,6 @@
 </ol>
 <p>To update by hand, do the same again. Leave out <code>sotf-complete.ini</code> if you want to keep your settings.</p>
 <p>To uninstall by hand, delete <code>hid.dll</code> and the folder <code>sotf-complete</code> from the game folder.</p>
-<h2 id="update">Update</h2>
-<p>Unpack the new zip and run its <code>sotf-complete-setup.exe</code>. Your settings are kept, and options that are new in this version are added to the file.</p>
 <h2 id="uninstall">Uninstall</h2>
 <ol>
 <li>Close the game.</li>
@@ -168,6 +176,7 @@
 <li><strong>"The package is not complete" or "is not the file that was released":</strong> the zip was damaged, or an antivirus removed a file. Download and unpack it again.</li>
 <li><strong>"The game folder already holds the hid.dll of another program":</strong> the program tells which one, if the file says so. If you answer yes, the file is kept in <code>sotf-complete\backup</code> and comes back when you uninstall. Until then the other program does not work in this game.</li>
 <li><strong>"this is a dedicated server":</strong> the mod belongs into the game, not into the server.</li>
+<li><strong>"GitHub cannot be reached":</strong> there is no internet, or a firewall blocks the program. Everything else works without it, and you can download the new version in the browser.</li>
 <li><strong>"needs functions that the mod's hid.dll does not have":</strong> the game was updated and needs a newer version of the mod. Nothing was changed.</li>
 <li><strong>The game does not start any more:</strong> collect the logs as described below, then uninstall. Without <code>hid.dll</code> the game starts as before.</li>
 </ul>
@@ -180,10 +189,12 @@
 <tbody>
 <tr><td><code>--install</code></td><td>installs or updates</td></tr>
 <tr><td><code>--uninstall</code></td><td>removes the mod</td></tr>
+<tr><td><code>--update</code></td><td>fetches the newest version from GitHub and installs it, if there is one</td></tr>
 <tr><td><code>--collect-logs</code></td><td>makes the zip for a bug report</td></tr>
 <tr><td><code>--game &quot;D:\Games\Sons Of The Forest&quot;</code></td><td>takes this game folder instead of looking for it</td></tr>
 <tr><td><code>--quality auto</code></td><td><code>auto</code> (recommended: picked for this computer), <code>low</code>, <code>medium</code>, <code>high</code> or <code>ultra</code>; together with <code>--install</code></td></tr>
 <tr><td><code>--yes</code></td><td>answers yes: moves another program's <code>hid.dll</code> aside, and keeps the settings when uninstalling</td></tr>
+<tr><td><code>--offline</code></td><td>does not ask GitHub for a newer version when the menu opens</td></tr>
 <tr><td><code>--help</code></td><td>shows this list</td></tr>
 </tbody>
 </table>

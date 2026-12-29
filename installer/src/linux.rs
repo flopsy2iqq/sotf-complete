@@ -7,7 +7,7 @@ use std::io::{self, BufRead, IsTerminal, Read, Write};
 use std::mem::ManuallyDrop;
 use std::os::fd::FromRawFd;
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -105,6 +105,22 @@ pub fn run_as_administrator(_exe: &Path, _args: &[OsString]) -> io::Result<i32> 
 
 pub fn file_version(path: &Path) -> Option<FileVersion> {
     pe::version(&fs::read(path).ok()?)
+}
+
+/// Where a program puts what it needs for a moment: not /tmp, which other accounts
+/// share and from where some systems start no programs.
+pub fn scratch() -> PathBuf {
+    let dir = std::env::var_os("XDG_CACHE_HOME").map_or_else(|| home().join(".cache"), PathBuf::from);
+    let _ = fs::create_dir_all(&dir);
+    dir
+}
+
+pub fn create_private_folder(path: &Path) -> io::Result<()> {
+    fs::DirBuilder::new().mode(0o700).create(path)
+}
+
+pub fn tar() -> PathBuf {
+    "tar".into()
 }
 
 /// A program needs this mark to start. Where the file system has none, none is needed.

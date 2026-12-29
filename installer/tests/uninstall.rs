@@ -11,7 +11,7 @@ use setup::manifest::Manifest;
 use support::*;
 
 fn args(action: Action, game: &Path) -> Args {
-    Args { action, game: Some(game.to_path_buf()), quality: None, yes: true }
+    Args { action, game: Some(game.to_path_buf()), quality: None, yes: true, offline: false, updating: false }
 }
 
 /// Installs, lets the "game" write its log, and returns the surroundings.
@@ -236,7 +236,7 @@ fn started_from_the_game_folder_it_knows_the_game_and_leaves_only_itself() {
     #[cfg(windows)]
     let _running = hold(&own);
     let mut ui = Script::new("n");
-    let args = Args { action: Action::Uninstall, game: None, quality: None, yes: false };
+    let args = Args { action: Action::Uninstall, game: None, quality: None, yes: false, offline: false, updating: false };
     assert_eq!(app::run(&args, &env(&temp, &own), &mut ui), 0, "{}", ui.said);
     assert!(!game.join("hid.dll").exists());
     if cfg!(windows) {
@@ -332,5 +332,5 @@ fn a_protected_folder_is_handed_to_a_run_with_administrator_rights() {
     assert_eq!(code, 0);
     ui.not_heard("write-protected");
     let passed = setup::cli::parse(calls.lock().unwrap().iter().cloned()).unwrap();
-    assert_eq!(passed, Args { action: Action::Uninstall, game: Some(game.clone()), quality: None, yes: false });
+    assert_eq!(passed, Args { action: Action::Uninstall, game: Some(game.clone()), quality: None, yes: false, offline: false, updating: false });
 }

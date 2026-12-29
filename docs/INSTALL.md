@@ -17,6 +17,16 @@ You need **Sons Of The Forest** from Steam and **Windows 10 or 11** (64-bit). No
 
 **Co-op:** the other players install nothing. World features work when the host has the mod, everything else for whoever has it.
 
+## Update
+
+1. Close the game.
+2. Open the game folder (in Steam, right-click the game, **Manage**, **Browse local files**), then the folder `sotf-complete`, and double-click `sotf-complete-setup.exe`.
+3. When there is a newer version, the menu says so. **Press Enter:** the program fetches it from GitHub, checks it and installs it. Your settings are kept.
+
+This works from version 1.0.1 on. From an older version, or without internet, install the new version as described above: it goes over the old one and keeps your settings too. Options that are new in it are added.
+
+The package on Nexus Mods has no such button, because Nexus Mods does not allow programs that update themselves. Take the new version from there, or from [Releases](https://github.com/flopsy2iqq/sotf-complete/releases).
+
 ## Linux
 
 The game itself is a Windows program, and Steam runs it with Proton. Proton loads the mod by itself: you type no launch options and change nothing in Wine.
@@ -29,7 +39,7 @@ The game itself is a Windows program, and Steam runs it with Proton. Proton load
 
 If the double click opens nothing, right-click an empty place in the unpacked folder, open a terminal there, type `./sotf-complete-setup` and press Enter. Do not use `sudo`.
 
-**To update,** do the same with the new archive. **To uninstall or to collect logs,** open the game folder (in Steam, right-click the game, **Manage**, **Browse local files**), then the folder `sotf-complete`, and double-click `sotf-complete-setup`: **3** uninstalls, **4** collects logs.
+**To update, to uninstall or to collect logs,** open the game folder (in Steam, right-click the game, **Manage**, **Browse local files**), then the folder `sotf-complete`, and double-click `sotf-complete-setup`: **Enter** updates when there is a newer version (this needs `curl`, which nearly every distribution has), **3** uninstalls, **4** collects logs.
 
 **By hand:** copy everything inside the folder `files` into the game folder.
 
@@ -52,7 +62,9 @@ On Linux the saves are in your Steam library, in `steamapps/compatdata/1326470/p
 - It puts `hid.dll` and the folder `sotf-complete` into the game folder, and a copy of itself into that folder for later. It changes none of the game's own files.
 - It notes every file it installed with its checksum. Uninstalling goes by that list, and a file you changed stays.
 - If something fails half way, it puts everything back as it was.
-- It writes nothing into the registry, downloads nothing and does not start with Windows.
+- When its menu opens, it asks GitHub for the number of the newest version. GitHub sees the same as when you open the release page in a browser: your network address, and no more. Start it with `--offline` if you do not want that.
+- It downloads only when you choose the update, only from the release page of this project, and it starts nothing whose SHA-256 differs from the one the release names.
+- It writes nothing into the registry and does not start with Windows.
 - It asks for administrator rights only when Windows does not let you write into the game folder. The game itself runs without them, so in such a folder what you change on the mod's settings page lasts only until the game closes, and the mod writes no log. To change a setting for good, edit `sotf-complete\sotf-complete.ini` in a text editor started as administrator.
 
 ## Windows warns about the program
@@ -90,10 +102,6 @@ To update by hand, do the same again. Leave out `sotf-complete.ini` if you want 
 
 To uninstall by hand, delete `hid.dll` and the folder `sotf-complete` from the game folder.
 
-## Update
-
-Unpack the new zip and run its `sotf-complete-setup.exe`. Your settings are kept, and options that are new in this version are added to the file.
-
 ## Uninstall
 
 1. Close the game.
@@ -111,6 +119,7 @@ If another program's `hid.dll` was moved aside during the install, it is back in
 - **"The package is not complete" or "is not the file that was released":** the zip was damaged, or an antivirus removed a file. Download and unpack it again.
 - **"The game folder already holds the hid.dll of another program":** the program tells which one, if the file says so. If you answer yes, the file is kept in `sotf-complete\backup` and comes back when you uninstall. Until then the other program does not work in this game.
 - **"this is a dedicated server":** the mod belongs into the game, not into the server.
+- **"GitHub cannot be reached":** there is no internet, or a firewall blocks the program. Everything else works without it, and you can download the new version in the browser.
 - **"needs functions that the mod's hid.dll does not have":** the game was updated and needs a newer version of the mod. Nothing was changed.
 - **The game does not start any more:** collect the logs as described below, then uninstall. Without `hid.dll` the game starts as before.
 
@@ -124,10 +133,12 @@ The program also works without the menu. On Linux it is called `sotf-complete-se
 |---|---|
 | `--install` | installs or updates |
 | `--uninstall` | removes the mod |
+| `--update` | fetches the newest version from GitHub and installs it, if there is one |
 | `--collect-logs` | makes the zip for a bug report |
 | `--game "D:\Games\Sons Of The Forest"` | takes this game folder instead of looking for it |
 | `--quality auto` | `auto` (recommended: picked for this computer), `low`, `medium`, `high` or `ultra`; together with `--install` |
 | `--yes` | answers yes: moves another program's `hid.dll` aside, and keeps the settings when uninstalling |
+| `--offline` | does not ask GitHub for a newer version when the menu opens |
 | `--help` | shows this list |
 
 The exit code is 0 when it is done, 1 when it refused or failed, and 2 for a wrong command line.

@@ -10,7 +10,7 @@ use crate::ini::{self, Quality};
 use crate::manifest::{Entry, Manifest};
 use crate::package::Package;
 use crate::paths::{replace, within};
-use crate::{os, BACKUP_DIR, HID, INI, MANIFEST, SETUP, VERSION};
+use crate::{os, BACKUP_DIR, HID, INI, MANIFEST, SETUP, SETUP_OLD, VERSION};
 
 pub struct Request<'a> {
     pub game: &'a Path,
@@ -93,7 +93,16 @@ fn copy(request: &Request, undo: &mut Undo) -> Step<Option<Done>> {
             put(undo, &file.path, &file.bytes)?;
         }
     }
-    put(undo, SETUP, &fs::read(request.exe).map_err(at(SETUP))?)?;
+    let program = fs::read(request.exe).map_err(at(SETUP))?;
+    match put(undo, SETUP, &program) {
+        // The installed copy runs: it fetched this version and waits for it. Windows
+        // does not let anybody replace a running program, but it can be renamed.
+        Err((_, e)) if cfg!(windows) && e.kind() == io::ErrorKind::PermissionDenied => {
+            undo.rename(&within(game, SETUP), &within(game, SETUP_OLD)).map_err(|_| (SETUP.into(), e))?;
+            put(undo, SETUP, &program)?;
+        }
+        done => done?,
+    }
     os::make_executable(&within(game, SETUP));
 
     if let Some(old) = &old {
@@ -141,6 +150,8 @@ fn settings(path: &Path, defaults: &[u8]) -> io::Result<(Vec<u8>, Vec<String>)> 
 struct Undo {
     files: Vec<(PathBuf, Option<Vec<u8>>)>,
     folders: Vec<PathBuf>,
+    /// From where to where.
+    renamed: Vec<(PathBuf, PathBuf)>,
 }
 
 impl Undo {
@@ -167,6 +178,13 @@ impl Undo {
         Ok(())
     }
 
+    /// Whatever has the new name is replaced.
+    fn rename(&mut self, from: &Path, to: &Path) -> io::Result<()> {
+        fs::rename(from, to)?;
+        self.renamed.push((from.to_path_buf(), to.to_path_buf()));
+        Ok(())
+    }
+
     fn create_folder(&mut self, folder: &Path) -> io::Result<()> {
         if folder.is_dir() {
             return Ok(());
@@ -189,6 +207,12 @@ impl Undo {
             };
             if done.is_err() {
                 failed.push(path);
+            }
+        }
+        // After the files: the name is free again.
+        for (from, to) in self.renamed.into_iter().rev() {
+            if fs::rename(&to, &from).is_err() {
+                failed.push(from);
             }
         }
         for folder in self.folders.into_iter().rev() {

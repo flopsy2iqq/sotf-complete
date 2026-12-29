@@ -145,8 +145,9 @@ pub fn package_v2(temp: &Temp) -> FakePackage {
 
 /// The surroundings the program sees; nothing here reaches the real PC.
 pub fn env(temp: &Temp, exe: &Path) -> Env {
-    let desktop = temp.join("Desktop");
+    let (desktop, scratch) = (temp.join("Desktop"), temp.join("Временная папка"));
     fs::create_dir_all(&desktop).unwrap();
+    fs::create_dir_all(&scratch).unwrap();
     Env {
         exe: exe.to_path_buf(),
         steam_roots: Vec::new(),
@@ -156,6 +157,9 @@ pub fn env(temp: &Temp, exe: &Path) -> Env {
         elevated: false,
         elevate: Box::new(|_| panic!("asked for administrator rights")),
         linux: false,
+        web: None,
+        scratch,
+        start: Box::new(|exe, _| panic!("started {}", exe.display())),
     }
 }
 

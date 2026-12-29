@@ -114,7 +114,7 @@ That is all: no mod loader, no runtime to install and no internet connection dur
 
 Windows may warn about the program, because it is not signed. **[docs/INSTALL.md](docs/INSTALL.md)** explains the warning, shows how to check the download, and how to install by hand without the program.
 
-To update, run the setup program of the new version: your settings are kept. To uninstall, start `sotf-complete-setup.exe` in `<game>\sotf-complete` and press **3**.
+To update, start `sotf-complete-setup.exe` in `<game>\sotf-complete`: when there is a newer version, it says so, and **Enter** fetches and installs it. Your settings are kept. To uninstall, press **3** there. [More about updating](docs/INSTALL.md#update).
 
 <img src="docs/media/wide-gorge.jpg" alt="A gorge in a storm, the rain takes the distance away" width="100%">
 

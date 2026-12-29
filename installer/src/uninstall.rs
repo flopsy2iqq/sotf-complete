@@ -8,7 +8,7 @@ use std::path::Path;
 use crate::game::{self, Hid};
 use crate::manifest::{Entry, Manifest};
 use crate::paths::within;
-use crate::{logs, os, HID, HINTS, INI, LOG_DIR, MANIFEST, MOD, SETUP};
+use crate::{logs, os, HID, HINTS, INI, LOG_DIR, MANIFEST, MOD, SETUP, SETUP_OLD};
 
 #[derive(Debug, Default)]
 pub struct Report {
@@ -86,7 +86,7 @@ pub fn uninstall(game: &Path, manifest: &Manifest, keep_settings: bool, exe: &Pa
     remove_empty_folders(&within(game, MOD));
     if !keep_settings {
         let mut named: Vec<&str> = report.changed.iter().chain(&report.backups).chain(report.stuck.iter().map(|(path, _)| path)).map(String::as_str).collect();
-        named.push(MANIFEST);
+        named.extend([MANIFEST, SETUP_OLD]);
         if report.runs_from_here {
             named.push(SETUP);
         }

@@ -15,7 +15,7 @@ use setup::ui::Lang;
 use support::*;
 
 fn args(game: &Path) -> Args {
-    Args { action: Action::Install, game: Some(game.to_path_buf()), quality: None, yes: false }
+    Args { action: Action::Install, game: Some(game.to_path_buf()), quality: None, yes: false, offline: false, updating: false }
 }
 
 fn install(env: &Env, game: &Path) -> Script {
@@ -386,7 +386,7 @@ fn a_protected_folder_is_handed_to_a_run_with_administrator_rights() {
     let mut ui = Script::new("y");
     assert_eq!(app::run(&chosen, &env, &mut ui), 0, "{}", ui.said);
     let passed = setup::cli::parse(calls.lock().unwrap().iter().cloned()).unwrap();
-    assert_eq!(passed, Args { action: Action::Install, game: Some(game.clone()), quality: Some(Quality::High), yes: true });
+    assert_eq!(passed, Args { action: Action::Install, game: Some(game.clone()), quality: Some(Quality::High), yes: true, offline: false, updating: false });
     assert_eq!(snapshot(&game), before, "this run itself changes nothing");
     ui.heard("administrator");
     // The game runs without those rights, so its settings page cannot write there.

@@ -417,6 +417,20 @@ pub fn file_version(path: &Path) -> Option<FileVersion> {
     }
 }
 
+/// Where a program puts what it needs for a moment. Only the user's account reads it.
+pub fn scratch() -> PathBuf {
+    std::env::temp_dir()
+}
+
+pub fn create_private_folder(path: &Path) -> io::Result<()> {
+    std::fs::create_dir(path)
+}
+
+/// It has been a part of Windows since 2018, and it reads zips.
+pub fn tar() -> PathBuf {
+    system_dir().join("tar.exe")
+}
+
 /// Windows knows a program by its name.
 pub fn make_executable(_path: &Path) {}
 

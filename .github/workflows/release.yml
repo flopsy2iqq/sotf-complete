@@ -43,6 +43,14 @@ jobs:
           name: sotf-complete-${{ needs.build.outputs.version }}-linux
           path: dist/linux
 
+      # Not part of the GitHub release: they are uploaded to Nexus Mods by hand.
+      - name: Download the packages for Nexus Mods
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: nexus-*
+          path: dist/nexus
+          merge-multiple: true
+
       # Fails, before anything is published, when the tag is not v<VERSION> or
       # CHANGELOG.md has no dated section for VERSION.
       - name: Write the release notes
@@ -63,6 +71,8 @@ jobs:
             dist/installer/release/sotf-complete-setup.exe
             dist/linux/package/sotf-complete-${{ needs.build.outputs.version }}-linux.tar.gz
             dist/linux/installer/x86_64-unknown-linux-musl/release/sotf-complete-setup
+            dist/nexus/sotf-complete-${{ needs.build.outputs.version }}.zip
+            dist/nexus/sotf-complete-${{ needs.build.outputs.version }}-linux.tar.gz
 
       - name: Create the GitHub release
         shell: powershell

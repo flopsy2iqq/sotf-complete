@@ -28,7 +28,7 @@ fn linux(test: &str) -> Pc {
 
 impl Pc {
     fn run(&self, action: Action, ui: &mut Script) -> i32 {
-        app::run(&Args { action, game: Some(self.game.clone()), quality: None, yes: false }, &self.env, ui)
+        app::run(&Args { action, game: Some(self.game.clone()), quality: None, yes: false, offline: false, updating: false }, &self.env, ui)
     }
     #[track_caller]
     fn does(&self, action: Action) -> Script {

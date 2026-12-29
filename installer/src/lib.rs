@@ -4,8 +4,12 @@
 //! folder. Installing copies them there, writes down what was copied with its
 //! SHA-256 (`manifest`), and copies the program itself into
 //! `<game>\sotf-complete`, where it uninstalls and collects logs later.
-//! Nothing is downloaded, and nothing outside the game folder is changed, except
-//! that the log archive goes to the desktop.
+//! Nothing outside the game folder is changed, except that the log archive goes to
+//! the desktop.
+//!
+//! When the menu opens, it asks GitHub for the newest version (`update`), and fetches
+//! it when the user says so. That is the only use of the internet, and a build without
+//! the feature `update` has no code for it.
 //!
 //! On Linux the game runs in Steam's Proton. Wine gives a program its own copy of a
 //! DLL before one in the program's folder, but not with hid.dll, which Wine marks as
@@ -24,6 +28,8 @@ pub mod linux;
 pub mod linux_text;
 pub mod logs;
 pub mod manifest;
+#[cfg(feature = "update")]
+pub mod net;
 pub mod package;
 pub mod paths;
 pub mod pe;
@@ -32,6 +38,7 @@ pub mod sha256;
 pub mod steam;
 pub mod ui;
 pub mod uninstall;
+pub mod update;
 #[cfg(windows)]
 pub mod win32;
 pub mod zip;
@@ -55,6 +62,8 @@ pub const PROGRAM: &str = if cfg!(windows) { "sotf-complete-setup.exe" } else { 
 /// Paths relative to the game folder; see `paths`.
 pub const INI: &str = "sotf-complete\\sotf-complete.ini";
 pub const SETUP: &str = if cfg!(windows) { "sotf-complete\\sotf-complete-setup.exe" } else { "sotf-complete\\sotf-complete-setup" };
+/// A setup program that ran while it was replaced; the next start removes it.
+pub const SETUP_OLD: &str = "sotf-complete\\sotf-complete-setup.exe.old";
 pub const MANIFEST: &str = "sotf-complete\\install-manifest.txt";
 pub const BACKUP_DIR: &str = "sotf-complete\\backup";
 pub const LOG_DIR: &str = "sotf-complete\\logs";

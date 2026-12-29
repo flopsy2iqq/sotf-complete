@@ -4,6 +4,7 @@
 use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::cli::{Action, Args};
 use crate::game::{self, Hid, Wrong};
@@ -13,8 +14,9 @@ use crate::manifest::Manifest;
 use crate::package::{self, Package, Problem};
 use crate::paths::{self, local, within};
 use crate::ui::{ask, Tone, Ui};
+use crate::update::{self, Version, Web, Wrong as Failure, RELEASES};
 use crate::{logs, os, steam, tr, uninstall};
-use crate::{GAME, GAME_EXE, HID, INI, ISSUES, MANIFEST, MOD, PROGRAM, SETUP, VERSION};
+use crate::{GAME, GAME_EXE, HID, INI, ISSUES, MANIFEST, MOD, PROGRAM, SETUP, SETUP_OLD, VERSION};
 
 /// The PC around the program. The tests put in their own.
 pub struct Env {
@@ -32,6 +34,12 @@ pub struct Env {
     pub elevate: Box<dyn Fn(&[OsString]) -> io::Result<i32>>,
     /// Whether this is Linux, where Steam's Proton runs the game.
     pub linux: bool,
+    /// The way to GitHub; `None` in a build that does not go online.
+    pub web: Option<Arc<dyn Web>>,
+    /// Where a fetched package is unpacked, in a folder of its own.
+    pub scratch: PathBuf,
+    /// Runs a program in this window and returns its exit code.
+    pub start: Box<dyn Fn(&Path, &[OsString]) -> io::Result<i32>>,
 }
 
 impl Env {
@@ -48,6 +56,12 @@ impl Env {
             elevated: os::elevated(),
             elevate: Box::new(move |args| os::run_as_administrator(&again, args)),
             linux: cfg!(unix),
+            #[cfg(feature = "update")]
+            web: Some(Arc::new(crate::net::Net)),
+            #[cfg(not(feature = "update"))]
+            web: None,
+            scratch: os::scratch(),
+            start: Box::new(|exe, args| Ok(std::process::Command::new(exe).args(args).status()?.code().unwrap_or(1))),
         }
     }
 
@@ -76,9 +90,12 @@ pub fn run(args: &Args, env: &Env, ui: &mut dyn Ui) -> i32 {
         return 1;
     }
     let Some(game) = find_game(args, env, ui) else { return 1 };
+    // Still there when that program has not ended yet; then the next start gets it.
+    let _ = std::fs::remove_file(within(&game, SETUP_OLD));
     let done = match args.action {
-        Action::Install => install(&game, args.quality, args.yes, env, ui),
+        Action::Install => install(&game, args.quality, args, env, ui),
         Action::Uninstall => uninstall(&game, args.yes, env, ui),
+        Action::Update => update_if_newer(&game, args, env, ui),
         Action::CollectLogs => collect_logs(&game, env, ui),
         Action::Menu | Action::Help => {
             menu(game, args, env, ui);
@@ -104,11 +121,13 @@ Without switches it shows a menu.
 
   --install          install or update
   --uninstall        remove the mod
+  --update           fetch the newest version from GitHub and install it
   --collect-logs     make a zip for a bug report
   --game <folder>    the folder with {GAME_EXE}; found through Steam without it
   --quality <tier>   auto: picked for this computer (recommended),
                      or low, medium, high, ultra; with --install
   --yes              answer yes: move another program's hid.dll aside, keep the settings
+  --offline          do not ask GitHub for a newer version when the menu opens
   --help             this text
 
 Exit codes: 0 done, 1 refused or failed, 2 wrong command line.",
@@ -118,11 +137,13 @@ Exit codes: 0 done, 1 refused or failed, 2 wrong command line.",
 
   --install          установить или обновить
   --uninstall        удалить мод
+  --update           скачать новейшую версию с GitHub и установить
   --collect-logs     собрать zip для сообщения об ошибке
   --game <папка>     папка с {GAME_EXE}; без параметра ищется через Steam
   --quality <режим>  auto: подбирается под компьютер (рекомендуется),
                      или low, medium, high, ultra; вместе с --install
   --yes              отвечать «да»: убрать чужой hid.dll в копию, оставить настройки
+  --offline          не спрашивать у GitHub новую версию при открытии меню
   --help             этот текст
 
 Коды выхода: 0 сделано, 1 отказ или ошибка, 2 неверная командная строка."
@@ -218,6 +239,9 @@ fn menu(mut game: PathBuf, args: &Args, env: &Env, ui: &mut dyn Ui) {
     let has_package = env.folder().join("files").is_dir();
     let mut chosen = args.quality;
     let mut first = true;
+    // Only for a person: a script that pipes its keys in does not want to wait.
+    let web = env.web.as_ref().filter(|_| ui.interactive() && !args.offline);
+    let mut newest = web.and_then(|web| look(web, ui));
     loop {
         // The first menu stands below what the program said so far. Whoever comes
         // back finds the menu alone; a run with --yes keeps everything it wrote.
@@ -241,11 +265,31 @@ fn menu(mut game: PathBuf, args: &Args, env: &Env, ui: &mut dyn Ui) {
             _ => tr!(lang, "The mod is not installed.", "Мод не установлен."),
         };
         let folder = game.display();
+        let newer = newest.filter(|newest| *newest > here(manifest.as_ref().ok().and_then(Option::as_ref), has_package));
         ui.say(Tone::Plain, "");
         ui.say(Tone::Plain, &tr!(lang, "Game folder: {folder}", "Папка игры: {folder}"));
         ui.say(Tone::Plain, &state);
+        if let Some(newer) = newer {
+            ui.say(Tone::Good, &tr!(lang, "Version {newer} is out.", "Вышла версия {newer}."));
+        } else if web.is_some() && !has_package {
+            if newest.is_some() {
+                say_newest(ui);
+            } else {
+                ui.say(Tone::Plain, &tr!(lang, "GitHub did not answer, so it is not known whether there is a newer version.", "GitHub не ответил, поэтому неизвестно, есть ли версия новее."));
+            }
+        }
         ui.say(Tone::Plain, "");
-        if has_package {
+        if let Some(newer) = newer {
+            let text = if present {
+                tr!(lang, "  1  Update to {newer} (Enter)", "  1  Обновить до {newer} (Enter)")
+            } else {
+                tr!(lang, "  1  Install {newer} (Enter)", "  1  Установить {newer} (Enter)")
+            };
+            ui.say(Tone::Title, &text);
+            say_quality(ui, quality);
+        } else if web.is_some() && !has_package {
+            ui.say(Tone::Title, &tr!(lang, "  1  Look for an update (Enter)", "  1  Проверить обновления (Enter)"));
+        } else if has_package {
             let text = if present {
                 tr!(lang, "  1  Update (Enter)", "  1  Обновить (Enter)")
             } else {
@@ -259,17 +303,34 @@ fn menu(mut game: PathBuf, args: &Args, env: &Env, ui: &mut dyn Ui) {
         }
         ui.say(Tone::Plain, &tr!(lang, "  4  Collect logs for a bug report", "  4  Собрать логи для сообщения об ошибке"));
         ui.say(Tone::Plain, &tr!(lang, "  5  Choose another game folder", "  5  Выбрать другую папку игры"));
+        if newer.is_some() && has_package {
+            ui.say(Tone::Plain, &tr!(lang, "  6  Install {VERSION} from this folder", "  6  Установить {VERSION} из этой папки"));
+        }
         ui.say(Tone::Plain, &tr!(lang, "  0  Exit", "  0  Выход"));
 
         loop {
             let Some(key) = ui.key() else { return };
             match key {
-                '1' | '\r' | '\n' if has_package => {
-                    if install(&game, chosen, args.yes, env, ui) {
+                '1' | '\r' | '\n' if newer.is_some() => {
+                    let (Some(web), Some(newer)) = (web, newer) else { continue };
+                    if update(&game, newer, chosen, args.yes, web, env, ui) {
+                        // This program is the old version now.
+                        ui.say(Tone::Plain, "");
+                        ui.say(Tone::Plain, &tr!(lang, "Press any key to close this window.", "Нажмите любую клавишу, чтобы закрыть окно."));
+                        ui.key();
+                        return;
+                    }
+                }
+                '1' | '6' | '\r' | '\n' if has_package && (key == '6') == newer.is_some() => {
+                    if install(&game, chosen, args, env, ui) {
                         chosen = None;
                     }
                 }
-                '2' if has_package => {
+                '1' | '\r' | '\n' if web.is_some() => {
+                    newest = web.and_then(|web| look(web, ui));
+                    break;
+                }
+                '2' if has_package || newer.is_some() => {
                     chosen = Some(quality.next());
                     break;
                 }
@@ -311,6 +372,112 @@ fn say_quality(ui: &mut dyn Ui, quality: Quality) {
             "     auto (рекомендуется: подбирается под компьютер), low, medium, high, ultra"
         ),
     );
+}
+
+// ---- update
+
+/// The version that a newer one has to beat: the installed one, or that of the package
+/// beside this program, whichever is newer.
+fn here(manifest: Option<&Manifest>, has_package: bool) -> Version {
+    let own = Version::parse(VERSION).expect("a version of three numbers");
+    match manifest.and_then(|m| Version::parse(&m.version)) {
+        Some(installed) if has_package => installed.max(own),
+        Some(installed) => installed,
+        None => own,
+    }
+}
+
+fn look(web: &Arc<dyn Web>, ui: &mut dyn Ui) -> Option<Version> {
+    let lang = ui.lang();
+    ui.say(Tone::Plain, &tr!(lang, "Looking on GitHub for a newer version...", "Проверяю на GitHub, нет ли версии новее..."));
+    update::look(web, update::PATIENCE)
+}
+
+fn say_newest(ui: &mut dyn Ui) {
+    let lang = ui.lang();
+    ui.say(Tone::Plain, &tr!(lang, "This is the newest version.", "Это новейшая версия."));
+}
+
+/// `--update`, for scripts.
+fn update_if_newer(game: &Path, args: &Args, env: &Env, ui: &mut dyn Ui) -> bool {
+    let lang = ui.lang();
+    let Some(web) = &env.web else {
+        ui.say(
+            Tone::Bad,
+            &tr!(
+                lang,
+                "This build does not go online. Newer versions are on the page you downloaded it from.",
+                "Эта сборка не выходит в интернет. Новые версии лежат на странице, с которой вы её скачали."
+            ),
+        );
+        return false;
+    };
+    let newest = match update::newest(&**web) {
+        Ok(newest) => newest,
+        Err(e) => {
+            say_failed(&Failure::Net(e), ui);
+            return false;
+        }
+    };
+    let manifest = Manifest::load(game).ok().flatten();
+    if newest <= here(manifest.as_ref(), false) {
+        say_newest(ui);
+        return true;
+    }
+    update(game, newest, args.quality, args.yes, web, env, ui)
+}
+
+/// Fetches this version and lets its own setup program install it.
+fn update(game: &Path, version: Version, quality: Option<Quality>, yes: bool, web: &Arc<dyn Web>, env: &Env, ui: &mut dyn Ui) -> bool {
+    let lang = ui.lang();
+    if !closed(env, ui) {
+        return false;
+    }
+    ui.say(Tone::Plain, &tr!(lang, "Fetching {version} from GitHub...", "Скачиваю {version} с GitHub..."));
+    let fetched = update::fetch(&**web, version, cfg!(unix)).and_then(|bytes| {
+        let folder = update::Folder::new(&env.scratch).map_err(|e| Failure::Unpack(e.to_string()))?;
+        let program = folder.unpack(&update::archive(version, cfg!(unix)), &bytes)?;
+        Ok((folder, program))
+    });
+    let (_folder, program) = match fetched {
+        Ok(fetched) => fetched,
+        Err(wrong) => {
+            say_failed(&wrong, ui);
+            return false;
+        }
+    };
+    let mut args: Vec<OsString> = vec!["--install".into(), "--updating".into()];
+    if let Some(quality) = quality {
+        args.extend(["--quality".into(), quality.text().into()]);
+    }
+    if yes {
+        args.push("--yes".into());
+    }
+    args.extend(["--game".into(), game.into()]);
+    let done = (env.start)(&program, &args);
+    let why = match done {
+        Ok(0) => return true,
+        Ok(_) => String::new(),
+        Err(e) => format!(" ({e})"),
+    };
+    ui.say(Tone::Bad, &tr!(lang, "The update did not finish{why}. You can also install it by hand: {RELEASES}", "Обновление не завершилось{why}. Можно поставить и вручную: {RELEASES}"));
+    false
+}
+
+fn say_failed(wrong: &Failure, ui: &mut dyn Ui) {
+    let lang = ui.lang();
+    let text = match wrong {
+        Failure::Net(e) => tr!(lang, "GitHub cannot be reached: {e}", "Не удалось связаться с GitHub: {e}"),
+        Failure::Changed => tr!(
+            lang,
+            "The fetched file is not the one that was released: its SHA-256 differs. It was not opened.",
+            "Скачанный файл отличается от выпущенного: не совпадает SHA-256. Он не открывался."
+        ),
+        Failure::Unpack(e) => tr!(lang, "The package could not be unpacked: {e}", "Не удалось распаковать архив: {e}"),
+    };
+    ui.say(Tone::Bad, &text);
+    ui.say(Tone::Plain, &tr!(lang, "The newest version is also here: {RELEASES}", "Новейшая версия лежит и здесь: {RELEASES}"));
+    nothing_changed(ui);
 }
 
 // ---- what install and uninstall share
@@ -408,8 +575,8 @@ fn list(paths: &[impl AsRef<Path>]) -> String {
 
 // ---- install
 
-fn install(game: &Path, quality: Option<Quality>, yes: bool, env: &Env, ui: &mut dyn Ui) -> bool {
-    let lang = ui.lang();
+fn install(game: &Path, quality: Option<Quality>, given: &Args, env: &Env, ui: &mut dyn Ui) -> bool {
+    let (lang, yes) = (ui.lang(), given.yes);
     if !closed(env, ui) {
         return false;
     }
@@ -459,6 +626,9 @@ fn install(game: &Path, quality: Option<Quality>, yes: bool, env: &Env, ui: &mut
         }
     }
     let mut args = vec!["--install"];
+    if given.updating {
+        args.push("--updating");
+    }
     if let Some(quality) = quality {
         args.extend(["--quality", quality.text()]);
     }
@@ -473,7 +643,7 @@ fn install(game: &Path, quality: Option<Quality>, yes: bool, env: &Env, ui: &mut
     }
     match install::install(&Request { game, package: &package, exe: &env.exe, quality, replace_foreign }) {
         Ok(done) => {
-            say_installed(game, done, env, ui);
+            say_installed(game, done, given.updating, env, ui);
             if env.elevated {
                 say_protected(ui, false);
             }
@@ -520,7 +690,7 @@ fn say_protected(ui: &mut dyn Ui, sure: bool) {
     ui.say(Tone::Warn, &text);
 }
 
-fn say_installed(game: &Path, done: install::Done, env: &Env, ui: &mut dyn Ui) {
+fn say_installed(game: &Path, done: install::Done, updating: bool, env: &Env, ui: &mut dyn Ui) {
     let lang = ui.lang();
     if let Some(backup) = done.backup {
         let backup = local(&backup);
@@ -553,6 +723,10 @@ fn say_installed(game: &Path, done: install::Done, env: &Env, ui: &mut dyn Ui) {
                 "Proton загружает мод сам: параметры запуска в Steam для него не нужны."
             ),
         );
+    }
+    if updating {
+        // The program that fetched this one tidies up, and lies there itself.
+        return;
     }
     let archive = if env.linux { "tar.gz" } else { "zip" };
     ui.say(

@@ -1,7 +1,7 @@
 [package]
 name = "sotf-complete-setup"
 # The same as the project VERSION in ..\CMakeLists.txt; tools\make-package.ps1 checks it.
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "Installer, uninstaller and log collector of sotf-complete, a mod for Sons Of The Forest"
 license = "GPL-3.0-only"
@@ -12,6 +12,12 @@ publish = false
 # src\linux.rs) are enough, and a program that changes a game folder should be short
 # to read.
 [dependencies]
+
+[features]
+default = ["update"]
+# The button that fetches a newer version. The package for Nexus Mods is built without
+# it (--no-default-features): programs there may not go online to update themselves.
+update = []
 
 [lib]
 name = "setup"

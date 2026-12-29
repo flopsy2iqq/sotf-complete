@@ -10,6 +10,7 @@ pub enum Action {
     Menu,
     Install,
     Uninstall,
+    Update,
     CollectLogs,
     Help,
 }
@@ -20,22 +21,36 @@ pub struct Args {
     pub game: Option<PathBuf>,
     pub quality: Option<Quality>,
     pub yes: bool,
+    /// Do not ask GitHub for a newer version when the menu opens.
+    pub offline: bool,
+    /// Another version of this program fetched this one and waits for it. Every
+    /// version has to understand this word: older ones say it.
+    pub updating: bool,
 }
 
 /// Reads the arguments after the program's name. The error is the argument that
 /// was not understood, or that lacks its value.
 pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Args, String> {
-    let mut out = Args { action: Action::Menu, game: None, quality: None, yes: false };
+    let mut out = Args { action: Action::Menu, game: None, quality: None, yes: false, offline: false, updating: false };
     let mut args = args.into_iter();
     while let Some(arg) = args.next() {
         let text = arg.to_string_lossy().into_owned();
         let action = match text.to_lowercase().as_str() {
             "--install" => Action::Install,
             "--uninstall" => Action::Uninstall,
+            "--update" => Action::Update,
             "--collect-logs" => Action::CollectLogs,
             "--help" | "-h" | "/?" => Action::Help,
             "--yes" => {
                 out.yes = true;
+                continue;
+            }
+            "--offline" => {
+                out.offline = true;
+                continue;
+            }
+            "--updating" => {
+                out.updating = true;
                 continue;
             }
             "--quality" => {

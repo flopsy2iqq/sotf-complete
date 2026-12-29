@@ -55,6 +55,22 @@ jobs:
         shell: cmd
         run: cargo build --release --locked --offline --manifest-path installer\Cargo.toml
 
+      # Nexus Mods takes no program that goes online to update itself, so its package
+      # gets a setup program without that code.
+      - name: Setup program for Nexus Mods, tests
+        shell: cmd
+        run: cargo test --locked --offline --no-fail-fast --no-default-features --target-dir build\installer-nexus --manifest-path installer\Cargo.toml
+
+      - name: Setup program for Nexus Mods, release build
+        shell: cmd
+        run: cargo build --release --locked --offline --no-default-features --target-dir build\installer-nexus --manifest-path installer\Cargo.toml
+
+      # GitHub may be out of reach for a moment; that is no fault of the program.
+      - name: The setup program finds the newest release
+        continue-on-error: true
+        shell: cmd
+        run: cargo test --locked --offline --manifest-path installer\Cargo.toml --test update -- --ignored --nocapture
+
       - name: Release script tests
         shell: cmd
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\test-release-tools.ps1
@@ -89,6 +105,10 @@ jobs:
         shell: cmd
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-package.ps1
 
+      - name: Build the zip for Nexus Mods
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-package.ps1 -Setup build\installer-nexus\release\sotf-complete-setup.exe -OutDir build\package-nexus
+
       - name: Upload the release zip
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -98,6 +118,13 @@ jobs:
             build/package/sotf-complete-${{ steps.meta.outputs.version }}.zip.sha256
             build/Release/hid.dll
             build/installer/release/sotf-complete-setup.exe
+          if-no-files-found: error
+
+      - name: Upload the zip for Nexus Mods
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nexus-${{ steps.meta.outputs.version }}
+          path: build/package-nexus/sotf-complete-${{ steps.meta.outputs.version }}.zip
           if-no-files-found: error
 
       # A small program that uses hid.dll as the game does, for the test with Wine.
@@ -138,6 +165,17 @@ jobs:
         working-directory: installer
         run: cargo build --release --locked --offline --target "$TARGET"
 
+      - name: Setup program for Nexus Mods, tests and release build
+        working-directory: installer
+        run: |
+          cargo test --locked --offline --no-fail-fast --no-default-features --target "$TARGET" --target-dir ../build/installer-nexus
+          cargo build --release --locked --offline --no-default-features --target "$TARGET" --target-dir ../build/installer-nexus
+
+      - name: The setup program finds the newest release
+        continue-on-error: true
+        working-directory: installer
+        run: cargo test --locked --offline --target "$TARGET" --test update -- --ignored --nocapture
+
       - name: Download the release zip
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -148,6 +186,17 @@ jobs:
         run: >
           python3 tools/make-linux-package.py --zip "dist/package/sotf-complete-$VERSION.zip"
           --setup "build/installer/$TARGET/release/sotf-complete-setup" --out build/package
+
+      - name: Download the zip for Nexus Mods
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: nexus-${{ needs.build.outputs.version }}
+          path: dist/nexus
+
+      - name: Build the tar.gz for Nexus Mods
+        run: >
+          python3 tools/make-linux-package.py --zip "dist/nexus/sotf-complete-$VERSION.zip"
+          --setup "build/installer-nexus/$TARGET/release/sotf-complete-setup" --out build/package-nexus
 
       - name: Install and uninstall in a made-up Steam
         run: python3 tools/test-linux-package.py "build/package/sotf-complete-$VERSION-linux.tar.gz"
@@ -178,4 +227,11 @@ jobs:
             build/package/sotf-complete-${{ needs.build.outputs.version }}-linux.tar.gz
             build/package/sotf-complete-${{ needs.build.outputs.version }}-linux.tar.gz.sha256
             build/installer/x86_64-unknown-linux-musl/release/sotf-complete-setup
+          if-no-files-found: error
+
+      - name: Upload the tar.gz for Nexus Mods
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nexus-${{ needs.build.outputs.version }}-linux
+          path: build/package-nexus/sotf-complete-${{ needs.build.outputs.version }}-linux.tar.gz
           if-no-files-found: error
