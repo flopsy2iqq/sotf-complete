@@ -58,9 +58,10 @@ def build(zip_path, loader_path, out_dir):
         raise ValueError(f"{loader_path} is not the loader of version {version}")
     if len(DESCRIPTION) > LONGEST_DESCRIPTION:
         raise ValueError(f"the description has {len(DESCRIPTION)} characters, {LONGEST_DESCRIPTION} are allowed")
-    changelog = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
-    if f"## [{version}] - " not in changelog:
-        raise ValueError(f"CHANGELOG.md does not know {version}")
+    # Its own changelog: the one of the repository also tells about the setup program.
+    changelog = (REPO / "thunderstore" / "CHANGELOG.md").read_text(encoding="utf-8")
+    if f"\n## {version}\n" not in changelog:
+        raise ValueError(f"thunderstore/CHANGELOG.md does not know {version}")
     manifest = {
         "name": NAME,
         "version_number": version,

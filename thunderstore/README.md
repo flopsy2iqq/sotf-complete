@@ -15,7 +15,7 @@ Settings are in the game's options, in English and Russian.
 
 ## Install
 
-Click **Install with Mod Manager** and start the game with **Modded**. COMPLETE over the title in the main menu shows that the mod is on. The first start with BepInEx takes a few minutes.
+Click **Install with Mod Manager** and start the game with **Modded**. COMPLETE over the title in the main menu shows that the mod is on. The first start takes a few minutes longer: BepInEx prepares itself for the game and downloads 2 MB of Unity files from `unity.bepinex.dev`. The mod itself downloads nothing.
 
 **Copy your saves first:** `%USERPROFILE%\AppData\LocalLow\Endnight\SonsOfTheForest\Saves`
 

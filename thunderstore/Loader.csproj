@@ -1,4 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project>
+
+  <!-- Before the SDK: it reads this one while it is being imported. -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>..\build\thunderstore\obj\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
 
   <!-- dotnet build -c Release -p:Version=1.0.1 -p:BepInExCore=<BepInEx\core of the pack on Thunderstore> -->
   <PropertyGroup>
@@ -11,7 +17,6 @@
     <Deterministic>true</Deterministic>
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <Product>sotf-complete</Product>
-    <BaseIntermediateOutputPath>..\build\thunderstore\obj\</BaseIntermediateOutputPath>
     <OutputPath>..\build\thunderstore\bin\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
@@ -26,5 +31,7 @@
     <WriteLinesToFile File="$(VersionFile)" Overwrite="true" Lines="internal static class ThisAssembly { public const string Version = &quot;$(Version)&quot;%3B }" />
     <ItemGroup><Compile Include="$(VersionFile)" /></ItemGroup>
   </Target>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
 
 </Project>
