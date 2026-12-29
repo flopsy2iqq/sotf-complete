@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::cli::{Action, Args};
 use crate::game::{self, Hid, Wrong};
@@ -36,6 +37,8 @@ pub struct Env {
     pub linux: bool,
     /// The way to GitHub; `None` in a build that does not go online.
     pub web: Option<Arc<dyn Web>>,
+    /// How long the menu waits for it when it opens.
+    pub patience: Duration,
     /// Where a fetched package is unpacked, in a folder of its own.
     pub scratch: PathBuf,
     /// Runs a program in this window and returns its exit code.
@@ -60,6 +63,7 @@ impl Env {
             web: Some(Arc::new(crate::net::Net)),
             #[cfg(not(feature = "update"))]
             web: None,
+            patience: update::PATIENCE,
             scratch: os::scratch(),
             start: Box::new(|exe, args| Ok(std::process::Command::new(exe).args(args).status()?.code().unwrap_or(1))),
         }
@@ -241,7 +245,7 @@ fn menu(mut game: PathBuf, args: &Args, env: &Env, ui: &mut dyn Ui) {
     let mut first = true;
     // Only for a person: a script that pipes its keys in does not want to wait.
     let web = env.web.as_ref().filter(|_| ui.interactive() && !args.offline);
-    let mut newest = web.and_then(|web| look(web, ui));
+    let mut newest = web.and_then(|web| look(web, env.patience, ui));
     loop {
         // The first menu stands below what the program said so far. Whoever comes
         // back finds the menu alone; a run with --yes keeps everything it wrote.
@@ -327,7 +331,7 @@ fn menu(mut game: PathBuf, args: &Args, env: &Env, ui: &mut dyn Ui) {
                     }
                 }
                 '1' | '\r' | '\n' if web.is_some() => {
-                    newest = web.and_then(|web| look(web, ui));
+                    newest = web.and_then(|web| look(web, update::ASKED, ui));
                     break;
                 }
                 '2' if has_package || newer.is_some() => {
@@ -387,10 +391,10 @@ fn here(manifest: Option<&Manifest>, has_package: bool) -> Version {
     }
 }
 
-fn look(web: &Arc<dyn Web>, ui: &mut dyn Ui) -> Option<Version> {
+fn look(web: &Arc<dyn Web>, patience: Duration, ui: &mut dyn Ui) -> Option<Version> {
     let lang = ui.lang();
     ui.say(Tone::Plain, &tr!(lang, "Looking on GitHub for a newer version...", "Проверяю на GitHub, нет ли версии новее..."));
-    update::look(web, update::PATIENCE)
+    update::look(web, patience)
 }
 
 fn say_newest(ui: &mut dyn Ui) {
@@ -434,7 +438,16 @@ fn update(game: &Path, version: Version, quality: Option<Quality>, yes: bool, we
         return false;
     }
     ui.say(Tone::Plain, &tr!(lang, "Fetching {version} from GitHub...", "Скачиваю {version} с GitHub..."));
-    let fetched = update::fetch(&**web, version, cfg!(unix)).and_then(|bytes| {
+    let mut shown = None;
+    let mut loaded = |bytes: usize| {
+        let tenths = bytes / 100_000;
+        if shown != Some(tenths) {
+            shown = Some(tenths);
+            let (whole, part) = (tenths / 10, tenths % 10);
+            ui.progress(&tr!(lang, "  {whole}.{part} MB", "  {whole},{part} МБ"));
+        }
+    };
+    let fetched = update::fetch(&**web, version, cfg!(unix), &mut loaded).and_then(|bytes| {
         let folder = update::Folder::new(&env.scratch).map_err(|e| Failure::Unpack(e.to_string()))?;
         let program = folder.unpack(&update::archive(version, cfg!(unix)), &bytes)?;
         Ok((folder, program))

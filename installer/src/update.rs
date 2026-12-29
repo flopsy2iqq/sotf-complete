@@ -20,6 +20,8 @@ pub const RELEASES: &str = "https://github.com/flopsy2iqq/sotf-complete/releases
 
 /// How long the menu waits for GitHub before it opens without an answer.
 pub const PATIENCE: Duration = Duration::from_secs(4);
+/// The same for somebody who asked for the answer.
+pub const ASKED: Duration = Duration::from_secs(20);
 
 /// Far more than a package has ever had.
 const LARGEST: usize = 64 << 20;
@@ -28,8 +30,9 @@ const LARGEST: usize = 64 << 20;
 pub trait Web: Send + Sync {
     /// Where an address sends a browser on to.
     fn leads_to(&self, address: &str) -> io::Result<String>;
-    /// What lies at an address. More than `most` bytes are an error.
-    fn get(&self, address: &str, most: usize) -> io::Result<Vec<u8>>;
+    /// What lies at an address. More than `most` bytes are an error. `loaded` hears
+    /// how many bytes there are so far.
+    fn get(&self, address: &str, most: usize, loaded: &mut dyn FnMut(usize)) -> io::Result<Vec<u8>>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -90,11 +93,11 @@ pub fn archive(version: Version, linux: bool) -> String {
 }
 
 /// Fetches the package of a version and compares it with the checksum in the release.
-pub fn fetch(web: &dyn Web, version: Version, linux: bool) -> Result<Vec<u8>, Wrong> {
+pub fn fetch(web: &dyn Web, version: Version, linux: bool, loaded: &mut dyn FnMut(usize)) -> Result<Vec<u8>, Wrong> {
     let name = archive(version, linux);
     let address = format!("{RELEASES}/download/v{version}/{name}");
-    let sums = web.get(&format!("{address}.sha256"), 1000).map_err(Wrong::Net)?;
-    let bytes = web.get(&address, LARGEST).map_err(Wrong::Net)?;
+    let sums = web.get(&format!("{address}.sha256"), 1000, &mut |_| ()).map_err(Wrong::Net)?;
+    let bytes = web.get(&address, LARGEST, loaded).map_err(Wrong::Net)?;
     // "<sha256>  <file name>", as the usual checksum tools write it.
     let named = String::from_utf8_lossy(&sums).lines().any(|line| line == format!("{}  {name}", os::sha256(&bytes)));
     named.then_some(bytes).ok_or(Wrong::Changed)

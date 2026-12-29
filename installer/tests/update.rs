@@ -41,10 +41,13 @@ impl Web for GitHub {
         std::thread::sleep(self.slow);
         self.latest.clone().ok_or_else(|| io::Error::other("no internet"))
     }
-    fn get(&self, address: &str, most: usize) -> io::Result<Vec<u8>> {
+    fn get(&self, address: &str, most: usize, loaded: &mut dyn FnMut(usize)) -> io::Result<Vec<u8>> {
         self.asked.lock().unwrap().push(address.into());
         let bytes = self.files.get(address).ok_or_else(|| io::Error::other("HTTP 404"))?;
         assert!(bytes.len() <= most, "{address} is larger than what was allowed");
+        for part in [40_000, 1_460_000, 1_499_999] {
+            loaded(part);
+        }
         Ok(bytes.clone())
     }
 }
@@ -154,6 +157,37 @@ fn enter_updates_and_the_new_program_does_the_install() {
 }
 
 #[test]
+fn a_slow_download_shows_how_far_it_is() {
+    let temp = Temp::new("update progress");
+    let game = fake_game(&temp);
+    let mut env = installed(&temp, &game);
+    online(&mut env, release(&temp, "9.1.0"), 0);
+    let mut ui = Script::new("1 ");
+    assert_eq!(app::run(&at(&game), &env, &mut ui), 0);
+    // One line for each new tenth of a megabyte.
+    assert_eq!(ui.said.matches(" MB").count(), 2, "{}", ui.said);
+    ui.heard("  0.0 MB");
+    ui.heard("  1.4 MB");
+    let mut ui = Script::new("1 ");
+    ui.lang = Lang::Ru;
+    app::run(&at(&game), &env, &mut ui);
+    ui.heard("  1,4 МБ");
+}
+
+#[test]
+fn a_late_answer_is_waited_for_when_a_person_asks() {
+    let temp = Temp::new("update late");
+    let game = fake_game(&temp);
+    let mut env = installed(&temp, &game);
+    env.patience = Duration::from_millis(20);
+    online(&mut env, GitHub { slow: Duration::from_millis(300), ..newest_is("9.1.0") }, 0);
+    let mut ui = Script::new("10");
+    assert_eq!(app::run(&at(&game), &env, &mut ui), 0);
+    ui.heard("GitHub did not answer");
+    ui.heard("  1  Update to 9.1.0 (Enter)");
+}
+
+#[test]
 fn what_was_chosen_goes_along() {
     let temp = Temp::new("update quality");
     let game = fake_game(&temp);
@@ -190,18 +224,18 @@ fn checksums_of_another_file_do_not_count() {
     let temp = Temp::new("update other sums");
     let version = Version::parse("9.1.0").unwrap();
     let good = release(&temp, "9.1.0");
-    assert!(update::fetch(&good, version, cfg!(unix)).is_ok());
+    assert!(update::fetch(&good, version, cfg!(unix), &mut |_| ()).is_ok());
     let sums = good.files.keys().find(|name| name.ends_with(".sha256")).unwrap().clone();
     for text in ["", "abc", "zz  a.zip\n", &format!("{}  another.zip\n", "0".repeat(64))] {
         let mut web = newest_is("9.1.0");
         web.files = good.files.clone();
         web.files.insert(sums.clone(), text.as_bytes().to_vec());
-        assert!(matches!(update::fetch(&web, version, cfg!(unix)), Err(Wrong::Changed)), "{text:?}");
+        assert!(matches!(update::fetch(&web, version, cfg!(unix), &mut |_| ()), Err(Wrong::Changed)), "{text:?}");
     }
     let mut web = newest_is("9.1.0");
     web.files = good.files.clone();
     web.files.remove(&sums);
-    assert!(matches!(update::fetch(&web, version, cfg!(unix)), Err(Wrong::Net(_))));
+    assert!(matches!(update::fetch(&web, version, cfg!(unix), &mut |_| ()), Err(Wrong::Net(_))));
 }
 
 #[test]
@@ -354,10 +388,11 @@ fn the_real_github_answers() {
     let newest = update::newest(&web).unwrap();
     println!("newest: {newest}");
     for linux in [false, true] {
-        let bytes = update::fetch(&web, newest, linux).map_err(|wrong| format!("{wrong:?}")).unwrap();
-        assert!(bytes.len() > 500_000, "{} bytes", bytes.len());
+        let mut last = 0;
+        let bytes = update::fetch(&web, newest, linux, &mut |bytes| last = bytes).map_err(|wrong| format!("{wrong:?}")).unwrap();
+        assert!(bytes.len() > 500_000 && last == bytes.len(), "{} bytes, {last} told", bytes.len());
     }
-    assert!(web.get(&format!("{RELEASES}/download/v{newest}/no-such-file"), 1000).is_err());
-    assert!(web.get(&format!("{RELEASES}/tag/v{newest}"), 1000).is_err(), "more than was allowed");
-    assert!(web.get("http://github.com/", 1_000_000).is_err(), "not over https");
+    assert!(web.get(&format!("{RELEASES}/download/v{newest}/no-such-file"), 1000, &mut |_| ()).is_err());
+    assert!(web.get(&format!("{RELEASES}/tag/v{newest}"), 1000, &mut |_| ()).is_err(), "more than was allowed");
+    assert!(web.get("http://github.com/", 1_000_000, &mut |_| ()).is_err(), "not over https");
 }

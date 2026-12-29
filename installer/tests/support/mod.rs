@@ -158,6 +158,7 @@ pub fn env(temp: &Temp, exe: &Path) -> Env {
         elevate: Box::new(|_| panic!("asked for administrator rights")),
         linux: false,
         web: None,
+        patience: std::time::Duration::from_secs(5),
         scratch,
         start: Box::new(|exe, _| panic!("started {}", exe.display())),
     }
@@ -269,6 +270,10 @@ impl Ui for Script {
             self.said.push_str(part);
             self.screen.push_str(part);
         }
+    }
+    fn progress(&mut self, text: &str) {
+        self.said.push_str(text);
+        self.said.push('\n');
     }
     fn clear(&mut self) -> bool {
         self.wiped.push(std::mem::take(&mut self.screen));

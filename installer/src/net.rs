@@ -24,8 +24,8 @@ impl Web for Net {
         windows::Request::send(https(address)?, false)?.location()
     }
 
-    fn get(&self, address: &str, most: usize) -> io::Result<Vec<u8>> {
-        windows::Request::send(https(address)?, true)?.body(most)
+    fn get(&self, address: &str, most: usize, loaded: &mut dyn FnMut(usize)) -> io::Result<Vec<u8>> {
+        windows::Request::send(https(address)?, true)?.body(most, loaded)
     }
 }
 
@@ -33,29 +33,44 @@ impl Web for Net {
 impl Web for Net {
     fn leads_to(&self, address: &str) -> io::Result<String> {
         https(address)?;
-        let out = curl(&["--max-time", "10", "--head", "--output", "/dev/null", "--write-out", "%{redirect_url}", address])?;
+        let out = curl(&["--max-time", "20", "--head", "--output", "/dev/null", "--write-out", "%{redirect_url}", address], 2048, &mut |_| ())?;
         String::from_utf8(out).map_err(io::Error::other)
     }
 
-    fn get(&self, address: &str, most: usize) -> io::Result<Vec<u8>> {
+    fn get(&self, address: &str, most: usize, loaded: &mut dyn FnMut(usize)) -> io::Result<Vec<u8>> {
         https(address)?;
-        let limit = most.to_string();
-        let bytes = curl(&["--max-time", "300", "--location", "--max-filesize", &limit, address])?;
-        if bytes.len() > most {
-            return Err(too_large());
-        }
-        Ok(bytes)
+        // A slow connection may take its time, one that stands still may not.
+        curl(&["--connect-timeout", "10", "--speed-limit", "1", "--speed-time", "30", "--location", address], most, loaded)
     }
 }
 
 #[cfg(unix)]
-fn curl(args: &[&str]) -> io::Result<Vec<u8>> {
+fn curl(args: &[&str], most: usize, loaded: &mut dyn FnMut(usize)) -> io::Result<Vec<u8>> {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+
     // --disable: without the user's own settings for curl. It has to come first.
     let always = ["--disable", "--silent", "--show-error", "--fail", "--proto", "=https", "--user-agent", NAME];
-    let done = std::process::Command::new("curl").args(always).args(args).output();
-    let done = done.map_err(|e| if e.kind() == io::ErrorKind::NotFound { io::Error::other("curl is not installed") } else { e })?;
+    let started = Command::new("curl").args(always).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
+    let mut curl = started.map_err(|e| if e.kind() == io::ErrorKind::NotFound { io::Error::other("curl is not installed") } else { e })?;
+    let mut answer = curl.stdout.take().expect("a pipe");
+    let (mut out, mut part) = (Vec::new(), vec![0u8; 64 << 10]);
+    loop {
+        let read = answer.read(&mut part)?;
+        if read == 0 {
+            break;
+        }
+        out.extend(&part[..read]);
+        if out.len() > most {
+            let _ = curl.kill();
+            let _ = curl.wait();
+            return Err(too_large());
+        }
+        loaded(out.len());
+    }
+    let done = curl.wait_with_output()?;
     if done.status.success() {
-        Ok(done.stdout)
+        Ok(out)
     } else {
         Err(io::Error::other(String::from_utf8_lossy(&done.stderr).trim().to_string()))
     }
@@ -167,7 +182,7 @@ mod windows {
             Ok(String::from_utf16_lossy(&text[..size as usize / 2]))
         }
 
-        pub fn body(&self, most: usize) -> io::Result<Vec<u8>> {
+        pub fn body(&self, most: usize, loaded: &mut dyn FnMut(usize)) -> io::Result<Vec<u8>> {
             if self.status != 200 {
                 return Err(self.unexpected());
             }
@@ -182,6 +197,7 @@ mod windows {
                 if out.len() > most {
                     return Err(super::too_large());
                 }
+                loaded(out.len());
             }
         }
     }

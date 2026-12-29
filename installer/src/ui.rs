@@ -37,6 +37,9 @@ pub trait Ui {
     /// Whether a person sits in front of it, so that a window may open.
     fn interactive(&self) -> bool;
     fn say(&mut self, tone: Tone, text: &str);
+    /// How far something is, in a line that the next text takes the place of. It is
+    /// for a person who waits, and does nothing when the text goes elsewhere.
+    fn progress(&mut self, text: &str);
     /// Wipes everything that was said; false when this is no window to wipe.
     fn clear(&mut self) -> bool;
     /// The next key; `None` when there is nobody to press one.
@@ -79,6 +82,8 @@ pub struct Console {
     /// The output is a console that understands escape sequences.
     colours: bool,
     keyboard: bool,
+    /// The last line shows progress.
+    waiting: bool,
 }
 
 impl Console {
@@ -87,6 +92,7 @@ impl Console {
             lang: if os::russian() { Lang::Ru } else { Lang::En },
             colours: os::enable_colours(),
             keyboard: os::keyboard_attached(),
+            waiting: false,
         }
     }
 
@@ -126,12 +132,24 @@ impl Ui for Console {
         };
         // A closed pipe is no reason to stop half-way through an install.
         let mut out = std::io::stdout().lock();
+        if std::mem::take(&mut self.waiting) {
+            let _ = write!(out, "\r\x1b[K");
+        }
         let _ = if self.colours && !colour.is_empty() {
             writeln!(out, "{colour}{text}\x1b[0m")
         } else {
             writeln!(out, "{text}")
         };
         let _ = out.flush();
+    }
+
+    fn progress(&mut self, text: &str) {
+        if self.colours {
+            self.waiting = true;
+            let mut out = std::io::stdout().lock();
+            let _ = write!(out, "\r{text}\x1b[K");
+            let _ = out.flush();
+        }
     }
 
     fn clear(&mut self) -> bool {
