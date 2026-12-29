@@ -73,7 +73,7 @@
 <header class="wide">
 <h1>Как установить SOTF Complete</h1>
 <div class="lead"><p>Нужны <strong>Sons Of The Forest</strong> из Steam и <strong>Windows 10 или 11</strong> (64-разрядная). Загрузчик модов не нужен, интернет для самой установки тоже. Играете на Linux? Для него есть <a href="#linux">своя программа установки</a>.</p></div>
-<p class="buttons"><a class="button" href="https://github.com/flopsy2iqq/sotf-complete/releases/download/v1.0.0/sotf-complete-1.0.0.zip">Скачать для Windows</a> <a class="second" href="https://github.com/flopsy2iqq/sotf-complete/releases/download/v1.0.0/sotf-complete-1.0.0-linux.tar.gz">Скачать для Linux</a> <span class="version">Версия 1.0.0, 1,5 МБ</span></p>
+<p class="buttons"><a class="button" href="https://github.com/flopsy2iqq/sotf-complete/releases/download/v1.0.1/sotf-complete-1.0.1.zip">Скачать для Windows</a> <a class="second" href="https://github.com/flopsy2iqq/sotf-complete/releases/download/v1.0.1/sotf-complete-1.0.1-linux.tar.gz">Скачать для Linux</a> <span class="version">Версия 1.0.1, 1,6 МБ</span></p>
 </header>
 <div class="wide columns">
 <nav class="contents" aria-label="На этой странице"><ul>
@@ -92,7 +92,7 @@
 <h2 id="установка">Установка</h2>
 <ol>
 <li><strong>Закройте игру.</strong></li>
-<li><strong>Скачайте</strong> <code>sotf-complete-1.0.0.zip</code> со страницы <a href="https://github.com/flopsy2iqq/sotf-complete/releases">Releases</a>.</li>
+<li><strong>Скачайте</strong> <code>sotf-complete-1.0.1.zip</code> со страницы <a href="https://github.com/flopsy2iqq/sotf-complete/releases">Releases</a>.</li>
 <li><strong>Распакуйте архив.</strong> Правой кнопкой по zip, <strong>Извлечь всё</strong>. Прямо из архива программа не работает.</li>
 <li><strong>Дважды щёлкните <code>sotf-complete-setup.exe</code></strong> в распакованной папке. Если Windows покажет синее предупреждение, читайте <a href="#windows-предупреждает-о-программе">ниже</a>.</li>
 <li><strong>Посмотрите на папку игры</strong>, которую показала программа. Если папка не та, нажмите <strong>5</strong> и выберите другую. Если игра не нашлась через Steam, окно выбора папки откроется само.</li>
@@ -112,7 +112,7 @@
 <h2 id="linux">Linux</h2>
 <p>Сама игра рассчитана на Windows, и Steam запускает её через Proton. Proton загружает мод сам: вписывать параметры запуска и настраивать Wine не придётся.</p>
 <ol>
-<li><strong>Скачайте</strong> <code>sotf-complete-1.0.0-linux.tar.gz</code> со страницы <a href="https://github.com/flopsy2iqq/sotf-complete/releases">Releases</a>.</li>
+<li><strong>Скачайте</strong> <code>sotf-complete-1.0.1-linux.tar.gz</code> со страницы <a href="https://github.com/flopsy2iqq/sotf-complete/releases">Releases</a>.</li>
 <li><strong>Распакуйте архив.</strong> Правой кнопкой по файлу, <strong>Распаковать</strong>.</li>
 <li><strong>Дважды щёлкните <code>sotf-complete-setup</code></strong> в распакованной папке и подтвердите запуск. Откроется окно терминала с меню.</li>
 <li><strong>Нажмите Enter</strong>, чтобы установить, и дождитесь слова «Установлено». Затем любая клавиша и <strong>0</strong>, чтобы выйти.</li>
@@ -144,9 +144,9 @@
 <h2 id="windows-предупреждает-о-программе">Windows предупреждает о программе</h2>
 <p><strong>«Система Windows защитила ваш компьютер»</strong>: это сообщение фильтра SmartScreen в Microsoft Defender. Оно появляется у программ без подписи платным сертификатом, которые скачало мало людей. О содержимом программы оно ничего не говорит. sotf-complete не подписан.</p>
 <p>Сначала проверьте скачанный файл. На странице релиза указан SHA-256 архива. Откройте PowerShell в папке с архивом и выполните:</p>
-<pre><code>Get-FileHash .\sotf-complete-1.0.0.zip</code></pre>
+<pre><code>Get-FileHash .\sotf-complete-1.0.1.zip</code></pre>
 <p>Если хеш совпал с тем, что на странице релиза, у вас именно тот файл, который там выложен. Через <a href="https://cli.github.com">GitHub CLI</a> можно ещё проверить, что архив собран на GitHub из этого репозитория:</p>
-<pre><code>gh attestation verify sotf-complete-1.0.0.zip --repo flopsy2iqq/sotf-complete</code></pre>
+<pre><code>gh attestation verify sotf-complete-1.0.1.zip --repo flopsy2iqq/sotf-complete</code></pre>
 <p>Если всё совпало и вы хотите продолжить, нажмите <strong>Подробнее</strong>, затем <strong>Выполнить в любом случае</strong>. Если не совпало, удалите файл и скачайте его заново со страницы релиза.</p>
 <p>Запускать программу не обязательно: мод можно <a href="#установка-вручную">поставить вручную</a>.</p>
 <p><strong>Интеллектуальное управление приложениями</strong> (Smart App Control) в Windows 11 работает иначе. Оно блокирует программы без подписи и не даёт сделать исключение для одной из них. <code>hid.dll</code> мода оно тоже может не пустить.</p>

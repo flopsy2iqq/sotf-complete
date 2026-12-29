@@ -73,7 +73,7 @@
 <header class="wide">
 <h1>How to install SOTF Complete</h1>
 <div class="lead"><p>You need <strong>Sons Of The Forest</strong> from Steam and <strong>Windows 10 or 11</strong> (64-bit). No mod loader and no internet connection are needed for the install itself. You play on Linux? There is <a href="#linux">a setup program for it</a> too.</p></div>
-<p class="buttons"><a class="button" href="https://github.com/flopsy2iqq/sotf-complete/releases/download/v1.0.0/sotf-complete-1.0.0.zip">Download for Windows</a> <a class="second" href="https://github.com/flopsy2iqq/sotf-complete/releases/download/v1.0.0/sotf-complete-1.0.0-linux.tar.gz">Download for Linux</a> <span class="version">Version 1.0.0, 1.5 MB</span></p>
+<p class="buttons"><a class="button" href="https://github.com/flopsy2iqq/sotf-complete/releases/download/v1.0.1/sotf-complete-1.0.1.zip">Download for Windows</a> <a class="second" href="https://github.com/flopsy2iqq/sotf-complete/releases/download/v1.0.1/sotf-complete-1.0.1-linux.tar.gz">Download for Linux</a> <span class="version">Version 1.0.1, 1.6 MB</span></p>
 </header>
 <div class="wide columns">
 <nav class="contents" aria-label="On this page"><ul>
@@ -92,7 +92,7 @@
 <h2 id="install">Install</h2>
 <ol>
 <li><strong>Close the game.</strong></li>
-<li><strong>Download</strong> <code>sotf-complete-1.0.0.zip</code> from <a href="https://github.com/flopsy2iqq/sotf-complete/releases">Releases</a>.</li>
+<li><strong>Download</strong> <code>sotf-complete-1.0.1.zip</code> from <a href="https://github.com/flopsy2iqq/sotf-complete/releases">Releases</a>.</li>
 <li><strong>Unpack it.</strong> Right-click the zip, <strong>Extract All</strong>. The program does not work from inside the zip.</li>
 <li><strong>Double-click <code>sotf-complete-setup.exe</code></strong> in the unpacked folder. If Windows shows a blue warning, see <a href="#windows-warns-about-the-program">below</a>.</li>
 <li><strong>Look at the game folder</strong> that the program shows. If it is the wrong one, press <strong>5</strong> and choose another. If the game is not found through Steam, a window for choosing the folder opens by itself.</li>
@@ -112,7 +112,7 @@
 <h2 id="linux">Linux</h2>
 <p>The game itself is a Windows program, and Steam runs it with Proton. Proton loads the mod by itself: you type no launch options and change nothing in Wine.</p>
 <ol>
-<li><strong>Download</strong> <code>sotf-complete-1.0.0-linux.tar.gz</code> from <a href="https://github.com/flopsy2iqq/sotf-complete/releases">Releases</a>.</li>
+<li><strong>Download</strong> <code>sotf-complete-1.0.1-linux.tar.gz</code> from <a href="https://github.com/flopsy2iqq/sotf-complete/releases">Releases</a>.</li>
 <li><strong>Unpack it.</strong> Right-click the file and choose <strong>Extract</strong>.</li>
 <li><strong>Double-click <code>sotf-complete-setup</code></strong> in the unpacked folder and confirm that it may run. It opens a terminal window with a menu.</li>
 <li><strong>Press Enter</strong> to install, and wait for "Installed". Press any key and then <strong>0</strong> to leave.</li>
@@ -144,9 +144,9 @@
 <h2 id="windows-warns-about-the-program">Windows warns about the program</h2>
 <p><strong>"Windows protected your PC"</strong> comes from Microsoft Defender SmartScreen. It appears for programs that are not signed with a paid certificate and that few people have downloaded. It says nothing about what is inside. sotf-complete is not signed.</p>
 <p>Check the download first. The release page shows the SHA-256 of the zip. In the folder with the zip, open PowerShell and run:</p>
-<pre><code>Get-FileHash .\sotf-complete-1.0.0.zip</code></pre>
+<pre><code>Get-FileHash .\sotf-complete-1.0.1.zip</code></pre>
 <p>If the hash is the same as on the release page, you have the file that was released there. With the <a href="https://cli.github.com">GitHub CLI</a> you can also check that GitHub built it from this repository:</p>
-<pre><code>gh attestation verify sotf-complete-1.0.0.zip --repo flopsy2iqq/sotf-complete</code></pre>
+<pre><code>gh attestation verify sotf-complete-1.0.1.zip --repo flopsy2iqq/sotf-complete</code></pre>
 <p>If it matches and you want to go on, click <strong>More info</strong>, then <strong>Run anyway</strong>. If it does not match, delete the file and download it again from the release page.</p>
 <p>You do not have to run the program at all: <a href="#install-by-hand">install by hand</a>.</p>
 <p><strong>Smart App Control</strong> of Windows 11 is a different feature. It blocks programs that are not signed and has no exception for a single one. It may stop the mod's <code>hid.dll</code> too.</p>

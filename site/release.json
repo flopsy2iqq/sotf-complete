@@ -1,15 +1,15 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "published": "2026-12-29",
   "updated": "2026-12-29",
   "files": {
     "windows": {
-      "name": "sotf-complete-1.0.0.zip",
-      "size": 1502369
+      "name": "sotf-complete-1.0.1.zip",
+      "size": 1576758
     },
     "linux": {
-      "name": "sotf-complete-1.0.0-linux.tar.gz",
-      "size": 1606458
+      "name": "sotf-complete-1.0.1-linux.tar.gz",
+      "size": 1650984
     }
   }
 }
