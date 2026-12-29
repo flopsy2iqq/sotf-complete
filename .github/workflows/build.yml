@@ -29,7 +29,7 @@ jobs:
     outputs:
       version: ${{ steps.meta.outputs.version }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Read the version
         id: meta
@@ -110,7 +110,7 @@ jobs:
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-package.ps1 -Setup build\installer-nexus\release\sotf-complete-setup.exe -OutDir build\package-nexus
 
       - name: Upload the release zip
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sotf-complete-${{ steps.meta.outputs.version }}
           path: |
@@ -121,7 +121,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload the zip for Nexus Mods
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nexus-${{ steps.meta.outputs.version }}
           path: build/package-nexus/sotf-complete-${{ steps.meta.outputs.version }}.zip
@@ -135,7 +135,7 @@ jobs:
           rustc --edition 2021 -C target-feature=+crt-static -o build\wine-probe\SonsOfTheForest.exe tools\wine-probe.rs
 
       - name: Upload the stand-in for the game
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wine-probe
           path: build/wine-probe/SonsOfTheForest.exe
@@ -150,7 +150,7 @@ jobs:
       VERSION: ${{ needs.build.outputs.version }}
       TARGET: x86_64-unknown-linux-musl
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The runner brings Rust with it; this adds the C library that is linked in.
       - name: Rust for programs that run on every distribution
@@ -177,7 +177,7 @@ jobs:
         run: cargo test --locked --offline --target "$TARGET" --test update -- --ignored --nocapture
 
       - name: Download the release zip
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: sotf-complete-${{ needs.build.outputs.version }}
           path: dist
@@ -188,7 +188,7 @@ jobs:
           --setup "build/installer/$TARGET/release/sotf-complete-setup" --out build/package
 
       - name: Download the zip for Nexus Mods
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: nexus-${{ needs.build.outputs.version }}
           path: dist/nexus
@@ -202,7 +202,7 @@ jobs:
         run: python3 tools/test-linux-package.py "build/package/sotf-complete-$VERSION-linux.tar.gz"
 
       - name: Download the stand-in for the game
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: wine-probe
           path: dist/wine-probe
@@ -220,7 +220,7 @@ jobs:
           --wine dist/wine-probe
 
       - name: Upload the release tar.gz
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sotf-complete-${{ needs.build.outputs.version }}-linux
           path: |
@@ -230,7 +230,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload the tar.gz for Nexus Mods
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nexus-${{ needs.build.outputs.version }}-linux
           path: build/package-nexus/sotf-complete-${{ needs.build.outputs.version }}-linux.tar.gz
