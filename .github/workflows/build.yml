@@ -29,7 +29,7 @@ jobs:
     outputs:
       version: ${{ steps.meta.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Read the version
         id: meta
@@ -90,7 +90,7 @@ jobs:
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-package.ps1
 
       - name: Upload the release zip
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sotf-complete-${{ steps.meta.outputs.version }}
           path: |
@@ -108,7 +108,7 @@ jobs:
           rustc --edition 2021 -C target-feature=+crt-static -o build\wine-probe\SonsOfTheForest.exe tools\wine-probe.rs
 
       - name: Upload the stand-in for the game
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: wine-probe
           path: build/wine-probe/SonsOfTheForest.exe
@@ -123,7 +123,7 @@ jobs:
       VERSION: ${{ needs.build.outputs.version }}
       TARGET: x86_64-unknown-linux-musl
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # The runner brings Rust with it; this adds the C library that is linked in.
       - name: Rust for programs that run on every distribution
@@ -139,7 +139,7 @@ jobs:
         run: cargo build --release --locked --offline --target "$TARGET"
 
       - name: Download the release zip
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: sotf-complete-${{ needs.build.outputs.version }}
           path: dist
@@ -153,7 +153,7 @@ jobs:
         run: python3 tools/test-linux-package.py "build/package/sotf-complete-$VERSION-linux.tar.gz"
 
       - name: Download the stand-in for the game
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: wine-probe
           path: dist/wine-probe
@@ -171,7 +171,7 @@ jobs:
           --wine dist/wine-probe
 
       - name: Upload the release tar.gz
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sotf-complete-${{ needs.build.outputs.version }}-linux
           path: |

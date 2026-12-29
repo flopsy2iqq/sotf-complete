@@ -1,0 +1,17 @@
+# Keeps the pinned actions and the installer's crates up to date: one pull request a month for each.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: cargo
+    directory: /installer
+    schedule:
+      interval: monthly
+    groups:
+      crates:
+        patterns: ["*"]
