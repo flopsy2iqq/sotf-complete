@@ -21,7 +21,8 @@ Close the game, unpack the zip and start `sotf-complete-setup.exe`. It puts 1.0.
 ### Before you play this version
 
 - **Copy your saves first:** `%USERPROFILE%\AppData\LocalLow\Endnight\SonsOfTheForest\Saves`
-- So far the mod has been played in single player on one computer with an RTX 3080. Reports from co-op, slower computers and Linux are especially welcome.
+- Version 0.1.2 has been played on a PC with an RTX 3080, on a laptop with an RTX 3050 Ti and on Linux through Proton (CachyOS). Reports from co-op are especially welcome.
+- **The three new features have passed the automatic tests, but nobody has seen them in the game yet.** If one of them bothers you, switch it off and tell us.
 
 Found something? [Open an issue](https://github.com/flopsy2iqq/sotf-complete/issues/new/choose) and attach the log archive that the setup program makes for you.
 

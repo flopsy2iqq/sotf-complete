@@ -15,7 +15,7 @@ More than 100 fixes and improvements, nearly each with its own switch. No mod lo
 </div>
 
 > [!IMPORTANT]
-> **[Download the newest version](https://github.com/flopsy2iqq/sotf-complete/releases).** Copy your saves before you play with it: [here is how](docs/INSTALL.md#copy-your-saves). So far it has been played in single player on one computer with an RTX 3080, so reports from co-op, slower computers and Linux are especially welcome. [docs/FEATURES.md](docs/FEATURES.md) shows how far each feature has been tested.
+> **[Download the newest version](https://github.com/flopsy2iqq/sotf-complete/releases).** Copy your saves before you play with it: [here is how](docs/INSTALL.md#copy-your-saves). So far it has been played on a PC with an RTX 3080, on a laptop with an RTX 3050 Ti and on Linux through Proton. Reports from co-op are especially welcome. [docs/FEATURES.md](docs/FEATURES.md) shows how far each feature has been tested.
 
 ## One mod instead of dozens
 
@@ -99,7 +99,7 @@ Measured on one PC with an RTX 3080 at 1920×1080, two runs of nine seconds each
 ## Requirements
 
 - **Sons Of The Forest** from Steam
-- **Windows 10 or 11**, 64-bit, or **Linux** with the game in Steam's Proton (new, and nobody has reported playing there yet)
+- **Windows 10 or 11**, 64-bit, or **Linux** with the game in Steam's Proton (played on CachyOS)
 
 That is all: no mod loader, no runtime to install and no internet connection during the install.
 
