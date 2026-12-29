@@ -62,6 +62,7 @@ fn release(temp: &Temp, version: &str) -> GitHub {
     let name = update::archive(Version::parse(version).unwrap(), cfg!(unix));
     let folder = name.trim_end_matches(".zip").trim_end_matches(".tar.gz");
     let made = package_v2(temp);
+    fs::copy(env!("CARGO_BIN_EXE_sotf-complete-setup"), &made.exe).unwrap();
     let out = temp.join("release");
     fs::create_dir_all(&out).unwrap();
     fs::rename(&made.dir, out.join(folder)).unwrap();
@@ -154,6 +155,25 @@ fn enter_updates_and_the_new_program_does_the_install() {
     assert_eq!(leftovers(&env), Vec::<String>::new());
     assert_eq!(ui.said.matches("0  Exit").count(), 1);
     ui.heard("Press any key to close this window.");
+}
+
+/// Nothing but GitHub is made up here: the package is unpacked, and the real program in
+/// it installs itself.
+#[test]
+fn the_whole_way_with_the_real_program() {
+    let temp = Temp::new("update whole way");
+    let game = fake_game(&temp);
+    let mut env = installed(&temp, &game);
+    let before = snapshot(&game);
+    online(&mut env, release(&temp, "9.1.0"), 0);
+    env.start = Box::new(|exe, args| Ok(Command::new(exe).args(args).status()?.code().unwrap()));
+    let mut ui = Script::new("\r ");
+    assert_eq!(app::run(&at(&game), &env, &mut ui), 0, "{}", ui.said);
+    ui.not_heard("did not finish");
+    let program = fs::read(env!("CARGO_BIN_EXE_sotf-complete-setup")).unwrap();
+    assert!(fs::read(within(&game, setup::SETUP)).unwrap() == program);
+    assert_ne!(snapshot(&game), before);
+    assert_eq!(leftovers(&env), Vec::<String>::new());
 }
 
 #[test]
