@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- dotnet build -c Release -p:Version=1.0.1 -p:BepInExCore=<BepInEx\core of the pack on Thunderstore> -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>SotfComplete.Loader</AssemblyName>
+    <RootNamespace>SotfComplete</RootNamespace>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <Product>sotf-complete</Product>
+    <BaseIntermediateOutputPath>..\build\thunderstore\obj\</BaseIntermediateOutputPath>
+    <OutputPath>..\build\thunderstore\bin\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx.Core" HintPath="$(BepInExCore)\BepInEx.Core.dll" Private="false" />
+    <Reference Include="BepInEx.Unity.IL2CPP" HintPath="$(BepInExCore)\BepInEx.Unity.IL2CPP.dll" Private="false" />
+  </ItemGroup>
+
+  <Target Name="WriteVersion" BeforeTargets="CoreCompile">
+    <PropertyGroup><VersionFile>$(IntermediateOutputPath)ThisAssembly.cs</VersionFile></PropertyGroup>
+    <WriteLinesToFile File="$(VersionFile)" Overwrite="true" Lines="internal static class ThisAssembly { public const string Version = &quot;$(Version)&quot;%3B }" />
+    <ItemGroup><Compile Include="$(VersionFile)" /></ItemGroup>
+  </Target>
+
+</Project>
