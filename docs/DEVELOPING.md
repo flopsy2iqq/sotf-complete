@@ -118,7 +118,7 @@ you propose a change.
 
 ## The website
 
-<https://flopsy2iqq.github.io/sotf-complete/> is made by `site/build.py` and published by GitHub Pages from `docs/` on `main`. Do not edit the pages in `docs/` by hand: change the files in `site/`, or `docs/FEATURES*.md` and `docs/INSTALL*.md`, which become two of its pages. Then run
+<https://sotf-complete.flopsy2iq.love/> is made by `site/build.py` and published by GitHub Pages from `docs/` on `main`. Do not edit the pages in `docs/` by hand: change the files in `site/`, or `docs/FEATURES*.md` and `docs/INSTALL*.md`, which become two of its pages. Then run
 
 ```
 python site/build.py

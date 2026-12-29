@@ -2,7 +2,7 @@
 
 <img src="docs/media/hero.jpg" alt="SOTF Complete: an overhaul for Sons Of The Forest. The sun over pines that stand in golden morning mist" width="100%">
 
-[![English](https://img.shields.io/badge/English-1F1F24?style=for-the-badge)](README.md) [![Русский](https://img.shields.io/badge/Русский-1F1F24?style=for-the-badge)](README.ru.md) [![Website](https://img.shields.io/badge/Website-14212B?style=for-the-badge)](https://flopsy2iqq.github.io/sotf-complete/) [![Download](https://img.shields.io/badge/Download-FFC233?style=for-the-badge&logo=github&logoColor=black)](https://github.com/flopsy2iqq/sotf-complete/releases) [![Install](https://img.shields.io/badge/Install-3B607A?style=for-the-badge&logo=windows&logoColor=white)](docs/INSTALL.md) [![Support on Ko-fi](https://img.shields.io/badge/Support-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/flopsy2iq) [![Support on Patreon](https://img.shields.io/badge/Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/c/flopsy2iq)
+[![English](https://img.shields.io/badge/English-1F1F24?style=for-the-badge)](README.md) [![Русский](https://img.shields.io/badge/Русский-1F1F24?style=for-the-badge)](README.ru.md) [![Website](https://img.shields.io/badge/Website-14212B?style=for-the-badge)](https://sotf-complete.flopsy2iq.love/) [![Download](https://img.shields.io/badge/Download-FFC233?style=for-the-badge&logo=github&logoColor=black)](https://github.com/flopsy2iqq/sotf-complete/releases) [![Install](https://img.shields.io/badge/Install-3B607A?style=for-the-badge&logo=windows&logoColor=white)](docs/INSTALL.md) [![Support on Ko-fi](https://img.shields.io/badge/Support-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/flopsy2iq) [![Support on Patreon](https://img.shields.io/badge/Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/c/flopsy2iq)
 
 ![Status: beta](https://img.shields.io/badge/status-beta-FFC233) [![Build](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml/badge.svg)](https://github.com/flopsy2iqq/sotf-complete/actions/workflows/build.yml) ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-3B607A) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
@@ -19,22 +19,22 @@ One file and one folder, no mod loader. Made so that the other players do not ne
 
 ## See the difference
 
-**[Move the line yourself on the mod's website](https://flopsy2iqq.github.io/sotf-complete/)**, with the mouse or a finger, and [hear the rain](https://flopsy2iqq.github.io/sotf-complete/#inside) outside, indoors, and indoors with the mod. Every picture below leads there.
+**[Move the line yourself on the mod's website](https://sotf-complete.flopsy2iq.love/)**, with the mouse or a finger, and [hear the rain](https://sotf-complete.flopsy2iq.love/#inside) outside, indoors, and indoors with the mod. Every picture below leads there.
 
-<a href="https://flopsy2iqq.github.io/sotf-complete/#dawn"><img src="docs/media/compare-dawn.webp" alt="Dawn at a lake: with the mod mist lies on the water and the sun draws shafts through the trees" width="100%"></a>
+<a href="https://sotf-complete.flopsy2iq.love/#dawn"><img src="docs/media/compare-dawn.webp" alt="Dawn at a lake: with the mod mist lies on the water and the sun draws shafts through the trees" width="100%"></a>
 
 <table>
 <tr>
-<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/#storm"><img src="docs/media/compare-storm.webp" alt="A storm: with the mod the rain hides the far shore" width="100%"></a></td>
-<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/#snow"><img src="docs/media/compare-snow.webp" alt="A snowstorm: with the mod thick flakes fall and the mountain disappears" width="100%"></a></td>
+<td width="50%"><a href="https://sotf-complete.flopsy2iq.love/#storm"><img src="docs/media/compare-storm.webp" alt="A storm: with the mod the rain hides the far shore" width="100%"></a></td>
+<td width="50%"><a href="https://sotf-complete.flopsy2iq.love/#snow"><img src="docs/media/compare-snow.webp" alt="A snowstorm: with the mod thick flakes fall and the mountain disappears" width="100%"></a></td>
 </tr>
 <tr>
-<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/#forest"><img src="docs/media/compare-forest.webp" alt="The forest in the morning: with the mod light falls between the trees" width="100%"></a></td>
-<td width="50%"><a href="https://flopsy2iqq.github.io/sotf-complete/#stars"><img src="docs/media/compare-stars.webp" alt="A clear night: with the mod the Milky Way stands over a ground that is as dark as before" width="100%"></a></td>
+<td width="50%"><a href="https://sotf-complete.flopsy2iq.love/#forest"><img src="docs/media/compare-forest.webp" alt="The forest in the morning: with the mod light falls between the trees" width="100%"></a></td>
+<td width="50%"><a href="https://sotf-complete.flopsy2iq.love/#stars"><img src="docs/media/compare-stars.webp" alt="A clear night: with the mod the Milky Way stands over a ground that is as dark as before" width="100%"></a></td>
 </tr>
 </table>
 
-<a href="https://flopsy2iqq.github.io/sotf-complete/#water"><img src="docs/media/compare-water.webp" alt="A lake by the shore: with the mod the bottom and the stems of the water lilies are clear" width="100%"></a>
+<a href="https://sotf-complete.flopsy2iq.love/#water"><img src="docs/media/compare-water.webp" alt="A lake by the shore: with the mod the bottom and the stems of the water lilies are clear" width="100%"></a>
 
 <sub>The line moves over the same place at the same moment. Both sides are the running game, filmed by the mod's own camera; the picture of the night is brightened on both sides, so that it can be seen on a screen by day.</sub>
 
@@ -63,7 +63,7 @@ One file and one folder, no mod loader. Made so that the other players do not ne
 </tr>
 </table>
 
-**[All features, with a search](https://flopsy2iqq.github.io/sotf-complete/features/)**, or [as a table, with how far each one is and what it costs](docs/FEATURES.md)
+**[All features, with a search](https://sotf-complete.flopsy2iq.love/features/)**, or [as a table, with how far each one is and what it costs](docs/FEATURES.md)
 
 - **Nearly every feature has its own switch.** Turn off what you do not like and keep the rest.
 - **The game's own files stay as they are.** Uninstalling removes the mod's files and nothing else.
