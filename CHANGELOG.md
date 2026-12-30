@@ -69,7 +69,7 @@ Found something? [Open an issue](https://github.com/flopsy2iqq/sotf-complete/iss
 
 ## [0.1.1] - 2026-12-28
 
-Still a beta, and a big one: 101 features instead of 56. **[Compare the scenes yourself](https://flopsy2iqq.github.io/sotf-complete/)**.
+Still a beta, and a big one: 101 features instead of 56. **[Compare the scenes yourself](https://sotf-complete.flopsy2iq.love/)**.
 
 ### Added
 
@@ -121,7 +121,7 @@ Found something? [Open an issue](https://github.com/flopsy2iqq/sotf-complete/iss
 
 ## [0.1.0] - 2026-12-27
 
-The first public version, and a beta. **[Watch the trailer](https://youtu.be/8uecoH932PU)** or [compare the scenes yourself](https://flopsy2iqq.github.io/sotf-complete/).
+The first public version, and a beta. **[Watch the trailer](https://youtu.be/8uecoH932PU)** or [compare the scenes yourself](https://sotf-complete.flopsy2iq.love/).
 
 ### What is in it
 
